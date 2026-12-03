@@ -51,6 +51,14 @@ namespace SENGENSystem.Server.Features.PreEnrollment.Import
                 return Results.BadRequest(new { message = "Import is closed: no active semester is set." });
             }
 
+            // Registration numbers are issued as highest-so-far + 1, the same way the public SIS form
+            // issues them — so an import running while students submit would hand out numbers the
+            // form also hands out. Same lock as the form, held until the rows are saved. Taken outside
+            // the try below so a busy lock is not reported as an unreadable workbook.
+            await using var submissionLock = await SqlAppLock.AcquireAsync(db, "sengen:sis-registration",
+                "Student registrations are being saved right now. Please import again in a moment.",
+                cancellationToken);
+
             ImportReport report;
             try
             {

@@ -111,6 +111,26 @@ namespace SENGENSystem.Server.Features.PreEnrollment.Import
                     errors.Add("DateOfBirth is missing or not a recognizable date (use YYYY-MM-DD).");
                 }
 
+                // ---- Validate: lengths. One over-long cell used to fail the save for the whole
+                // file — nothing loaded, and a 500 instead of a row to fix. ----
+                foreach (var (column, limit) in FieldLength.TooLong<StudentRegistration>(db,
+                    ("LastName", nameof(StudentRegistration.LastName), lastName),
+                    ("FirstName", nameof(StudentRegistration.FirstName), firstName),
+                    ("MiddleName", nameof(StudentRegistration.MiddleName), Cell("middlename")),
+                    ("Email", nameof(StudentRegistration.Email), email),
+                    ("MobileNumber", nameof(StudentRegistration.MobileNumber), Cell("mobilenumber")),
+                    ("AddressLine", nameof(StudentRegistration.AddressLine), Cell("addressline")),
+                    ("Barangay", nameof(StudentRegistration.Barangay), Cell("barangay")),
+                    ("CityMunicipality", nameof(StudentRegistration.CityMunicipality), Cell("citymunicipality")),
+                    ("Province", nameof(StudentRegistration.Province), Cell("province")),
+                    ("ZipCode", nameof(StudentRegistration.ZipCode), Cell("zipcode")),
+                    ("SchoolName", nameof(StudentRegistration.SchoolName), Cell("schoolname")),
+                    ("GuardianName", nameof(StudentRegistration.GuardianName), Cell("guardianname")),
+                    ("GuardianMobile", nameof(StudentRegistration.GuardianMobile), Cell("guardianmobile"))))
+                {
+                    errors.Add($"{column} is too long ({limit} characters at most).");
+                }
+
                 if (errors.Count > 0)
                 {
                     results.Add(new ImportRowResult(rowNumber, null, displayName, OutcomeFailed, errors));

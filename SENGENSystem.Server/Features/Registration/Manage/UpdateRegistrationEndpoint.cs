@@ -58,6 +58,25 @@ namespace SENGENSystem.Server.Features.Registration.Manage
                 errors["email"] = ["A valid email address is required."];
             }
 
+            FieldLength.Check<StudentRegistration>(db, errors,
+                ("firstName", nameof(StudentRegistration.FirstName), request.FirstName),
+                ("lastName", nameof(StudentRegistration.LastName), request.LastName),
+                ("middleName", nameof(StudentRegistration.MiddleName), request.MiddleName),
+                ("email", nameof(StudentRegistration.Email), request.Email),
+                ("mobileNumber", nameof(StudentRegistration.MobileNumber), request.MobileNumber));
+
+            // One SIS per email address — the rule the public form enforces. A correction could
+            // otherwise move a record onto an address another student's registration already uses,
+            // and account linking, which goes by email, could then reach the wrong record.
+            if (!string.IsNullOrWhiteSpace(request.Email) && !errors.ContainsKey("email"))
+            {
+                var normalizedEmail = request.Email.Trim().ToUpperInvariant();
+                if (await db.StudentRegistrations.AnyAsync(r => r.Email == normalizedEmail && r.Id != id, cancellationToken))
+                {
+                    errors["email"] = ["Another student's registration already uses this email address."];
+                }
+            }
+
             RegistrationStatus? newStatus = null;
             if (request.Status is not null)
             {

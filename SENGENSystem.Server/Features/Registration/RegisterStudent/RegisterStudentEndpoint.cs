@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SENGENSystem.Server.Common.Auditing;
 using SENGENSystem.Server.Common.Notifications;
 using SENGENSystem.Server.Common.Persistence;
+using SENGENSystem.Server.Common.Validation;
 using SENGENSystem.Server.Domain;
 using SENGENSystem.Server.Features.Documents;
 using SENGENSystem.Server.Features.EnrollmentCycle;
@@ -127,6 +128,40 @@ namespace SENGENSystem.Server.Features.Registration.RegisterStudent
                 errors["acceptedTerms"] = ["You must read and accept the terms and conditions to register."];
             }
 
+            // ---- Lengths: each column's own limit, as a field error rather than a 500 ----
+            FieldLength.Check<StudentRegistration>(db, errors,
+                ("lastName", nameof(StudentRegistration.LastName), request.LastName),
+                ("firstName", nameof(StudentRegistration.FirstName), request.FirstName),
+                ("middleName", nameof(StudentRegistration.MiddleName), request.MiddleName),
+                ("birthplace", nameof(StudentRegistration.Birthplace), request.Birthplace),
+                ("citizenship", nameof(StudentRegistration.Citizenship), request.Citizenship),
+                ("email", nameof(StudentRegistration.Email), request.Email),
+                ("mobileNumber", nameof(StudentRegistration.MobileNumber), request.MobileNumber),
+                ("addressLine", nameof(StudentRegistration.AddressLine), request.AddressLine),
+                ("barangay", nameof(StudentRegistration.Barangay), request.Barangay),
+                ("cityMunicipality", nameof(StudentRegistration.CityMunicipality), request.CityMunicipality),
+                ("province", nameof(StudentRegistration.Province), request.Province),
+                ("zipCode", nameof(StudentRegistration.ZipCode), request.ZipCode),
+                ("schoolName", nameof(StudentRegistration.SchoolName), request.SchoolName),
+                ("schoolProgram", nameof(StudentRegistration.SchoolProgram), request.SchoolProgram),
+                ("schoolYear", nameof(StudentRegistration.SchoolYear), request.SchoolYear),
+                ("fatherName", nameof(StudentRegistration.FatherName), request.FatherName),
+                ("fatherMobile", nameof(StudentRegistration.FatherMobile), request.FatherMobile),
+                ("motherName", nameof(StudentRegistration.MotherName), request.MotherName),
+                ("motherMobile", nameof(StudentRegistration.MotherMobile), request.MotherMobile),
+                ("guardianName", nameof(StudentRegistration.GuardianName), request.GuardianName),
+                ("guardianMobile", nameof(StudentRegistration.GuardianMobile), request.GuardianMobile),
+                ("referredBy", nameof(StudentRegistration.ReferredBy), request.ReferredBy));
+
+            // Everything from here to the save is read-then-write: the one-SIS-per-email check, and
+            // the next registration number (highest so far + 1). Two submissions at once — a lab on
+            // registration day, or one double-clicked submit — used to both pass and then collide on
+            // a unique index, and the loser got a bare 500 and lost the form. Serialized now; it is a
+            // few short queries, released before the emails go out below.
+            await using var submissionLock = await SqlAppLock.AcquireAsync(db, "sengen:sis-registration",
+                "Many registrations are being submitted right now. Please submit again in a moment.",
+                cancellationToken);
+
             // One SIS per email address: a re-registration on an email already on file is rejected.
             // Emails are stored in CAPS, so compare against the uppercased submission.
             if (!errors.ContainsKey("email"))
@@ -220,6 +255,8 @@ namespace SENGENSystem.Server.Features.Registration.RegisterStudent
                 "/registrations");
 
             await db.SaveChangesAsync(cancellationToken);
+            // Committed; let the next submission through before the slow part (SMTP).
+            await submissionLock.DisposeAsync();
 
             // Confirmation email is best-effort: the registration is already committed.
             var (subject, body) = RegistrationEmails.RegistrationConfirmation(registration);
@@ -254,7 +291,11 @@ namespace SENGENSystem.Server.Features.Registration.RegisterStudent
                 new RegisterStudentResponse(registration.Id, registration.StudentNumber, registration.FullName, result.Sent));
         }
 
-        /// <summary>Issues "{year}-{6-digit sequence}" for the active semester, retrying on the unique-index race.</summary>
+        /// <summary>
+        /// Issues "{year}-{6-digit sequence}" for the active semester. Must run under the submission
+        /// lock in <see cref="HandleAsync"/>: it is highest-so-far + 1, which two concurrent callers
+        /// would both compute the same.
+        /// </summary>
         private static async Task<string> GenerateStudentNumberAsync(
             AppDbContext db, Semester semester, CancellationToken cancellationToken)
         {

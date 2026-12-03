@@ -83,8 +83,7 @@ namespace SENGENSystem.Server.Features.Registration.TermActivation
             if (request.Approve)
             {
                 var isNewSchoolYear = activation.Semester is { } target
-                    && registration.Semester is { } previous
-                    && target.SchoolYearId != previous.SchoolYearId;
+                    && await TermActivationIdentity.IsNewSchoolYearAsync(db, registration, target, cancellationToken);
 
                 // Where there is academic history, the units the student actually earned decide the
                 // year — not the number of school years that have gone by. The calendar rule alone

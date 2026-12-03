@@ -47,14 +47,11 @@ namespace SENGENSystem.Server.Features.Registration.TermActivation
                 return Results.BadRequest(new { message = "Term activation is closed: no active semester is set." });
             }
 
-            // The record's own term is what tells us whether the school year has turned over — the
-            // same test the Admission Officer's validation applies, shown to the student first so
-            // the number they confirm is the number the office is going to derive.
-            var previousSchoolYearId = await db.Semesters.AsNoTracking()
-                .Where(s => s.Id == registration.SemesterId)
-                .Select(s => s.SchoolYearId)
-                .FirstOrDefaultAsync(cancellationToken);
-            var isNewSchoolYear = semester.SchoolYearId != previousSchoolYearId;
+            // Whether the school year has turned over since the term they were last in — the same
+            // test the Admission Officer's validation applies, shown to the student first so the
+            // number they confirm is the number the office is going to derive.
+            var isNewSchoolYear = await TermActivationIdentity.IsNewSchoolYearAsync(
+                db, registration, semester, cancellationToken);
             var proposed = YearLevelPolicy.OnTermActivation(registration.YearLevel, isNewSchoolYear);
 
             var existing = await db.TermActivations.AsNoTracking()
@@ -135,6 +132,40 @@ namespace SENGENSystem.Server.Features.Registration.TermActivation
             }
 
             return (registration, null);
+        }
+
+        /// <summary>
+        /// Whether activating for <paramref name="target"/> moves the student into a new school year —
+        /// the question year-level advancement turns on. Answered against the term they were last
+        /// enrolled in: their latest validated activation before this one, or, if they have never
+        /// activated, the term of their original registration.
+        /// <para>
+        /// The registration's own term never moves (a student keeps one registration for good), so
+        /// comparing against it alone told a student activating for the 2nd semester of a new year
+        /// that the year had turned over a second time — and promoted them again, 1st year to 3rd
+        /// across one school year.
+        /// </para>
+        /// </summary>
+        public static async Task<bool> IsNewSchoolYearAsync(
+            AppDbContext db, StudentRegistration registration, Semester target, CancellationToken cancellationToken)
+        {
+            var lastActivated = await db.TermActivations.AsNoTracking()
+                .Where(a => a.StudentRegistrationId == registration.Id
+                    && a.Status == TermActivationStatus.Validated
+                    && a.SemesterId != target.Id
+                    && a.Semester!.StartDate <= target.StartDate)
+                .OrderByDescending(a => a.Semester!.StartDate)
+                .Select(a => new { a.Semester!.SchoolYearId })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            var previousSchoolYearId = lastActivated is not null
+                ? lastActivated.SchoolYearId
+                : await db.Semesters.AsNoTracking()
+                    .Where(s => s.Id == registration.SemesterId)
+                    .Select(s => s.SchoolYearId)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+            return target.SchoolYearId != previousSchoolYearId;
         }
 
         public static string TermLabel(SemesterTerm term) =>
