@@ -11,7 +11,7 @@ namespace SENGENSystem.Server.Features.Reports.SystemExport
     // (FR-RPT-02). One .xlsx workbook capturing the setup/master data the whole system
     // runs on — academic calendar, buildings & rooms, allowable time slots, curricula &
     // subjects, class sections, faculty profiles, and user accounts — so the configuration
-    // can be filed away or reviewed offline. Admin-only: it includes every account's
+    // can be filed away or reviewed offline. Super-Admin-only: it includes every account's
     // email and role.
     public static class SystemParametersExportEndpoint
     {
@@ -20,7 +20,7 @@ namespace SENGENSystem.Server.Features.Reports.SystemExport
         public static IEndpointRouteBuilder MapSystemParametersExport(this IEndpointRouteBuilder app)
         {
             app.MapGet("/api/reports/system-export", HandleAsync)
-                .RequireAuthorization(policy => policy.RequireRole(nameof(UserRole.SchoolAdmin)));
+                .RequireAuthorization(policy => policy.RequireRole(nameof(UserRole.SuperAdmin)));
             return app;
         }
 

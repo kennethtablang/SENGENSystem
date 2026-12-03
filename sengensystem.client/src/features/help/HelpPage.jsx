@@ -66,7 +66,7 @@ const roles = [
     },
     {
         name: 'School Admin',
-        text: 'Oversees everything: school years, buildings and rooms, user accounts, system parameters, and the audit trail.'
+        text: 'Oversees everything: school years, buildings and rooms, curricula, schedules, reports, and the audit trail. User accounts, system parameters, and the rating survey belong to the Super Admin.'
     }
 ];
 

@@ -311,7 +311,9 @@ export const navGroups = [
                 to: '/parameters',
                 label: 'System parameters',
                 icon: 'gear',
-                roles: [],
+                roles: ['SuperAdmin'],
+                // Super-admin-only: kept from the School Admin wildcard.
+                hideFor: ['SchoolAdmin'],
                 desc: 'Unit-load limits, allowable time slots, and section capacities.'
             },
             {

@@ -18,6 +18,9 @@ namespace SENGENSystem.Server.Tests.Integration
     {
         private const string Admin = "admin@stialaminos.local";
         private const string AdminPassword = "Admin@Sengen2026";
+        // System parameters (and the system export) are Super-Admin-only.
+        private const string Super = "superadmin@stialaminos.local";
+        private const string SuperPassword = SengenAppFactory.SuperAdminPassword;
 
         private static string Tag() => Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
 
@@ -134,7 +137,7 @@ namespace SENGENSystem.Server.Tests.Integration
         [SqlFact]
         public async Task The_lab_factor_is_set_on_system_parameters_and_bounded()
         {
-            var admin = await app.SignedInAsync(Admin, AdminPassword);
+            var admin = await app.SignedInAsync(Super, SuperPassword);
             try
             {
                 var tooLow = await admin.PutAsJsonAsync("/api/parameters/settings", new { labTeachingCreditFactor = 0.1 });
@@ -158,7 +161,7 @@ namespace SENGENSystem.Server.Tests.Integration
         public async Task The_designated_program_head_signs_thru_and_clearing_falls_back_to_the_academic_head()
         {
             var a = await ArrangeAsync();
-            var admin = await app.SignedInAsync(Admin, AdminPassword);
+            var admin = await app.SignedInAsync(Super, SuperPassword);
             try
             {
                 var set = await admin.PutAsJsonAsync("/api/parameters/program-heads/ITP", new { userId = a.FacultyUserId });

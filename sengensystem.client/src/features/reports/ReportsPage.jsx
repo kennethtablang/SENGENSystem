@@ -236,7 +236,7 @@ function ReportsPage() {
                         {bundleBusy && <span className="spinner" aria-hidden="true" />}
                         {bundleBusy ? 'Bundling…' : 'Full bundle'}
                     </button>
-                    {user?.role === 'SchoolAdmin' && (
+                    {user?.role === 'SuperAdmin' && (
                         <button
                             className="btn"
                             type="button"

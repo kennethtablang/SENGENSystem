@@ -12,7 +12,7 @@ export function downloadSemesterExport(semesterId) {
     return downloadWorkbook(`/api/reports/semester-export${query}`, 'sengen-semester-export.xlsx');
 }
 
-/* Downloads the system-parameters workbook (admin-only): academic calendar,
+/* Downloads the system-parameters workbook (Super Admin only): academic calendar,
    buildings & rooms, time slots, curricula & subjects, class sections, faculty
    profiles, and user accounts. */
 export function downloadSystemParametersExport() {

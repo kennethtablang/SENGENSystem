@@ -25,6 +25,9 @@ namespace SENGENSystem.Server.Tests.Integration
     {
         private const string Admin = "admin@stialaminos.local";
         private const string AdminPassword = "Admin@Sengen2026";
+        // System parameters (and the system export) are Super-Admin-only.
+        private const string Super = "superadmin@stialaminos.local";
+        private const string SuperPassword = SengenAppFactory.SuperAdminPassword;
 
         private sealed record Ids(Guid Semester, Guid Faculty, Guid Registration, Guid Curriculum);
 
@@ -77,7 +80,7 @@ namespace SENGENSystem.Server.Tests.Integration
         public async Task Every_workbook_opens_with_content()
         {
             var ids = await IdsAsync();
-            var admin = await app.SignedInAsync(Admin, AdminPassword);
+            var admin = await app.SignedInAsync(Super, SuperPassword);
             var sem = $"semesterId={ids.Semester}";
 
             string[] workbooks =
@@ -144,7 +147,7 @@ namespace SENGENSystem.Server.Tests.Integration
         public async Task A_renamed_institution_appears_on_the_printed_memo()
         {
             var ids = await IdsAsync();
-            var admin = await app.SignedInAsync(Admin, AdminPassword);
+            var admin = await app.SignedInAsync(Super, SuperPassword);
             const string Renamed = "STI College Integration Test";
 
             var original = (await admin.GetFromJsonAsync<ParametersBody>("/api/parameters"))!.Institution.Name;
@@ -163,6 +166,17 @@ namespace SENGENSystem.Server.Tests.Integration
                 // Shared database: put it back for the other tests.
                 await admin.PutAsJsonAsync("/api/parameters/settings", new { institutionName = original });
             }
+        }
+
+        [SqlFact]
+        public async Task System_parameters_are_refused_to_the_school_admin()
+        {
+            var admin = await app.SignedInAsync(Admin, AdminPassword);
+
+            Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync("/api/parameters")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await admin.PutAsJsonAsync("/api/parameters/settings", new { institutionName = "Nope" })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync("/api/reports/system-export")).StatusCode);
         }
 
         private sealed record ParametersBody(InstitutionBody Institution);

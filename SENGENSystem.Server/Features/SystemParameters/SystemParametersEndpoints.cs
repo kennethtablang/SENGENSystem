@@ -6,9 +6,9 @@ using SENGENSystem.Server.Domain;
 
 namespace SENGENSystem.Server.Features.SystemParameters
 {
-    // Vertical slice: the School Admin tunes the institutional inputs the scheduling engine
+    // Vertical slice: the Super Admin tunes the institutional inputs the scheduling engine
     // runs on (FR-SCHED-05) — allowable time slots, per-faculty unit-load ceilings, and the
-    // section seat cap (FR-ENL-03). Admin-only: these govern every generated schedule.
+    // section seat cap (FR-ENL-03). Super-Admin-only: these govern every generated schedule.
     public record SectionCapacityRequest(int? Cap);
 
     public record TimeSlotRequest(int? Day, int? StartMinutes, int? EndMinutes);
@@ -48,7 +48,7 @@ namespace SENGENSystem.Server.Features.SystemParameters
         public static IEndpointRouteBuilder MapSystemParameters(this IEndpointRouteBuilder app)
         {
             var group = app.MapGroup("/api/parameters")
-                .RequireAuthorization(policy => policy.RequireRole(nameof(UserRole.SchoolAdmin)));
+                .RequireAuthorization(policy => policy.RequireRole(nameof(UserRole.SuperAdmin)));
 
             group.MapGet("", GetAsync);
             group.MapPut("/section-capacity", SetSectionCapacityAsync);

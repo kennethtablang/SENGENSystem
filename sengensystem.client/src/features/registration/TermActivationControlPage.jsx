@@ -11,7 +11,7 @@ import './registration.css';
    anyone's individual record, so the Admission Office can keep working through the queue with the
    window shut.
 
-   Deliberately its own page rather than a row in System parameters: those are School-Admin-only
+   Deliberately its own page rather than a row in System parameters: those are Super-Admin-only
    scheduling inputs, and this belongs to the people running enrollment. */
 
 export default function TermActivationControlPage() {

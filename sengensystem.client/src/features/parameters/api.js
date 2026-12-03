@@ -1,6 +1,6 @@
 import { apiFetch } from '../shell/apiClient';
 
-// System parameters (School Admin): the institutional inputs the scheduling engine runs on —
+// System parameters (Super Admin): the institutional inputs the scheduling engine runs on —
 // allowable time slots, per-faculty unit-load ceilings, and the section seat cap (FR-SCHED-05).
 
 /* Both helpers go through the shared client — see academic/api.js for the reasoning. */

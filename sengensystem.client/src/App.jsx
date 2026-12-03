@@ -8,7 +8,7 @@ import FirstLoginPasswordChange from './features/auth/FirstLoginPasswordChange';
 import AppLayout from './features/shell/AppLayout';
 import ComingSoon from './features/shell/ComingSoon';
 import ConsentNotice from './features/legal/ConsentNotice';
-import { allNavItems, searchableItems } from './features/shell/nav';
+import { allNavItems, canSee, searchableItems } from './features/shell/nav';
 import { getPrefs } from './features/settings/prefs';
 import './App.css';
 
@@ -97,6 +97,16 @@ function landingFor(user) {
     return searchableItems(user.role).some(item => item.to === landing) ? landing : '/';
 }
 
+/* Pages a role may not open even by typing the URL: if the sidebar hides `path` from this user,
+   send them to the dashboard instead of rendering a page whose API calls would all be refused.
+   The server enforces the same rule; this only spares the user a broken screen. */
+function RequireNavAccess({ path, children }) {
+    const { user } = useAuth();
+    const item = allNavItems().find(i => i.to === path);
+    if (item && !canSee(item, user.role)) return <Navigate to="/" replace />;
+    return children;
+}
+
 function RedirectIfAuthed({ children }) {
     const { user, loading } = useAuth();
     if (loading) return <p style={{ padding: '2rem' }}>Loading…</p>;
@@ -148,15 +158,15 @@ function App() {
                 {/* FR-RPT-05: printable subject listings, for staff and for the student themselves */}
                 <Route path="/prospectus" element={<ProspectusPage />} />
                 <Route path="/my-subjects" element={<MySubjectsPage />} />
-                <Route path="/users" element={<UserManagementPage />} />
+                <Route path="/users" element={<RequireNavAccess path="/users"><UserManagementPage /></RequireNavAccess>} />
                 {/* Operational visibility over transactional email — what went out,
                     what failed, and a way to requeue it */}
                 <Route path="/outbox" element={<OutboxPage />} />
-                <Route path="/survey-admin" element={<SurveyAdminPage />} />
-                <Route path="/survey-recipients" element={<SurveyRecipientsPage />} />
+                <Route path="/survey-admin" element={<RequireNavAccess path="/survey-admin"><SurveyAdminPage /></RequireNavAccess>} />
+                <Route path="/survey-recipients" element={<RequireNavAccess path="/survey-recipients"><SurveyRecipientsPage /></RequireNavAccess>} />
                 {/* Signed-in participation: the bell notice the Super Admin pushed lands here */}
                 <Route path="/survey" element={<SurveyPage />} />
-                <Route path="/parameters" element={<ParametersPage />} />
+                <Route path="/parameters" element={<RequireNavAccess path="/parameters"><ParametersPage /></RequireNavAccess>} />
                 <Route path="/school-years" element={<SchoolYearsPage />} />
                 <Route path="/semesters" element={<SemestersPage />} />
                 <Route path="/buildings" element={<BuildingsPage />} />
