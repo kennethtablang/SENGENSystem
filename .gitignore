@@ -371,3 +371,8 @@ webdeploy.local.json
 
 # Plain-text temporary passwords written by deploy/make-users-seeder.py
 deploy/seed-users-credentials.csv
+
+# Admissions office workbooks and student information sheets: real personal data, kept locally as
+# design references only. Never commit them.
+sengensystem.client/src/assets/Student Admission*.xlsx
+sengensystem.client/src/assets/* (Copy).pdf
