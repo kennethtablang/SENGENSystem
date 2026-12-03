@@ -1638,6 +1638,9 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<int>("SessionVersion")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("TermsAcceptedAtUtc")
                         .HasColumnType("datetime2");
 

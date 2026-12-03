@@ -22,6 +22,11 @@ namespace SENGENSystem.Server.Common.Auth
     /// <c>IsInRole</c> check. The transformation's claims carry the local issuer; the token's do not.
     /// </para>
     /// <para>
+    /// The same 401 ends a token issued before the account's last password change or reset — one
+    /// carrying an older session version (<see cref="SessionRevocation"/>) — so a reset signs out
+    /// whoever had the old password.
+    /// </para>
+    /// <para>
     /// <b>2. <see cref="Domain.User.MustChangePassword"/>, enforced by the server rather than only by
     /// the screen.</b> The flag marks a password someone else knows — a provisioned student's emailed
     /// temporary password, or an admin seeded with the default that sits in source control — and
@@ -34,8 +39,10 @@ namespace SENGENSystem.Server.Common.Auth
     /// change" after the password had been changed.
     /// </para>
     /// <para>
-    /// <c>/api/auth</c> is skipped entirely: sign-in and 2FA are anonymous (a stale header must not
-    /// block signing back in), and <c>/api/auth/me</c> checks the account itself.
+    /// <c>/api/auth</c> is skipped, except <c>/api/auth/me</c>: sign-in and 2FA are anonymous (a
+    /// stale header must not block signing back in), but <c>me</c> is how the client restores a
+    /// session on page load, so an ended token must be refused there too. <c>me</c> stays exempt
+    /// from the must-change rule — the first-login screen needs it.
     /// </para>
     /// </summary>
     public static class PasswordChangeGate
@@ -46,7 +53,7 @@ namespace SENGENSystem.Server.Common.Auth
                 var path = context.Request.Path;
                 if (context.User.Identity?.IsAuthenticated != true
                     || !(path.StartsWithSegments("/api") || path.StartsWithSegments("/hubs"))
-                    || path.StartsWithSegments("/api/auth"))
+                    || (path.StartsWithSegments("/api/auth") && !path.StartsWithSegments("/api/auth/me")))
                 {
                     await next();
                     return;
@@ -59,24 +66,24 @@ namespace SENGENSystem.Server.Common.Auth
                     var db = context.RequestServices.GetRequiredService<AppDbContext>();
                     var account = await db.Users.AsNoTracking()
                         .Where(u => u.Id == userId)
-                        .Select(u => new { u.IsActive, u.Role, u.MustChangePassword })
+                        .Select(u => new { u.IsActive, u.Role, u.MustChangePassword, u.SessionVersion })
                         .FirstOrDefaultAsync(context.RequestAborted);
 
-                    if (account is null || !account.IsActive || !TokenRoles(context.User).Contains(account.Role.ToString()))
+                    string? ended =
+                        account is null || !account.IsActive ? "This account is no longer active."
+                        : !TokenRoles(context.User).Contains(account.Role.ToString()) ? "Your role was changed — sign in again to continue."
+                        : SessionRevocation.IsRevoked(context.User, account.SessionVersion) ? "Your password was changed — sign in again with the new one."
+                        : null;
+                    if (ended is not null)
                     {
                         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                        await context.Response.WriteAsJsonAsync(new
-                        {
-                            message = account is { IsActive: true }
-                                ? "Your role was changed — sign in again to continue."
-                                : "This account is no longer active."
-                        }, context.RequestAborted);
+                        await context.Response.WriteAsJsonAsync(new { message = ended }, context.RequestAborted);
                         return;
                     }
 
-                    var isPasswordChange = path.StartsWithSegments("/api/profile/password")
-                        && HttpMethods.IsPut(context.Request.Method);
-                    if (account.MustChangePassword && !isPasswordChange && path.StartsWithSegments("/api"))
+                    var exempt = path.StartsWithSegments("/api/auth")
+                        || (path.StartsWithSegments("/api/profile/password") && HttpMethods.IsPut(context.Request.Method));
+                    if (account!.MustChangePassword && !exempt && path.StartsWithSegments("/api"))
                     {
                         context.Response.StatusCode = StatusCodes.Status403Forbidden;
                         await context.Response.WriteAsJsonAsync(new

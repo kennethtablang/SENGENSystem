@@ -153,8 +153,14 @@ namespace SENGENSystem.Server.Tests.Integration
                 new { currentPassword = StudentPassword, newPassword = "Changed2026ok", confirmPassword = "Changed2026ok" });
             Assert.True(change.IsSuccessStatusCode, $"{(int)change.StatusCode}: {await change.Content.ReadAsStringAsync()}");
 
-            // Same token, now allowed: the gate reads the account, not a claim frozen at sign-in.
-            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/enlistment/mine")).StatusCode);
+            // The change ends the session it was made on and hands back a fresh token (the client
+            // stores it); on that token the account is now allowed — the gate reads the flag from
+            // the account, and the token carries no must-change claim either way.
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/enlistment/mine")).StatusCode);
+            var fresh = app.CreateClient();
+            fresh.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+                "Bearer", (await change.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString());
+            Assert.Equal(HttpStatusCode.OK, (await fresh.GetAsync("/api/enlistment/mine")).StatusCode);
         }
 
         // ---- The survey, end to end ----

@@ -31,6 +31,15 @@ namespace SENGENSystem.Server.Domain
         /// </summary>
         public bool MustChangePassword { get; set; }
 
+        /// <summary>
+        /// Stamped into every token at sign-in; a token carrying any other number is refused.
+        /// Incremented whenever the password changes, so a password change or reset signs out every
+        /// session that was open on the old one — including one an attacker holds, which is usually
+        /// why the password is being reset. A counter rather than a timestamp so there is no window:
+        /// a token issued a millisecond before the change is as dead as one from yesterday.
+        /// </summary>
+        public int SessionVersion { get; set; }
+
         // FR-AUTH-02: terms-and-conditions acknowledgment must be persisted with its timestamp.
         public DateTime? TermsAcceptedAtUtc { get; set; }
 

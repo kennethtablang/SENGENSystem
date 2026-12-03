@@ -122,6 +122,9 @@ namespace SENGENSystem.Server.Features.Auth.ForgotPassword
             // lockout ends with the old password, as it does on a successful sign-in.
             user.MustChangePassword = false;
             LoginThrottle.RegisterSuccess(user);
+            // A reset is usually because someone else may have the old password: whatever sessions
+            // were opened with it end here.
+            SessionRevocation.RevokeAll(user);
             audit.RecordFor(user, AuditAction.PasswordResetCompleted,
                 "Reset their password via an emailed link.", "User", user.Id.ToString());
             notifier.Notify(user.Id, NotificationKind.Account,

@@ -1,4 +1,5 @@
 import { apiFetch } from '../shell/apiClient';
+import { setToken } from '../shell/token';
 
 /* Every call goes through the shared client — see academic/api.js for the reasoning. */
 const authPut = (url, data) => apiFetch(url, { method: 'PUT', body: data });
@@ -8,8 +9,13 @@ export function updateProfile(data) {
     return authPut('/api/profile', data);
 }
 
-export function changePassword(data) {
-    return authPut('/api/profile/password', data);
+/* A password change signs out every session opened on the old password — this one included — and
+   answers with a fresh token for this session. Storing it here keeps both callers (the profile
+   page and the first-login screen) signed in without either having to know. */
+export async function changePassword(data) {
+    const result = await authPut('/api/profile/password', data);
+    if (result?.token) setToken(result.token);
+    return result;
 }
 
 export function requestEmailChange(data) {

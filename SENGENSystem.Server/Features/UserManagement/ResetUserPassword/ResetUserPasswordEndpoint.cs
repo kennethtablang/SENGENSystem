@@ -56,6 +56,8 @@ namespace SENGENSystem.Server.Features.UserManagement.ResetUserPassword
             // This reset exists for the locked-out user. Without lifting the lockout, the new
             // password was refused as "temporarily locked" until the 15 minutes ran out anyway.
             LoginThrottle.RegisterSuccess(user);
+            // Sessions opened on the old password end with it.
+            SessionRevocation.RevokeAll(user);
             audit.Record(AuditAction.UserAccountUpdated,
                 $"Reset the password for {user.FullName} ({user.Email}).",
                 "User", user.Id.ToString());
