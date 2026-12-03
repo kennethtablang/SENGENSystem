@@ -8,6 +8,7 @@ using SENGENSystem.Server.Common.Notifications;
 using SENGENSystem.Server.Common.Persistence;
 using SENGENSystem.Server.Common.Validation;
 using SENGENSystem.Server.Domain;
+using SENGENSystem.Server.Features.Auth.Login;
 
 namespace SENGENSystem.Server.Features.Auth.ForgotPassword
 {
@@ -115,6 +116,12 @@ namespace SENGENSystem.Server.Features.Auth.ForgotPassword
             user.PasswordHash = hasher.HashPassword(user, request.NewPassword);
             user.PasswordResetTokenHash = null;
             user.PasswordResetExpiresUtc = null;
+            // The holder of the mailbox just chose this password, so it is no longer one someone
+            // else knows: a provisioned student who lost their emailed temporary password was
+            // otherwise sent straight to the forced-change screen after resetting it. And the
+            // lockout ends with the old password, as it does on a successful sign-in.
+            user.MustChangePassword = false;
+            LoginThrottle.RegisterSuccess(user);
             audit.RecordFor(user, AuditAction.PasswordResetCompleted,
                 "Reset their password via an emailed link.", "User", user.Id.ToString());
             notifier.Notify(user.Id, NotificationKind.Account,

@@ -5,6 +5,7 @@ using SENGENSystem.Server.Common.Auditing;
 using SENGENSystem.Server.Common.Persistence;
 using SENGENSystem.Server.Common.Validation;
 using SENGENSystem.Server.Domain;
+using SENGENSystem.Server.Features.Auth.Login;
 
 namespace SENGENSystem.Server.Features.UserManagement.ResetUserPassword
 {
@@ -52,6 +53,9 @@ namespace SENGENSystem.Server.Features.UserManagement.ResetUserPassword
             }
 
             user.PasswordHash = passwordHasher.HashPassword(user, request.NewPassword!);
+            // This reset exists for the locked-out user. Without lifting the lockout, the new
+            // password was refused as "temporarily locked" until the 15 minutes ran out anyway.
+            LoginThrottle.RegisterSuccess(user);
             audit.Record(AuditAction.UserAccountUpdated,
                 $"Reset the password for {user.FullName} ({user.Email}).",
                 "User", user.Id.ToString());
