@@ -58,10 +58,18 @@ namespace SENGENSystem.Server.Features.Publishing.PublishSchedule
                   "The Academic Head must finalize the schedule before it can be published."
                 : null;
 
+        // The term's students: confirmed registrations filed for this semester, and returning
+        // students whose term activation for it was validated. A registration keeps the semester it
+        // was first filed in — validating an activation does not move it — so going by
+        // StudentRegistration.SemesterId alone told only the new intake, never a returning student.
         private static async Task<List<StudentRegistration>> StudentRecipientsAsync(
             AppDbContext db, Guid semesterId, CancellationToken ct) =>
             await db.StudentRegistrations
-                .Where(r => r.SemesterId == semesterId && r.Status == RegistrationStatus.Confirmed)
+                .Where(r => r.Status == RegistrationStatus.Confirmed
+                    && (r.SemesterId == semesterId
+                        || db.TermActivations.Any(a => a.StudentRegistrationId == r.Id
+                            && a.SemesterId == semesterId
+                            && a.Status == TermActivationStatus.Validated)))
                 .ToListAsync(ct);
 
         private static List<User> FacultyRecipients(IEnumerable<ScheduleAssignment> assignments) =>

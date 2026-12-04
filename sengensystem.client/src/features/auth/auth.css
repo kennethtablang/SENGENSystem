@@ -36,22 +36,22 @@
   user-select: none;
 }
 
-/* On the blue panel the wordmark goes white. */
+.auth-brand-home {
+  position: relative;
+  align-self: flex-start;
+  text-decoration: none;
+}
+
+.auth-brand-home:focus-visible {
+  outline: 3px solid var(--sti-yellow);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+/* The wordmark is <Wordmark light /> here; it only adds the entrance. */
 .auth-brand .wordmark {
   position: relative;
-  color: #fff;
   animation: rise 0.5s ease both;
-}
-
-.auth-brand .wordmark-campus {
-  color: rgba(255, 255, 255, 0.65);
-}
-
-.auth-brand .wordmark-dot {
-  background: none;
-  -webkit-background-clip: initial;
-  background-clip: initial;
-  color: var(--sti-yellow);
 }
 
 .auth-brand-body {
@@ -153,12 +153,8 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-image:
-    linear-gradient(var(--grid-line-strong) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-line-strong) 1px, transparent 1px),
-    linear-gradient(var(--grid-line-soft) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-line-soft) 1px, transparent 1px);
-  background-size: 176px 176px, 176px 176px, 44px 44px, 44px 44px;
+  background-image: var(--timetable-grid);
+  background-size: var(--timetable-grid-size);
   background-position: 0 0;
   -webkit-mask-image: radial-gradient(38rem 30rem at 50% 46%, transparent 30%, #fff 78%);
   mask-image: radial-gradient(38rem 30rem at 50% 46%, transparent 30%, #fff 78%);
@@ -229,6 +225,59 @@
   font-size: 0.85rem;
   color: var(--text-3);
   text-align: center;
+}
+
+/* "No account yet?" — the two student paths that come before a login exists. */
+.auth-alt {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.auth-alt-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-3);
+  text-align: center;
+  margin-bottom: 0.7rem;
+}
+
+.auth-alt-links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.auth-alt-link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-wash);
+  text-decoration: none;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
+}
+
+.auth-alt-link strong {
+  font-size: 0.85rem;
+  color: var(--sti-blue);
+}
+
+.auth-alt-link span {
+  font-size: 0.78rem;
+  color: var(--text-2);
+}
+
+.auth-alt-link:hover {
+  border-color: var(--sti-blue);
+  background: var(--sti-blue-dim);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-alt-link { transition: none; }
 }
 
 .auth-footer {

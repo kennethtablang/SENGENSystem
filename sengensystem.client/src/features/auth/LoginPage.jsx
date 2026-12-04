@@ -133,8 +133,11 @@ function LoginPage() {
     return (
         <AuthLayout>
             <form className="auth-card" onSubmit={handleSubmit} noValidate>
-                <h1>Sign in</h1>
-                <p className="auth-subtitle">Use your SEN-GEN account email.</p>
+                <h1>Welcome back</h1>
+                <p className="auth-subtitle">
+                    Sign in with the email you used on your Student Information Sheet.
+                    Faculty and staff use the email the school registered for them.
+                </p>
 
                 {justRegistered && (
                     <div className="alert alert-success" role="status">
@@ -173,11 +176,21 @@ function LoginPage() {
                     {submitting ? 'Signing in…' : 'Sign in'}
                 </button>
 
-                <p className="auth-switch">
-                    New student? <Link to="/register-sis">Register (SIS)</Link>
-                    {' · '}
-                    Returning? <Link to="/term-activation">Activate your term</Link>
-                </p>
+                {/* Students without a login yet don't belong on this form: send them to the step
+                    that gives them one. */}
+                <div className="auth-alt">
+                    <p className="auth-alt-label">No account yet?</p>
+                    <div className="auth-alt-links">
+                        <Link to="/register-sis" className="auth-alt-link">
+                            <strong>New student</strong>
+                            <span>Register online</span>
+                        </Link>
+                        <Link to="/term-activation" className="auth-alt-link">
+                            <strong>Returning student</strong>
+                            <span>Activate your term</span>
+                        </Link>
+                    </div>
+                </div>
             </form>
         </AuthLayout>
     );

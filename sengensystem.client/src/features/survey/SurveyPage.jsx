@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Wordmark } from '../auth/AuthLayout';
+import Wordmark from '../shell/Wordmark';
 import { getSurvey, submitSurvey, getMySurvey, submitMySurvey } from './api';
 import './survey.css';
 

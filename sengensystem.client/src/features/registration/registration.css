@@ -22,12 +22,8 @@
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  background-image:
-    linear-gradient(var(--grid-line-strong) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-line-strong) 1px, transparent 1px),
-    linear-gradient(var(--grid-line-soft) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-line-soft) 1px, transparent 1px);
-  background-size: 176px 176px, 176px 176px, 44px 44px, 44px 44px;
+  background-image: var(--timetable-grid);
+  background-size: var(--timetable-grid-size);
   -webkit-mask-image: radial-gradient(46rem 40rem at 50% 42%, transparent 34%, #000 82%);
   mask-image: radial-gradient(46rem 40rem at 50% 42%, transparent 34%, #000 82%);
   animation: grid-drift 120s linear infinite;

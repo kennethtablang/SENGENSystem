@@ -1,9 +1,10 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useAuth } from './features/auth/useAuth';
 import LoginPage from './features/auth/LoginPage';
+import LandingPage from './features/landing/LandingPage';
 import FirstLoginPasswordChange from './features/auth/FirstLoginPasswordChange';
 import AppLayout from './features/shell/AppLayout';
 import ComingSoon from './features/shell/ComingSoon';
@@ -14,7 +15,7 @@ import './App.css';
 
 /* Route-level code splitting: every page below loads on first visit rather than in the main
    bundle, which had grown past 500 kB (FullCalendar, the report pages, the PSGC address data).
-   Login, the forced first-login password change, and the shell stay eager so signing in never
+   The landing page, login, the forced first-login password change, and the shell stay eager so signing in never
    waits on a second request. The shell shows its own fallback while a page loads (AppLayout). */
 const RegisterPage = lazy(() => import('./features/auth/RegisterPage'));
 const ForgotPasswordPage = lazy(() => import('./features/auth/ForgotPasswordPage'));
@@ -78,8 +79,11 @@ const builtRoutes = new Set([
 
 function RequireAuth({ children }) {
     const { user, loading } = useAuth();
+    const { pathname } = useLocation();
     if (loading) return <p style={{ padding: '2rem' }}>Loading…</p>;
-    if (!user) return <Navigate to="/login" replace />;
+    // "/" is two pages: the dashboard when signed in, the student landing page when not. Every
+    // other protected path still sends a signed-out visitor straight to the sign-in form.
+    if (!user) return pathname === '/' ? <LandingPage /> : <Navigate to="/login" replace />;
     // A student on a system-generated temporary password must set their own before reaching
     // anything else (mirrors the server's MustChangePassword flag).
     if (user.mustChangePassword) return <FirstLoginPasswordChange />;

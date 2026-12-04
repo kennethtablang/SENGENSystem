@@ -1,45 +1,38 @@
 import { Link } from 'react-router-dom';
 import logo from '../../assets/SENGENlogo.png';
 import { LegalLinks } from '../legal/ConsentNotice';
+import Wordmark from '../shell/Wordmark';
 import './auth.css';
-
-export function Wordmark() {
-    return (
-        <span className="wordmark">
-            <img src={logo} alt="" />
-            <span>SEN<span className="wordmark-dot">·</span>GEN</span>
-            <span className="wordmark-campus">STI Alaminos</span>
-        </span>
-    );
-}
 
 function AuthLayout({ children }) {
     return (
         <div className="auth-shell">
             <aside className="auth-brand">
                 <img className="auth-brand-watermark" src={logo} alt="" aria-hidden="true" />
-                <Wordmark />
+                <Link to="/" aria-label="SEN-GEN home" className="auth-brand-home">
+                    <Wordmark light />
+                </Link>
                 <div className="auth-brand-body">
                     <h2>
-                        From enrollment to a{' '}
-                        <span className="text-brand">conflict&#8209;free class schedule</span>.
+                        Your enrollment at STI Alaminos,{' '}
+                        <span className="text-brand">all in one place</span>.
                     </h2>
                     <p>
-                        SEN&#8209;GEN is a Student Enrollment and Constraint&#8209;Satisfaction
-                        scheduling engine. Enroll, pick your subjects, and the engine slots
-                        each one into a valid weekly timetable — checking time overlaps,
-                        prerequisites, and your unit cap as you go.
+                        Track your requirements, choose your subjects, and get a class
+                        schedule with no time conflicts. SEN&#8209;GEN checks your
+                        prerequisites and unit load for you.
                     </p>
                 </div>
-                <ol className="auth-pipeline">
-                    <li><i>01</i> Documents</li>
-                    <li><i>02</i> Registration</li>
-                    <li><i>03</i> Enlistment</li>
+                {/* Same order as the enrollment stages (Registration → Documents → Enlistment). */}
+                <ol className="auth-pipeline" aria-label="Enrollment steps">
+                    <li><i>01</i> Register</li>
+                    <li><i>02</i> Submit documents</li>
+                    <li><i>03</i> Enlist subjects</li>
                 </ol>
             </aside>
             <div className="auth-main">
                 <header className="auth-main-header">
-                    <Link to="/login" aria-label="SEN-GEN home">
+                    <Link to="/" aria-label="SEN-GEN home">
                         <Wordmark />
                     </Link>
                 </header>

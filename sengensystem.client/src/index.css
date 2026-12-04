@@ -83,6 +83,22 @@
   --grid-line-strong: rgba(0, 51, 153, 0.055);
   --grid-line-soft: rgba(0, 51, 153, 0.035);
 
+  /* The timetable-grid motif itself (44px minor, 176px major cells), defined once and drawn on a
+     ::before by the login column, SIS form, sidebar and landing page. Pair the image with
+     --timetable-grid-size and the shared `grid-drift` keyframes. The on-blue variant is for solid
+     STI-blue surfaces and does not change with the theme. */
+  --timetable-grid:
+    linear-gradient(var(--grid-line-strong) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line-strong) 1px, transparent 1px),
+    linear-gradient(var(--grid-line-soft) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line-soft) 1px, transparent 1px);
+  --timetable-grid-on-blue:
+    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  --timetable-grid-size: 176px 176px, 176px 176px, 44px 44px, 44px 44px;
+
   /* Stronger interactive tint than --sti-blue-dim (hover on already-tinted rows) */
   --sti-blue-dim-2: rgba(0, 51, 153, 0.12);
 
@@ -556,6 +572,22 @@ select option {
   text-transform: uppercase;
   align-self: flex-end;
   padding-bottom: 0.1rem;
+}
+
+/* On solid STI blue (auth panel, sidebar, public footer): white name, gold dot. */
+.wordmark-light {
+  color: #fff;
+}
+
+.wordmark-light .wordmark-campus {
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.wordmark-light .wordmark-dot {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: var(--sti-yellow);
 }
 
 /* Gradient text accent, drawn from the logo. */

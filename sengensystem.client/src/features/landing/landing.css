@@ -1,0 +1,1008 @@
+/* Signed-out landing page.
+
+   One idea carries the page: the timetable grid, the artifact the scheduler produces, is the base
+   surface. The same 44px minor / 176px major grid as the login column (auth.css) and the sidebar
+   (shell.css) runs white-on-blue under the hero and footer and blue-on-white under the body,
+   drifting with the shared `grid-drift` keyframes. Everything else stays quiet: STI blue for
+   structure, gold only for the primary action and the footer rule, no black (neutrals are the
+   blue-tint tokens). The one choreographed moment is the sample schedule filling in on load. */
+
+.landing {
+  --landing-width: 72rem;
+  --landing-gutter: 1.5rem;
+
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  background: var(--bg);
+  color: var(--text-1);
+}
+
+/* Grid layers: the shared timetable-grid tokens from index.css. */
+.landing-hero::before,
+.landing-surface::before,
+.site-footer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: var(--timetable-grid);
+  background-size: var(--timetable-grid-size);
+  animation: grid-drift 90s linear infinite;
+}
+
+.landing-hero::before,
+.site-footer::before {
+  background-image: var(--timetable-grid-on-blue);
+}
+
+/* ---------- Hero (STI blue) ---------- */
+
+.landing-hero {
+  position: relative;
+  /* clip, not hidden: `hidden` makes a scroll container that the browser can scroll on its own
+     (anchor jumps, focus), shifting the content inside. `hidden` stays as the fallback. */
+  overflow: hidden;
+  overflow: clip;
+  color: #fff;
+  padding: 0 var(--landing-gutter) 7.5rem;
+  background:
+    radial-gradient(40rem 28rem at 105% -10%, rgba(85, 200, 232, 0.3), transparent 60%),
+    linear-gradient(165deg, var(--sti-blue-solid) 35%, var(--sti-blue-deep));
+}
+
+/* Grid strongest behind the schedule card, fading toward the headline. */
+.landing-hero::before {
+  -webkit-mask-image: linear-gradient(100deg, transparent 15%, #fff 70%);
+  mask-image: linear-gradient(100deg, transparent 15%, #fff 70%);
+}
+
+.landing-top,
+.landing-hero-inner {
+  position: relative;
+  max-width: var(--landing-width);
+  margin: 0 auto;
+}
+
+.landing-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem 0;
+}
+
+.landing-top-signin.btn {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.landing-top-signin.btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: #fff;
+}
+
+.landing-hero-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  gap: 3.5rem;
+  align-items: center;
+  padding-top: 3rem;
+}
+
+.landing-hero h1 {
+  color: #fff;
+  font-size: clamp(2rem, 4.2vw, 3.1rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.022em;
+  margin: 0 0 1.2rem;
+  max-width: 15em;
+  text-wrap: balance;
+}
+
+.landing-lede {
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 1.08rem;
+  line-height: 1.6;
+  max-width: 32rem;
+}
+
+/* Sample week: a white card that reads as a real timetable (times, rooms, lab vs lecture). */
+.landing-week {
+  margin: 0;
+  background: #fff;
+  color: #0e2a66;
+  border-radius: 16px;
+  padding: 1rem 1.1rem 1.15rem 0.6rem;
+  box-shadow: 0 24px 60px rgba(0, 20, 70, 0.35);
+}
+
+.landing-week-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 600 0.85rem/1 var(--sans);
+  padding-left: 0.5rem;
+  margin-bottom: 0.85rem;
+}
+
+.landing-week-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.landing-week-badge {
+  font: 600 0.72rem/1 var(--sans);
+  color: #077a4c;
+  background: rgba(10, 158, 99, 0.12);
+  border-radius: var(--radius-pill);
+  padding: 0.3rem 0.65rem;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.landing-week-badge.is-conflict {
+  color: #b4234a;
+  background: rgba(214, 54, 90, 0.12);
+}
+
+.landing-week-reset {
+  font: 600 0.75rem/1 var(--sans);
+  color: #003399;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-pill);
+  padding: 0.3rem 0.55rem;
+  cursor: pointer;
+}
+
+.landing-week-reset:hover {
+  background: rgba(0, 51, 153, 0.08);
+}
+
+.landing-week-reset:focus-visible {
+  outline: 2px solid #003399;
+  outline-offset: 1px;
+}
+
+/* Plain-words result of the last move; also the live region screen readers hear. */
+.landing-week-status {
+  margin: 0.8rem 0 0 0.5rem;
+  min-height: 2.6em;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: #3d548f;
+}
+
+.landing-week-status.is-conflict {
+  color: #b4234a;
+}
+
+.landing-week-grid {
+  --row: 2.2rem;
+  --gap: 0.25rem;
+  display: grid;
+  grid-template-columns: 2.6rem repeat(5, minmax(0, 1fr));
+  grid-template-rows: 1.4rem repeat(6, var(--row));
+  gap: var(--gap);
+  /* Hour rules, one per row, starting under the day header. */
+  background-image: linear-gradient(rgba(0, 51, 153, 0.08) 1px, transparent 1px);
+  background-size: 100% calc(var(--row) + var(--gap));
+  background-position: 0 calc(1.4rem + var(--gap) - 1px);
+}
+
+.landing-week-day {
+  grid-row: 1;
+  font: 600 0.7rem/1 var(--sans);
+  color: #3d548f;
+  text-align: center;
+}
+
+.landing-week-time {
+  grid-column: 1;
+  font: 500 0.62rem/1 var(--mono);
+  color: #7386b3;
+  text-align: right;
+  padding-right: 0.35rem;
+  transform: translateY(-0.3rem);
+}
+
+.landing-week-block {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.3rem 0.35rem;
+  border: 0;
+  border-radius: 6px;
+  border-left: 3px solid;
+  font: 0.62rem/1.15 var(--sans);
+  text-align: left;
+  overflow: hidden;
+  cursor: grab;
+  /* Blocks take the touch gesture so dragging doesn't scroll the page; elsewhere it scrolls. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: box-shadow 0.15s ease, background 0.15s ease, color 0.15s ease;
+  animation: pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.landing-week-block:hover {
+  box-shadow: 0 3px 10px rgba(0, 34, 112, 0.18);
+}
+
+.landing-week-block:focus-visible {
+  outline: 2px solid #003399;
+  outline-offset: 2px;
+}
+
+/* Lifted while dragging. `translate`/`scale` are separate from `transform`, which the entrance
+   animation holds, so the block can follow the pointer without replaying the animation. */
+.landing-week-block.is-dragging {
+  z-index: 3;
+  cursor: grabbing;
+  scale: 1.05;
+  box-shadow: 0 14px 28px rgba(0, 34, 112, 0.3);
+  /* See-through, so the drop outline and the class underneath stay visible. (filter, not
+     opacity: the entrance animation holds opacity.) */
+  filter: opacity(0.9);
+}
+
+.landing-week-grid.is-dragging {
+  cursor: grabbing;
+}
+
+/* Overlapping classes: red edge and hatching, the way a clash reads on a printed timetable.
+   Scoped under the grid so it outranks the tone colours defined below. */
+.landing-week-grid .landing-week-block.is-conflict {
+  background: repeating-linear-gradient(135deg, rgba(214, 54, 90, 0.16) 0 5px, rgba(214, 54, 90, 0.06) 5px 10px);
+  border-color: #d6365a;
+  color: #9c1c3c;
+}
+
+/* Where the class will land on release. */
+.landing-week-drop {
+  border: 2px dashed #003399;
+  border-radius: 6px;
+  background: rgba(0, 51, 153, 0.06);
+  pointer-events: none;
+}
+
+.landing-week-drop.is-conflict {
+  border-color: #d6365a;
+  background: rgba(214, 54, 90, 0.08);
+}
+
+.landing-week-block b {
+  font-weight: 700;
+  font-size: 0.66rem;
+}
+
+/* Class names wrap by word (a half-width clash lane still reads "CC / 102 / Lab"); rooms truncate. */
+.landing-week-block span {
+  max-width: 100%;
+  opacity: 0.8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.landing-week-block.tone-a { background: #e6edfb; border-color: #003399; color: #003399; }
+.landing-week-block.tone-b { background: #fff6cc; border-color: #e0b800; color: #6b5500; }
+.landing-week-block.tone-c { background: #e2f4fa; border-color: #1c95bd; color: #0b5e7a; }
+.landing-week-block.tone-d { background: #e6f6ef; border-color: #0a9e63; color: #077a4c; }
+
+/* ---------- White surface on the timetable grid ---------- */
+
+.landing-surface {
+  position: relative;
+  flex: 1;
+}
+
+.landing-surface::before {
+  /* Full strength through the body, fading out just above the footer. */
+  -webkit-mask-image: linear-gradient(180deg, #fff 80%, transparent);
+  mask-image: linear-gradient(180deg, #fff 80%, transparent);
+}
+
+.landing-main {
+  position: relative;
+  width: 100%;
+  max-width: calc(var(--landing-width) + 2 * var(--landing-gutter));
+  margin: 0 auto;
+  padding: 0 var(--landing-gutter) 5rem;
+}
+
+/* The three ways in, pulled up over the hero's bottom edge. */
+.landing-paths {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: -4.5rem;
+}
+
+.landing-path {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1.4rem 1.4rem 1.3rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+  color: var(--text-1);
+  text-decoration: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.landing-path:hover {
+  border-color: var(--sti-blue);
+  box-shadow: 0 0 0 1px var(--sti-blue), var(--shadow-lg);
+}
+
+.landing-path:focus-visible {
+  outline: 3px solid var(--sti-yellow);
+  outline-offset: 3px;
+}
+
+.landing-path-tag {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.landing-path strong {
+  font-size: 1.25rem;
+  line-height: 1.25;
+  color: var(--sti-blue);
+}
+
+.landing-path-body {
+  color: var(--text-2);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  flex: 1;
+}
+
+.landing-path-cta {
+  align-self: flex-start;
+  margin-top: 0.75rem;
+  font: 600 0.9rem/1 var(--sans);
+  color: var(--sti-blue);
+  border-bottom: 2px solid var(--sti-blue-dim-2);
+  padding-bottom: 0.2rem;
+  transition: border-color 0.18s ease;
+}
+
+.landing-path:hover .landing-path-cta {
+  border-color: var(--sti-blue);
+}
+
+/* New students have the most to do: their card carries the one gold action on the page body. */
+.landing-path.is-primary {
+  box-shadow: inset 0 4px 0 var(--sti-yellow), var(--shadow-lg);
+}
+
+.landing-path.is-primary:hover {
+  box-shadow: inset 0 4px 0 var(--sti-yellow), 0 0 0 1px var(--sti-blue), var(--shadow-lg);
+}
+
+.landing-path.is-primary .landing-path-cta {
+  background: var(--sti-yellow);
+  color: var(--on-yellow);
+  border: 0;
+  border-radius: var(--radius-pill);
+  padding: 0.65rem 1.15rem;
+}
+
+.landing-path.is-primary:hover .landing-path-cta {
+  background: var(--sti-yellow-hover);
+}
+
+/* Sections */
+.landing-section {
+  margin-top: 5rem;
+}
+
+.landing-section h2 {
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  color: var(--text-1);
+  margin-bottom: 0.5rem;
+}
+
+.landing-section-lede {
+  color: var(--text-2);
+  max-width: 40rem;
+  line-height: 1.6;
+  margin-bottom: 1.5rem;
+}
+
+/* Steps: a real sequence, so numbered and joined by a rule. */
+.landing-steps {
+  list-style: none;
+  margin: 1.75rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem;
+}
+
+.landing-steps li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.landing-steps li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 1.25rem;
+  left: 3.4rem;
+  right: -1rem;
+  height: 2px;
+  background: var(--line-strong);
+}
+
+.landing-step-num {
+  width: 2.5rem;
+  height: 2.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font: 700 1.05rem/1 var(--sans);
+  background: var(--sti-blue-solid);
+  color: #fff;
+  box-shadow: 0 0 0 6px var(--bg);
+}
+
+.landing-steps h3 {
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--text-1);
+  margin-bottom: 0.4rem;
+}
+
+.landing-steps p {
+  color: var(--text-2);
+  font-size: 0.93rem;
+  line-height: 1.6;
+  max-width: 30em;
+}
+
+/* What to prepare: one checklist panel, three columns split by rules. */
+.landing-prepare {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.landing-prepare-col {
+  padding: 1.5rem 1.6rem 1.6rem;
+}
+
+.landing-prepare-col + .landing-prepare-col {
+  border-left: 1px solid var(--line);
+}
+
+.landing-prepare-col h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--sti-blue);
+  margin-bottom: 0.9rem;
+}
+
+.landing-prepare-detail {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--text-3);
+  margin: -0.6rem 0 0.9rem;
+}
+
+.landing-prepare-col ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.landing-prepare-col li {
+  position: relative;
+  padding-left: 1.6rem;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: var(--text-1);
+}
+
+/* An empty box to tick: it is a list students take with them. */
+.landing-prepare-col li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.12rem;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+/* Questions: heading beside the list on wide screens; each answer opens on click. */
+.landing-faq {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: 1.5rem 3rem;
+  align-items: start;
+}
+
+.landing-faq-intro .landing-section-lede {
+  margin-bottom: 0;
+}
+
+.landing-faq-list {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.landing-faq-list details + details {
+  border-top: 1px solid var(--line);
+}
+
+.landing-faq-list summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.05rem 1.4rem;
+  font-weight: 600;
+  color: var(--text-1);
+  cursor: pointer;
+  list-style: none;
+}
+
+.landing-faq-list summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Plus that turns into a minus when the answer is open. */
+.landing-faq-list summary::after {
+  content: '';
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  background:
+    linear-gradient(var(--sti-blue), var(--sti-blue)) center / 100% 2px no-repeat,
+    linear-gradient(var(--sti-blue), var(--sti-blue)) center / 2px 100% no-repeat;
+  transition: transform 0.2s ease;
+}
+
+.landing-faq-list details[open] summary::after {
+  transform: rotate(90deg);
+  background:
+    linear-gradient(var(--sti-blue), var(--sti-blue)) center / 2px 100% no-repeat;
+}
+
+.landing-faq-list summary:hover {
+  color: var(--sti-blue);
+}
+
+.landing-faq-list summary:focus-visible {
+  outline: 3px solid var(--sti-yellow);
+  outline-offset: -3px;
+  border-radius: 12px;
+}
+
+.landing-faq-list details p {
+  padding: 0 1.4rem 1.2rem;
+  color: var(--text-2);
+  font-size: 0.93rem;
+  line-height: 1.6;
+  max-width: 40em;
+}
+
+/* ---------- Footer (STI blue) ---------- */
+
+.site-footer {
+  position: relative;
+  /* clip, not hidden: with `hidden`, jumping to #contact scrolled the footer's own content up
+     because the page could not scroll any further. */
+  overflow: hidden;
+  overflow: clip;
+  color: rgba(255, 255, 255, 0.8);
+  background: linear-gradient(180deg, var(--sti-blue-solid), var(--sti-blue-deep));
+  border-top: 4px solid var(--sti-yellow);
+  padding: 0 var(--landing-gutter, 1.5rem);
+}
+
+.site-footer::before {
+  -webkit-mask-image: linear-gradient(180deg, #fff, transparent 85%);
+  mask-image: linear-gradient(180deg, #fff, transparent 85%);
+}
+
+.site-footer-inner,
+.site-footer-bar {
+  position: relative;
+  max-width: var(--landing-width, 72rem);
+  margin: 0 auto;
+}
+
+.site-footer-inner {
+  display: grid;
+  /* The contact column is widest: it holds the full email address. */
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 2.5rem;
+  padding: 3.5rem 0 3rem;
+}
+
+.site-footer-brand p {
+  margin: 1rem 0 1.4rem;
+  max-width: 18rem;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+/* Icon + text rows (address, phone, email, web, Facebook). */
+.site-footer-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  font-style: normal;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.site-footer-icon {
+  flex: none;
+  margin-top: 0.1rem;
+  color: var(--sti-yellow);
+}
+
+.site-footer-line a {
+  overflow-wrap: anywhere;
+}
+
+.site-footer-line small {
+  display: block;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.site-footer-col .site-footer-contact {
+  gap: 0.85rem;
+}
+
+/* Flash when a "contact details" link brings the student here. */
+.site-footer-col.is-highlighted {
+  border-radius: 12px;
+  animation: contact-flash 1.8s ease-out;
+}
+
+@keyframes contact-flash {
+  0%, 35% {
+    background: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 0 0 12px rgba(255, 255, 255, 0.1), 0 0 0 14px rgba(255, 215, 0, 0.55);
+  }
+  100% {
+    background: transparent;
+    box-shadow: 0 0 0 12px transparent, 0 0 0 14px transparent;
+  }
+}
+
+.site-footer-col h2 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 1rem;
+}
+
+.site-footer-col ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.site-footer-col p {
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.site-footer a {
+  color: rgba(255, 255, 255, 0.85);
+  text-decoration: none;
+  font-size: 0.92rem;
+}
+
+.site-footer a:hover {
+  color: var(--sti-yellow);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.site-footer a:focus-visible {
+  outline: 2px solid var(--sti-yellow);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.site-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 1.25rem 0 1.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+/* ---------- Logo: lockup, watermarks, and faint logo shapes ---------- */
+
+/* Nav lockup, the page's one brand mark at the top. The gradient logo loses contrast on solid
+   blue, so it sits on a white tile. */
+.landing-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8rem;
+  text-decoration: none;
+  border-radius: 14px;
+}
+
+.landing-brand:focus-visible {
+  outline: 3px solid var(--sti-yellow);
+  outline-offset: 4px;
+}
+
+.landing-brand-tile {
+  flex: none;
+  width: 3.4rem;
+  height: 3.4rem;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(0, 20, 70, 0.35);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.landing-brand:hover .landing-brand-tile {
+  transform: rotate(-6deg) scale(1.05);
+}
+
+.landing-brand-tile img {
+  width: 2.35rem;
+  height: 2.35rem;
+  display: block;
+}
+
+.landing-brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.landing-brand-text strong {
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #fff;
+  line-height: 1;
+}
+
+.landing-brand-text span {
+  font-size: 0.88rem;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* Large faded logo behind the hero, on the schedule side so the headline stays clean. */
+.landing-hero-mark {
+  position: absolute;
+  right: -9rem;
+  top: 50%;
+  width: 44rem;
+  transform: translateY(-50%) rotate(-8deg);
+  opacity: 0.09;
+  pointer-events: none;
+  user-select: none;
+}
+
+.site-footer-mark {
+  position: absolute;
+  right: -5rem;
+  bottom: -7rem;
+  width: 24rem;
+  transform: rotate(-8deg);
+  opacity: 0.1;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Pills and dots drawn from the logo: its bars run up-right at about 35deg. They are clipped
+   to the white surface and placed in the margins outside the content column. */
+.landing-shapes {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.landing-shapes span {
+  position: absolute;
+  background: var(--brand-grad);
+  opacity: 0.07;
+}
+
+.landing-shapes .shape-pill {
+  width: 24rem;
+  height: 5.5rem;
+  border-radius: var(--radius-pill);
+  transform: rotate(-35deg);
+}
+
+.landing-shapes .shape-dot {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+}
+
+.landing-shapes .s1 { top: 30rem; right: -12rem; }
+.landing-shapes .s2 { top: 25rem; right: 4rem; }
+.landing-shapes .s3 { top: 54%; left: -13rem; }
+.landing-shapes .s4 { top: calc(54% + 9rem); left: 3rem; width: 3rem; height: 3rem; }
+.landing-shapes .s5 { bottom: 6rem; right: -10rem; width: 18rem; height: 4.5rem; }
+.landing-shapes .s6 { bottom: 2rem; right: 9rem; width: 2.75rem; height: 2.75rem; }
+
+:root[data-theme='dark'] .landing-shapes span {
+  opacity: 0.1;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 960px) {
+  .site-footer-inner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .landing {
+    --landing-gutter: 1rem;
+  }
+
+  .landing-hero {
+    padding-bottom: 6.5rem;
+  }
+
+  .landing-hero-inner {
+    grid-template-columns: 1fr;
+    gap: 2.5rem;
+    padding-top: 2rem;
+  }
+
+  .landing-week {
+    max-width: 30rem;
+  }
+
+  .landing-paths,
+  .landing-steps,
+  .landing-prepare,
+  .landing-faq {
+    grid-template-columns: 1fr;
+  }
+
+  .landing-prepare-col + .landing-prepare-col {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .landing-steps {
+    gap: 1.6rem;
+  }
+
+  .landing-steps li {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .landing-step-num {
+    flex: none;
+  }
+
+  .landing-steps li:not(:last-child)::after {
+    display: none;
+  }
+
+  .landing-section {
+    margin-top: 3.5rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .landing-brand-tile {
+    width: 2.9rem;
+    height: 2.9rem;
+    border-radius: 13px;
+  }
+
+  .landing-brand-tile img {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .landing-hero-mark {
+    width: 26rem;
+    right: -10rem;
+  }
+
+  .landing-shapes .shape-pill {
+    opacity: 0.05;
+  }
+
+  .landing-week {
+    padding-right: 0.75rem;
+  }
+
+  .landing-week-grid {
+    grid-template-columns: 2.2rem repeat(5, minmax(0, 1fr));
+  }
+
+  .landing-prepare-col {
+    padding: 1.25rem;
+  }
+
+  .landing-faq-list summary {
+    padding: 1rem 1.1rem;
+  }
+
+  .landing-faq-list details p {
+    padding: 0 1.1rem 1.1rem;
+  }
+
+  .site-footer-inner {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+    padding: 2.5rem 0 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-hero::before,
+  .landing-surface::before,
+  .site-footer::before,
+  .landing-week-block {
+    animation: none;
+  }
+
+  .landing-week-block.is-dragging {
+    scale: none;
+  }
+
+  .landing-week-block,
+  .landing-week-badge {
+    transition: none;
+  }
+
+  .landing-path,
+  .landing-path-cta,
+  .landing-brand-tile,
+  .landing-faq-list summary::after {
+    transition: none;
+  }
+}

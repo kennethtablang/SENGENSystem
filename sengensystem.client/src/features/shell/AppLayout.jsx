@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, Suspense } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
-import { Wordmark } from '../auth/AuthLayout';
+import Wordmark from './Wordmark';
 import NotificationsBell from '../notifications/NotificationsBell';
 import EnrollmentTicker from '../enrollment-stage/EnrollmentTicker';
 import { confirmAction } from './confirm';
@@ -212,7 +212,7 @@ function AppLayout() {
 
             <aside className={`sidebar${navOpen ? ' open' : ''}${collapsed ? ' collapsed' : ''}`}>
                 <div className="sidebar-brand">
-                    <Wordmark />
+                    <Wordmark light />
                     <button
                         type="button"
                         className="sidebar-toggle"

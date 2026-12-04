@@ -140,6 +140,16 @@ namespace SENGENSystem.Server.Features.Scheduling.GenerateSchedule
                 });
             }
 
+            // The timetable this run will replace, read now — the state the two gates above just
+            // judged — and tracked, so each row carries the version it had at this moment. The engine
+            // takes seconds; anything a board edit, finalize or publish does to these rows meanwhile
+            // makes the delete at the end fail on its row version instead of discarding that change.
+            // (Read after the engine, as it used to be, the rows came back already carrying any such
+            // change, and the token had nothing left to catch.)
+            var replaced = await db.ScheduleAssignments
+                .Where(a => a.SemesterId == semester.Id)
+                .ToListAsync(cancellationToken);
+
             // A new term starts with no section rows at all — they only ever came into existence
             // when someone dropped a class onto the board by hand, so a freshly activated semester
             // with a complete faculty load allocation still failed here with "no sections are
@@ -479,9 +489,23 @@ namespace SENGENSystem.Server.Features.Scheduling.GenerateSchedule
             // stacked the new timetable on top of them, double-booking every room and cohort on the
             // board. The replacement comes back as a fresh unpublished draft: publishing is the
             // Registrar's act, and a regenerated timetable has not had it yet.
-            var replaced = await db.ScheduleAssignments
-                .Where(a => a.SemesterId == semester.Id)
-                .ToListAsync(cancellationToken);
+            //
+            // `replaced` was read before the engine ran. A row *changed* since then fails the delete
+            // on its version (below); a row *added* since then — a class placed on the board during
+            // the run — is in no list to delete, and the new timetable would be stacked on top of it,
+            // double-booking its room and cohort. That case is refused here.
+            var replacedIds = replaced.Select(a => a.Id).ToHashSet();
+            var addedMeanwhile = await db.ScheduleAssignments.AsNoTracking()
+                .AnyAsync(a => a.SemesterId == semester.Id && !replacedIds.Contains(a.Id), cancellationToken);
+            if (addedMeanwhile)
+            {
+                return Results.Conflict(new
+                {
+                    message = $"Someone placed a class on the {semester.Name} schedule while it was generating. "
+                        + "Nothing was saved — reload the schedule and generate again.",
+                    reference = "schedule-concurrency"
+                });
+            }
             db.ScheduleAssignments.RemoveRange(replaced);
 
             // The engine returns each section as one contiguous block covering its weekly hours,
