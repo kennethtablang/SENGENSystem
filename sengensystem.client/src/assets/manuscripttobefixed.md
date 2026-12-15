@@ -1,6 +1,6 @@
-# Manuscript To Be Fixed: SEN-GEN_Revised_Enrollment_v36.docx
+# Manuscript To Be Fixed: SEN-GEN_Revised_Enrollment_v37.docx
 
-Checked on 15 December 2026 against v35, and still current for v36 (v36 only added the SIS privacy notice as Plate 4.8 and renumbered the later plates by one). Every item below is still red text (FF0000) or an open decision in the manuscript.
+Checked on 15 December 2026 against v35, and still current for v37 (v36 added the SIS privacy notice as Plate 4.8 and renumbered the later plates by one; v37 updated Features 11 and 12 for SIS editing, with no new plates). Every item below is still red text (FF0000) or an open decision in the manuscript.
 
 How to use this list:
 

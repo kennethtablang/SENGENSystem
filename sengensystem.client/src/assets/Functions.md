@@ -135,7 +135,7 @@ SEN-GEN uses role-based access control. Every screen and every API endpoint chec
 **Screen:** `/registrations` · **Role:** Registrar, Admission Officer
 
 - View the queue of submitted SIS records for the active term; search widens to all terms.
-- Open a record and **edit the student's details** (personal information, email, address, last school, parents and guardian). The student is notified of the fields changed, and each old and new value is audited.
+- Open a record and **edit the student's details** (personal information, address, last school, parents and guardian; the email is Registrar only, and an email change notifies the Admission Officers, Registrars and Super Admins). The student is notified of the fields changed, and each old and new value is audited.
 - **Confirm** or **reject** a registration (Registrar only; emails the student).
 - Notifications of a student's own SIS changes open the changed record directly.
 - See **possible duplicates**: records with the same name and date of birth are flagged, never refused.
@@ -860,7 +860,7 @@ Program, student type and email can't be changed by the student. A confirmed reg
 
 **Description.** A queue of the active term's SIS submissions; search widens to every term. Opening a record shows every SIS field plus the student's document checklist. The Registrar and the Admission Officer can:
 
-- **edit the student's details** with *Edit details* (saved in ALL CAPS); the student is notified of the fields changed and each old and new value is audited;
+- **edit the student's details** with *Edit details* (saved in ALL CAPS; only the Registrar can change the email); the student is notified of the fields changed and each old and new value is audited;
 - update the document checklist.
 
 The Registrar can also:
@@ -1452,7 +1452,7 @@ Every API endpoint, grouped by module. For each: the method and path, the page(s
 | POST | `/api/registration` | Digital SIS | Submit a SIS | Public. Validates and stores the SIS in ALL CAPS with terms acceptance. Issues a registration number, provisions the student login (temporary password emailed), seeds the document checklist and emails a confirmation. Refused in *Preparation* and *Enrollment closed*. |
 | GET | `/api/registration` | Registration (SIS) | Registration queue | Registrar. Lists SIS records for the active term with status and duplicate flags; search widens to every term; paged. |
 | GET | `/api/registration/{id}` | Registration (SIS) | Open a registration | Registrar. Returns every SIS field, the year level and the document checklist. |
-| PUT | `/api/registration/{id}` | Registration (SIS) | Correct / confirm a registration | Registrar or Admission Officer. Saves detail corrections (ALL CAPS) and the checklist; notifies the student of changed fields and audits old and new values. Confirm or reject is Registrar only (403 otherwise); confirmation emails the student. |
+| PUT | `/api/registration/{id}` | Registration (SIS) | Correct / confirm a registration | Registrar or Admission Officer. Saves detail corrections (ALL CAPS) and the checklist; an email change is Registrar only and notifies the Admission Officers, Registrars and Super Admins; notifies the student of changed fields and audits old and new values. Confirm or reject is Registrar only (403 otherwise); confirmation emails the student. |
 | GET | `/api/registration/mine` | My SIS | Own SIS | Student. Returns the student's own SIS and whether it can be edited (not when rejected). |
 | PUT | `/api/registration/mine` | My SIS | Update own SIS | Student. Allowed unless *Rejected*. Updates personal information, address, last school, parents and guardian (not program, student type or email). A name change also updates the login account. Notifies the Admission Officers, Registrars and Super Admins; audited with old and new values. |
 | GET | `/api/registration/link` | Dashboard, Document requirements, My subjects, Profile settings | Own student record | Student. Returns whether the account is linked to a SIS record, plus official student number, registration number, program and year level. |

@@ -124,3 +124,9 @@ The diagrams are already fixed. A text-recognition scan found "—" in the scree
 - [x] New Plate 4.8, Privacy and Security Notice of the Digital SIS, under Feature 7, with a description paragraph (FR-SIS-15). Feature 7 now ends by pointing to it, and the new paragraph carries the transition to Feature 8.
 - [x] Plates 4.8 to 4.48 renumbered to 4.9 to 4.49 in the text, captions and List of Plates; the List of Plates has the new 4.8 entry. Still 48 features. Page numbers checked: 121 of 121.
 
+## 8. Done in v37 (15 December 2026)
+
+- [x] Feature 11 rewritten: the Registrar and the Admission Officer both correct SIS details (Edit details); the student is notified; only the Registrar changes the email, confirms or rejects (FR-SIS-17).
+- [x] Feature 12 rewritten: students update their SIS at any time unless rejected; each update notifies the Admission Officer, Registrar and Super Admin and is audited with old and new values (FR-SIS-13, FR-SIS-16).
+- [x] Feature list table row 11 adds the Admission Officer; the roles table adds SIS corrections to the Admission Officer and Registrar rows.
+- [x] Plates 4.12 (drawer in edit mode) and 4.13 (editable My SIS) recaptured with sample data. Figure 4.6 and Figures H.1 and H.3 re-rendered (Admission Officer linked to the digital SIS; student "View and update own SIS" includes the staff notification). Still 222 pages; page numbers checked: 121 of 121.

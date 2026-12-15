@@ -160,14 +160,13 @@ namespace SENGENSystem.Server.Tests.Integration
 
             Assert.Equal(HttpStatusCode.OK, (await officer.GetAsync($"/api/registration/{student.Id}")).StatusCode);
             var response = await officer.PutAsJsonAsync($"/api/registration/{student.Id}",
-                new { birthplace = "dagupan city", guardianRelationship = "Father", email = "Corrected.Mail@example.test" });
+                new { birthplace = "dagupan city", guardianRelationship = "Father" });
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
             await using var scope = app.Scope(out var db);
             var saved = await db.StudentRegistrations.SingleAsync(r => r.Id == student.Id);
             Assert.Equal("DAGUPAN CITY", saved.Birthplace);
             Assert.Equal(GuardianRelationship.Father, saved.GuardianRelationship);
-            Assert.Equal("CORRECTED.MAIL@EXAMPLE.TEST", saved.Email);
             Assert.Equal(RegistrationStatus.Confirmed, saved.Status);
 
             var audit = await db.AuditEntries.SingleAsync(a =>
@@ -179,6 +178,30 @@ namespace SENGENSystem.Server.Tests.Integration
             Assert.Contains("Admission Office", told.Body);
             Assert.Contains("birthplace", told.Body);
             Assert.Equal("/my-registration", told.LinkTo);
+        }
+
+        [SqlFact]
+        public async Task Only_the_registrar_changes_the_email_and_the_watchers_are_told()
+        {
+            var term = await scenario.ActiveTermAsync();
+            var (student, email) = await scenario.StudentAsync(term);
+
+            var officer = await app.SignedInAsync(AdmissionOfficer, StaffPassword);
+            var refused = await officer.PutAsJsonAsync($"/api/registration/{student.Id}", new { email = "taken.over@example.test" });
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+
+            var registrar = await app.SignedInAsync(Registrar, StaffPassword);
+            (await registrar.PutAsJsonAsync($"/api/registration/{student.Id}", new { email = "Corrected.Mail@example.test" }))
+                .EnsureSuccessStatusCode();
+
+            await using var scope = app.Scope(out var db);
+            Assert.Equal("CORRECTED.MAIL@EXAMPLE.TEST", (await db.StudentRegistrations.SingleAsync(r => r.Id == student.Id)).Email);
+            var roles = await db.Notifications
+                .Where(n => n.Title == "Email changed on a SIS" && n.Body.Contains(student.StudentNumber))
+                .Join(db.Users, n => n.UserId, u => u.Id, (n, u) => u.Role)
+                .ToListAsync();
+            Assert.Contains(UserRole.AdmissionOfficer, roles);
+            Assert.Contains(UserRole.SuperAdmin, roles);
         }
 
         [SqlFact]

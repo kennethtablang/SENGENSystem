@@ -65,6 +65,18 @@ namespace SENGENSystem.Server.Features.Registration.Manage
                 }, statusCode: StatusCodes.Status403Forbidden);
             }
 
+            // The SIS email, with the date of birth and the student number, is what lets an account
+            // claim an unlinked record (LinkAccount). Changing it stays with the Registrar, as it
+            // was before the Admission Officer could edit records, so one office cannot both point
+            // a record at a new mailbox and be the only one who knows.
+            if (request.Email is not null && !principal.IsInRole(nameof(UserRole.Registrar)))
+            {
+                return Results.Json(new
+                {
+                    message = "Only the Registrar can change the email on a registration."
+                }, statusCode: StatusCodes.Status403Forbidden);
+            }
+
             var errors = new Dictionary<string, string[]>();
             SisDetails.Validate(db, request, errors);
 
@@ -155,6 +167,18 @@ namespace SENGENSystem.Server.Features.Registration.Manage
                 {
                     audit.Record(AuditAction.RegistrationUpdatedByStaff, summary,
                         "StudentRegistration", registration.Id.ToString());
+                }
+
+                // An email change is also shown to the offices that keep the record and the system
+                // owner (the same watchers a student's own edit reaches): it decides who can claim
+                // an unlinked record, so it should never be seen only by the person who made it.
+                if (changes.Any(c => c.Label == "email"))
+                {
+                    var watchers = await NotificationRecipients.SisWatcherUserIdsAsync(db, cancellationToken);
+                    notifier.NotifyMany(watchers, NotificationKind.Registration,
+                        "Email changed on a SIS",
+                        $"The email on the SIS of {registration.FullName} ({registration.StudentNumber}) was changed by the {office}.",
+                        $"/registrations?open={registration.Id}");
                 }
 
                 // The student is told their record was changed for them, and which fields: it is

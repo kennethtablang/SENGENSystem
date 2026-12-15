@@ -87,12 +87,12 @@ function RegistrationsPage() {
     }
 
     function startEdit() {
-        setDetails(pickDetails(selected, true)); setDetailErrors({}); setDetailsKey(k => k + 1); setEditing(true);
+        setDetails(pickDetails(selected, canDecide)); setDetailErrors({}); setDetailsKey(k => k + 1); setEditing(true);
     }
 
     async function saveDetails() {
         const patch = Object.fromEntries(
-            changedDetails(details, pickDetails(selected, true)).map(k => [k, details[k]]));
+            changedDetails(details, pickDetails(selected, canDecide)).map(k => [k, details[k]]));
         if (Object.keys(patch).length === 0) { setEditing(false); return; }
         setDrawerBusy(true); setDetailErrors({});
         try {
@@ -277,12 +277,12 @@ function RegistrationsPage() {
                             {editing ? (
                                 <section className="reg-edit">
                                     <p className="reg-edit-hint">
-                                        Program and student type are not changed here. The student is
+                                        Program and student type are not changed here{canDecide ? '' : ', and only the Registrar can change the email'}. The student is
                                         notified of the fields you change, and each old and new value is
                                         recorded in the audit trail.
                                     </p>
                                     <SisDetailsForm key={detailsKey} form={details} setForm={setDetails}
-                                        err={(name) => detailErrors[name]?.[0]} idPrefix="staff" showEmail />
+                                        err={(name) => detailErrors[name]?.[0]} idPrefix="staff" showEmail={canDecide} />
                                 </section>
                             ) : (<>
                             <div className="reg-edit-bar">

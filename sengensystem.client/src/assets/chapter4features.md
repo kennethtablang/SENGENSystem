@@ -218,11 +218,11 @@ The Admission Officer reviews each returning student's activation request and va
 
 ### 11. Registration (SIS) Management and Confirmation
 
-**Users:** Registrar · **Screen:** `/registrations`
+**Users:** Registrar, Admission Officer · **Screen:** `/registrations`
 
-The Registrar works through the queue of submitted SIS records for the active term. Each record opens in a drawer where any field can be corrected, the student's document checklist can be viewed, and the registration can be **confirmed**, which emails the student. Records with the same name and date of birth are flagged as possible duplicates (flagged, never refused). The Registrar can see and, with an audit record, override the student's year level, and can download a confirmed student's Certificate of Registration (COR) as a PDF.
+The Registrar and the Admission Officer work through the queue of submitted SIS records for the active term. Each record opens in a drawer that shows the student's details and document checklist; **Edit details** lets either office correct the personal information, address, last school attended, and parents and guardian. The student is notified of the fields changed, and each old and new value is kept in the audit trail. Only the Registrar can change the email (announced to both offices and the Super Admin) and **confirm** a registration, which emails the student, or reject it. Records with the same name and date of birth are flagged as possible duplicates (flagged, never refused). The Registrar can see and, with an audit record, override the student's year level, and can download a confirmed student's Certificate of Registration (COR) as a PDF.
 
-> **Plate 4.12.** Registration (SIS) management queue and record drawer — `chapter4-screenshots/fig4-11-registrations.png`
+> **Plate 4.12.** Registration (SIS) management queue and record drawer (in edit mode) — `chapter4-screenshots/fig4-11-registrations.png`
 >
 > ![Plate 4.12 Registration management](chapter4-screenshots/fig4-11-registrations.png)
 
@@ -230,7 +230,7 @@ The Registrar works through the queue of submitted SIS records for the active te
 
 **Users:** Students · **Screen:** `/my-registration`
 
-Students can view their own SIS and correct their names, birth details, mobile number, address and guardian while it is still awaiting Registrar confirmation; it becomes read-only once confirmed. A student who created an account separately can link it to their SIS record by giving three matching facts (student number, SIS email and date of birth), which prevents anyone from claiming another student's record.
+Students can view their own SIS and update their personal information, address, last school attended, and parents and guardian at any time, before or after the Registrar confirms it; a confirmed registration stays confirmed, and only a rejected one is locked. Program, student type and email are changed only through the Registrar's office. Every update notifies the Admission Officer, the Registrar and the Super Admin, naming the fields changed and linking to the record, and is kept in the audit trail with the old and new values. A student who created an account separately can link it to their SIS record by giving three matching facts (student number, SIS email and date of birth), which prevents anyone from claiming another student's record.
 
 > **Plate 4.13.** My SIS page — `chapter4-screenshots/fig4-12-my-sis.png`
 >
