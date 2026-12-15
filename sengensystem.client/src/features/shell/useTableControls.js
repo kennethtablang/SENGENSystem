@@ -87,12 +87,11 @@ export function useTableControls(rows, {
     const start = (current - 1) * pageSize;
     const pageRows = sorted.slice(start, start + pageSize);
 
+    /* A plain two-way toggle: a new column starts ascending, and each click on the sorted column
+       flips its direction. There is no third "unsorted" click: it put the table back in its default
+       order (often newest first), so a click could look as if it had done nothing. */
     function toggleSort(key) {
-        setSort(prev => {
-            if (!prev || prev.key !== key) return { key, dir: 'asc' };
-            if (prev.dir === 'asc') return { key, dir: 'desc' };
-            return null; // third click clears the sort
-        });
+        setSort(prev => ({ key, dir: prev?.key === key && prev.dir === 'asc' ? 'desc' : 'asc' }));
     }
 
     return {

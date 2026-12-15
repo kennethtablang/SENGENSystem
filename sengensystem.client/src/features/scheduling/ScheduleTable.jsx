@@ -71,12 +71,10 @@ function ScheduleTable({ rows }) {
         return groupByCohort(visible).map(g => ({ ...g, items: [...g.items].sort(sorter) }));
     }, [visible, sort]);
 
+    // Same two-way toggle as the shared table helpers: a new column starts ascending, and the
+    // sorted column flips. Day ascending is the timetable's own order (Monday first, by time).
     function toggleSort(key) {
-        setSort(prev => {
-            if (!prev || prev.key !== key) return { key, dir: 'asc' };
-            if (prev.dir === 'asc') return { key, dir: 'desc' };
-            return null; // third click restores the timetable's own order
-        });
+        setSort(prev => ({ key, dir: prev?.key === key && prev.dir === 'asc' ? 'desc' : 'asc' }));
     }
 
     if (!rows || rows.length === 0) {

@@ -560,6 +560,22 @@
   color: var(--text-3);
 }
 
+/* A note under a table value (a name under an email, a date under a status, "Recorded ..." under
+   an input): on its own line, in the body font even inside a monospaced number cell, so it never
+   runs into the value before it. */
+td > .reg-when {
+  display: block;
+  margin-top: 0.2rem;
+  font-family: var(--sans);
+  line-height: 1.3;
+}
+
+/* A longer note that may wrap instead of stretching its column. */
+td > .reg-when.reg-wrap {
+  white-space: normal;
+  max-width: 13rem;
+}
+
 /* Inline student-number entry in the Admission Officer's assign table. */
 .reg-inline-input {
   width: 100%;
@@ -774,24 +790,6 @@
   /* .field-row stacking now lives in index.css, for every page. */
 }
 
-/* F-03: the "possible duplicate" flag beside a name in the queue, and the in-drawer jump to the
-   matching record. */
-.reg-dup-chip {
-  margin-left: 0.5rem;
-  vertical-align: middle;
-}
-
-.reg-drawer-body .link-button {
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  font-weight: 600;
-  color: var(--sti-blue);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 /* F-04: the student's own SIS (MyRegistrationPage). */
 .myreg-card {
   padding: 1.2rem 1.3rem;
@@ -960,4 +958,24 @@
 
 .reg-edit .myreg-grid {
   grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+}
+
+/* FR-SIS-18: rejected registrations are hidden from the queue; this bar says so and shows them. */
+.reg-rejected-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  margin: 0 0 0.9rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--sti-yellow, #FFD700);
+  border-radius: 10px;
+  background: #fffbe6;
+  font-size: 0.85rem;
+}
+
+.reg-rejected-bar-quiet {
+  border-color: var(--line, #dbe2f0);
+  background: transparent;
 }

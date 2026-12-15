@@ -117,7 +117,7 @@ function TermActivationsPage() {
                                     <td className="reg-mono">
                                         {a.officialStudentNumber || a.registrationNumber}
                                         {!a.officialStudentNumber && (
-                                            <span className="reg-when">Registration no. — student no. not yet issued</span>
+                                            <span className="reg-when reg-wrap">Registration no.; student no. not yet issued</span>
                                         )}
                                     </td>
                                     <td>

@@ -189,6 +189,11 @@ namespace SENGENSystem.Server.Domain
 
         // A Registrar or Admission Officer changed a student's SIS details. The student's own edits
         // stay RegistrationSelfCorrected. Both record each field's value before and after.
-        RegistrationUpdatedByStaff = 83
+        RegistrationUpdatedByStaff = 83,
+
+        // The Registrar rejected a registration (it leaves the queue), or restored a rejected one
+        // to Submitted so it is reviewed again (FR-SIS-18).
+        RegistrationRejected = 84,
+        RegistrationRestored = 85
     }
 }

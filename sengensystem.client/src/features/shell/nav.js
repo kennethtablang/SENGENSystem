@@ -229,17 +229,10 @@ export const navGroups = [
             },
             {
                 to: '/buildings',
-                label: 'Buildings',
+                label: 'Buildings & rooms',
                 icon: 'building',
                 roles: [],
-                desc: 'Campus buildings that group teaching rooms.'
-            },
-            {
-                to: '/rooms',
-                label: 'Rooms',
-                icon: 'door',
-                roles: [],
-                desc: 'Teaching rooms, capacities, and the laboratory flag.'
+                desc: 'Campus buildings and the teaching rooms in each: capacities and room types.'
             },
             {
                 to: '/class-sections',

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SENGENSystem.Server.Common.Persistence;
+using SENGENSystem.Server.Domain;
 
 namespace SENGENSystem.Server.Features.Registration
 {
@@ -15,6 +16,10 @@ namespace SENGENSystem.Server.Features.Registration
     /// Registrar a pair to compare. So the match is computed when the queue is read, not enforced
     /// when the form is submitted, and nothing is stored: there is no "duplicate" state to clear,
     /// keep in step, or get wrong after one of the two records is corrected.
+    /// </para>
+    /// <para>
+    /// A rejected registration is never a match: it is the attempt the Registrar has already set
+    /// aside, so it must not keep flagging the record that was kept (FR-SIS-18).
     /// </para>
     /// <para>
     /// Names are stored in capitals (the SIS is ALL-CAPS), so an exact comparison is a
@@ -37,7 +42,7 @@ namespace SENGENSystem.Server.Features.Registration
 
             var lastNames = keys.Select(k => k.LastName).Distinct().ToList();
             var candidates = await db.StudentRegistrations.AsNoTracking()
-                .Where(r => lastNames.Contains(r.LastName))
+                .Where(r => lastNames.Contains(r.LastName) && r.Status != RegistrationStatus.Rejected)
                 .Select(r => new
                 {
                     r.Id, r.LastName, r.FirstName, r.DateOfBirth, r.StudentNumber, r.Status,

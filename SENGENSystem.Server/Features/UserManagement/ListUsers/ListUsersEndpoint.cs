@@ -61,8 +61,8 @@ namespace SENGENSystem.Server.Features.UserManagement.ListUsers
             var ordered = (sort?.ToLowerInvariant()) switch
             {
                 "fullname" => desc
-                    ? query.OrderByDescending(u => u.LastName).ThenByDescending(u => u.FirstName)
-                    : query.OrderBy(u => u.LastName).ThenBy(u => u.FirstName),
+                    ? query.OrderByDescending(u => u.FirstName).ThenByDescending(u => u.LastName)
+                    : query.OrderBy(u => u.FirstName).ThenBy(u => u.LastName),
                 "email" => desc ? query.OrderByDescending(u => u.Email) : query.OrderBy(u => u.Email),
                 "role" => desc ? query.OrderByDescending(u => u.Role) : query.OrderBy(u => u.Role),
                 "status" => desc ? query.OrderByDescending(u => u.IsActive) : query.OrderBy(u => u.IsActive),

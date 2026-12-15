@@ -36,6 +36,9 @@ function RegistrationsPage() {
     const [search, setSearch] = useState('');
     const [appliedSearch, setAppliedSearch] = useState('');
     const [reload, setReload] = useState(0);
+    // FR-SIS-18: rejected registrations are hidden from the queue; this counts them for the
+    // "Rejected registrations" button that shows them.
+    const [rejectedCount, setRejectedCount] = useState(0);
     const [selected, setSelected] = useState(null); // full detail
     const [drawerBusy, setDrawerBusy] = useState(false);
     const [corBusy, setCorBusy] = useState(false);
@@ -73,6 +76,14 @@ function RegistrationsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [status, table.queryKey, reload]);
 
+    useEffect(() => {
+        let active = true;
+        listRegistrations({ status: 'Rejected', page: 1, pageSize: 1 })
+            .then(data => { if (active) setRejectedCount(data.total); })
+            .catch(() => {});
+        return () => { active = false; };
+    }, [reload]);
+
     // A notification ("Student updated their SIS") links here with ?open=<id>: open that record.
     const openParam = searchParams.get('open');
     useEffect(() => {
@@ -97,7 +108,7 @@ function RegistrationsPage() {
         setDrawerBusy(true); setDetailErrors({});
         try {
             const updated = await updateRegistration(selected.id, patch);
-            setSelected(prev => ({ ...updated, likelyDuplicates: prev?.likelyDuplicates ?? [] }));
+            setSelected(updated);
             setEditing(false);
             setReload(r => r + 1);
             notifySuccess(`Details of ${updated.fullName} updated. The student has been notified.`);
@@ -153,10 +164,16 @@ function RegistrationsPage() {
             };
             if (nextStatus) payload.status = nextStatus;
             const updated = await updateRegistration(selected.id, payload);
-            notifySuccess(nextStatus
-                ? `Registration of ${updated.fullName} marked ${nextStatus}.`
-                : `Registration of ${updated.fullName} saved.`);
-            setSelected(updated);
+            notifySuccess(nextStatus === 'Submitted'
+                ? `Registration of ${updated.fullName} restored to the queue.`
+                : nextStatus
+                    ? `Registration of ${updated.fullName} marked ${nextStatus}.`
+                    : `Registration of ${updated.fullName} saved.`);
+            // A rejected registration leaves the queue, so its drawer closes with it
+            // (unless the Rejected list is the one being viewed).
+            if ((nextStatus === 'Rejected' && status !== 'Rejected')
+                || (selected.status === 'Rejected' && status === 'Rejected')) close();
+            else setSelected(updated);
             setReload(r => r + 1);
         } catch (err) {
             setError(err.message);
@@ -187,11 +204,28 @@ function RegistrationsPage() {
                     <label className="reg-filter">
                         <span>Status</span>
                         <select value={status} onChange={e => setStatus(e.target.value)}>
-                            {['All', 'Submitted', 'Confirmed', 'Rejected'].map(s => <option key={s} value={s}>{s}</option>)}
+                            {/* "All" leaves rejected registrations out; the Rejected filter still finds them. */}
+                            {[['All', 'All (except rejected)'], ['Submitted', 'Submitted'], ['Confirmed', 'Confirmed'], ['Rejected', 'Rejected']]
+                                .map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                         </select>
                     </label>
                 </div>
             </header>
+
+            {status === 'Rejected' ? (
+                <div className="reg-rejected-bar" role="status">
+                    <span>
+                        Showing <strong>rejected registrations</strong>. They are hidden from the queue.
+                        {canDecide ? ' Open one and choose Restore to send it back for review.' : ''}
+                    </span>
+                    <button type="button" className="btn btn-ghost" onClick={() => setStatus('All')}>Back to the queue</button>
+                </div>
+            ) : rejectedCount > 0 && (
+                <div className="reg-rejected-bar reg-rejected-bar-quiet">
+                    <span>{rejectedCount === 1 ? '1 rejected registration is' : `${rejectedCount} rejected registrations are`} hidden from this list.</span>
+                    <button type="button" className="btn btn-ghost" onClick={() => setStatus('Rejected')}>View rejected</button>
+                </div>
+            )}
 
             {error && <div className="alert" role="alert">{error}</div>}
 
@@ -220,12 +254,6 @@ function RegistrationsPage() {
                                     <td className="reg-mono">{r.studentNumber}</td>
                                     <td>
                                         <strong>{r.fullName}</strong>
-                                        {r.likelyDuplicateCount > 0 && (
-                                            <span className="chip chip-yellow reg-dup-chip"
-                                                title="Another registration has the same name and date of birth — open to compare">
-                                                Possible duplicate
-                                            </span>
-                                        )}
                                     </td>
                                     <td>{r.program}</td>
                                     <td>{humanize(r.studentType)}</td>
@@ -254,26 +282,6 @@ function RegistrationsPage() {
                         </header>
 
                         <div className="reg-drawer-body">
-                            {/* F-03: flagged, never blocked — two people can share a name and a birthday. */}
-                            {selected.likelyDuplicates?.length > 0 && (
-                                <div className="alert" role="status">
-                                    <p>
-                                        <strong>Possible duplicate.</strong> The same name and date of birth
-                                        appear on {selected.likelyDuplicates.length === 1 ? 'another registration' : `${selected.likelyDuplicates.length} other registrations`}:
-                                    </p>
-                                    <ul>
-                                        {selected.likelyDuplicates.map(d => (
-                                            <li key={d.id}>
-                                                <button type="button" className="link-button" onClick={() => open(d.id)}>
-                                                    {d.studentNumber}
-                                                </button>
-                                                {' '}· {d.status}{d.semesterName ? ` · ${d.semesterName}` : ''}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                    <p>Compare the two before confirming — if they are one person, keep one record and reject the other.</p>
-                                </div>
-                            )}
                             {editing ? (
                                 <section className="reg-edit">
                                     <p className="reg-edit-hint">
@@ -368,9 +376,13 @@ function RegistrationsPage() {
                             </button>
                             {canDecide && (
                             <div className="reg-drawer-foot-right">
-                                {selected.status !== 'Rejected' && (
+                                {selected.status !== 'Rejected' ? (
                                     <button className="btn btn-ghost" disabled={drawerBusy} onClick={() => save('Rejected')}>
                                         Reject
+                                    </button>
+                                ) : (
+                                    <button className="btn btn-ghost" disabled={drawerBusy} onClick={() => save('Submitted')}>
+                                        Restore to queue
                                     </button>
                                 )}
                                 {selected.status !== 'Confirmed' && (

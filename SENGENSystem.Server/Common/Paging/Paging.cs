@@ -99,5 +99,22 @@ namespace SENGENSystem.Server.Common.Paging
             var items = await query.Skip(skip).Take(spec.PageSize).ToListAsync(cancellationToken);
             return new Paged<T>(items, total, page, spec.PageSize);
         }
+
+        /// <summary>
+        /// Page a list that was sorted in memory. For a column the table displays but SQL cannot
+        /// compute (a count over only the papers that apply to the student's program, say), the
+        /// filtered rows are loaded and ordered by exactly what is shown, then paged here with the
+        /// same clamping as <see cref="ToPagedAsync{T}"/>. Work queues hold hundreds of rows a term,
+        /// so this stays cheap.
+        /// </summary>
+        public static Paged<T> ToPaged<T>(this IEnumerable<T> sorted, PageSpec spec)
+        {
+            var all = sorted as IReadOnlyList<T> ?? sorted.ToList();
+            var total = all.Count;
+            var pageCount = total <= 0 ? 1 : (int)Math.Ceiling(total / (double)spec.PageSize);
+            var page = Math.Min(spec.Page, pageCount);
+            var items = all.Skip((page - 1) * spec.PageSize).Take(spec.PageSize).ToList();
+            return new Paged<T>(items, total, page, spec.PageSize);
+        }
     }
 }

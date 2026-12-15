@@ -39,7 +39,7 @@
 | 20 | Enrollment Stage Control | Academic Head, School Admin | Top-bar stage ticker |
 | **C. Academic setup** ||||
 | 21 | School Year and Semester Management | School Admin | `/school-years`, `/semesters` |
-| 22 | Building and Room Management (Room Kinds) | School Admin | `/buildings`, `/rooms` |
+| 22 | Building and Room Management (Room Kinds) | School Admin | `/buildings` |
 | 23 | Subject and Curriculum Management | Academic Head | `/subjects` |
 | 24 | Class Section Management | Academic Head | `/class-sections` |
 | 25 | Curriculum Prospectus Generation | Registrar, Academic Head, Admission Officer | `/prospectus` |
@@ -220,7 +220,7 @@ The Admission Officer reviews each returning student's activation request and va
 
 **Users:** Registrar, Admission Officer · **Screen:** `/registrations`
 
-The Registrar and the Admission Officer work through the queue of submitted SIS records for the active term. Each record opens in a drawer that shows the student's details and document checklist; **Edit details** lets either office correct the personal information, address, last school attended, and parents and guardian. The student is notified of the fields changed, and each old and new value is kept in the audit trail. Only the Registrar can change the email (announced to both offices and the Super Admin) and **confirm** a registration, which emails the student, or reject it. Records with the same name and date of birth are flagged as possible duplicates (flagged, never refused). The Registrar can see and, with an audit record, override the student's year level, and can download a confirmed student's Certificate of Registration (COR) as a PDF.
+The Registrar and the Admission Officer work through the queue of submitted SIS records for the active term. Each record opens in a drawer that shows the student's details and document checklist; **Edit details** lets either office correct the personal information, address, last school attended, and parents and guardian. The student is notified of the fields changed, and each old and new value is kept in the audit trail. Only the Registrar can change the email (announced to both offices and the Super Admin) and **confirm** a registration, which emails the student, or reject it. A rejected registration leaves the queue; a View rejected button lists the rejected registrations, and the Registrar can restore one to the queue if it was rejected by mistake. The Registrar can see and, with an audit record, override the student's year level, and can download a confirmed student's Certificate of Registration (COR) as a PDF.
 
 > **Plate 4.12.** Registration (SIS) management queue and record drawer (in edit mode) — `chapter4-screenshots/fig4-11-registrations.png`
 >
@@ -338,9 +338,9 @@ The School Admin creates school years and their First and Second Semesters, and 
 
 ### 22. Building and Room Management (Room Kinds)
 
-**Users:** School Admin · **Screens:** `/buildings`, `/rooms`
+**Users:** School Admin · **Screen:** `/buildings` (Buildings & rooms)
 
-Rooms are grouped under campus buildings and recorded with their seating capacity and **room kind**: lecture room, computer laboratory or kitchen laboratory. The scheduling engine uses the room kind as a hard constraint, so a laboratory class is never placed in an ordinary lecture room.
+Buildings and rooms are managed on one page: each campus building is shown as a card that lists the rooms inside it, with their seating capacity and **room kind**: lecture room, computer laboratory or kitchen laboratory. Each card has its own Add room button, so a room is created in the building it belongs to. The scheduling engine uses the room kind as a hard constraint, so a laboratory class is never placed in an ordinary lecture room.
 
 > **Plate 4.23.** Rooms page — `chapter4-screenshots/fig4-22-rooms.png`
 >

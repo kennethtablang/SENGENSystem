@@ -130,23 +130,9 @@ namespace SENGENSystem.Server.Features.Documents.Checklist
                 .Include(r => r.Documents);
             var query = ApplyCompletion(baseQuery, completion);
 
-            // Which papers gate clearance for enlistment — needed by the "Clearance" sort below.
-            // Fetched once (a handful of rows) so the ordering itself can still be done in SQL.
-            var gatingCodes = await db.AdmissionRequirements.AsNoTracking()
-                .Where(a => a.IsActive && a.IsRequiredForAuthorization)
-                .Select(a => a.Code)
-                .ToListAsync(cancellationToken);
-
             var desc = string.Equals(dir, "desc", StringComparison.OrdinalIgnoreCase);
             var ordered = (sort?.ToLowerInvariant()) switch
             {
-                // Enrollees still holding back their own clearance sort to the top ascending —
-                // the same rule the column displays.
-                "clearance" => desc
-                    ? query.OrderByDescending(r => !r.Documents.Any(d =>
-                        gatingCodes.Contains(d.RequirementCode) && d.Status == DocumentStatus.NotSubmitted))
-                    : query.OrderBy(r => !r.Documents.Any(d =>
-                        gatingCodes.Contains(d.RequirementCode) && d.Status == DocumentStatus.NotSubmitted)),
                 "studentnumber" => desc
                     ? query.OrderByDescending(r => r.StudentNumber) : query.OrderBy(r => r.StudentNumber),
                 // Students with no Student ID yet sort together (last ascending) rather than first.
@@ -154,31 +140,24 @@ namespace SENGENSystem.Server.Features.Documents.Checklist
                     ? query.OrderBy(r => r.OfficialStudentNumber == null).ThenByDescending(r => r.OfficialStudentNumber)
                     : query.OrderBy(r => r.OfficialStudentNumber == null).ThenBy(r => r.OfficialStudentNumber),
                 "fullname" => desc
-                    ? query.OrderByDescending(r => r.LastName).ThenByDescending(r => r.FirstName)
-                    : query.OrderBy(r => r.LastName).ThenBy(r => r.FirstName),
+                    ? query.OrderByDescending(r => r.FirstName).ThenByDescending(r => r.LastName)
+                    : query.OrderBy(r => r.FirstName).ThenBy(r => r.LastName),
                 "program" => desc ? query.OrderByDescending(r => r.Program) : query.OrderBy(r => r.Program),
                 "studenttype" => desc
                     ? query.OrderByDescending(r => r.StudentType) : query.OrderBy(r => r.StudentType),
-                "submittedcount" => desc
-                    ? query.OrderByDescending(r => r.Documents.Count(d => d.Status != DocumentStatus.NotSubmitted))
-                    : query.OrderBy(r => r.Documents.Count(d => d.Status != DocumentStatus.NotSubmitted)),
-                // Most recently received first when descending; checklists with nothing dated sort last either way.
-                "lastsubmittedon" => desc
-                    ? query.OrderByDescending(r => r.Documents.Max(d => d.SubmittedOn))
-                    : query.OrderBy(r => r.Documents.Max(d => d.SubmittedOn) == null)
-                        .ThenBy(r => r.Documents.Max(d => d.SubmittedOn)),
                 "registrationstatus" => desc
                     ? query.OrderByDescending(r => r.Status) : query.OrderBy(r => r.Status),
-                "iscomplete" => desc
-                    ? query.OrderByDescending(r => r.Documents.Any(d => d.Status == DocumentStatus.NotSubmitted))
-                    : query.OrderBy(r => r.Documents.Any(d => d.Status == DocumentStatus.NotSubmitted)),
                 _ => query.OrderByDescending(r => r.CreatedAtUtc)
             };
 
-            var paged = await ordered.ThenBy(r => r.Id)
-                .ToPagedAsync(PageSpec.From(page, pageSize), cancellationToken);
-
             var catalog = await DocumentChecklist.LoadCatalogAsync(db, cancellationToken);
+            // Columns worked out from only the papers that apply to each student are sorted in
+            // memory by exactly what the row shows; everything else is sorted and paged in SQL.
+            var sortKey = sort?.ToLowerInvariant();
+            var paged = ChecklistOrdering.Handles(sortKey)
+                ? ChecklistOrdering.Order(await query.ToListAsync(cancellationToken), sortKey!, desc, catalog)
+                    .ToPaged(PageSpec.From(page, pageSize))
+                : await ordered.ThenBy(r => r.Id).ToPagedAsync(PageSpec.From(page, pageSize), cancellationToken);
 
             // Names for whoever decided the rows on this page. Resolved from the ids actually
             // present rather than by joining every user — a term's checklists are worked by a

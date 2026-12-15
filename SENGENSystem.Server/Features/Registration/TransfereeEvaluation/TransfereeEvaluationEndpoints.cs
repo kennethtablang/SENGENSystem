@@ -98,8 +98,8 @@ namespace SENGENSystem.Server.Features.Registration.TransfereeEvaluation
                     ? query.OrderByDescending(r => r.OfficialStudentNumber ?? r.StudentNumber)
                     : query.OrderBy(r => r.OfficialStudentNumber ?? r.StudentNumber),
                 "fullname" => desc
-                    ? query.OrderByDescending(r => r.LastName).ThenByDescending(r => r.FirstName)
-                    : query.OrderBy(r => r.LastName).ThenBy(r => r.FirstName),
+                    ? query.OrderByDescending(r => r.FirstName).ThenByDescending(r => r.LastName)
+                    : query.OrderBy(r => r.FirstName).ThenBy(r => r.LastName),
                 "program" => desc ? query.OrderByDescending(r => r.Program) : query.OrderBy(r => r.Program),
                 "yearlevel" => desc ? query.OrderByDescending(r => r.YearLevel) : query.OrderBy(r => r.YearLevel),
                 // The last two live on the evaluation, not the registration, so they sort through a
@@ -116,13 +116,19 @@ namespace SENGENSystem.Server.Features.Registration.TransfereeEvaluation
                         .SelectMany(e => e.Items)
                         .Where(i => i.Decision == SubjectCreditDecision.Credited)
                         .Sum(i => i.Subject!.Units)),
+                // By the label shown: "Completed", "In progress", "Not started". A transferee with
+                // no evaluation row yet reads as "Not started", the same as Pending.
                 "status" => desc
                     ? query.OrderByDescending(r => db.TransfereeEvaluations
                         .Where(e => e.StudentRegistrationId == r.Id)
-                        .Select(e => (int)e.Status).FirstOrDefault())
+                        .Select(e => (int?)(e.Status == TransfereeEvaluationStatus.Completed ? 0
+                            : e.Status == TransfereeEvaluationStatus.InProgress ? 1 : 2))
+                        .FirstOrDefault() ?? 2)
                     : query.OrderBy(r => db.TransfereeEvaluations
                         .Where(e => e.StudentRegistrationId == r.Id)
-                        .Select(e => (int)e.Status).FirstOrDefault()),
+                        .Select(e => (int?)(e.Status == TransfereeEvaluationStatus.Completed ? 0
+                            : e.Status == TransfereeEvaluationStatus.InProgress ? 1 : 2))
+                        .FirstOrDefault() ?? 2),
                 _ => query.OrderByDescending(r => r.CreatedAtUtc)
             };
 

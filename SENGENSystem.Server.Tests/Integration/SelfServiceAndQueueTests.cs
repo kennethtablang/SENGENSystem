@@ -309,6 +309,148 @@ namespace SENGENSystem.Server.Tests.Integration
                 d => d.GetProperty("id").GetGuid() == twin.Id);
         }
 
+        [SqlFact]
+        public async Task A_rejected_registration_leaves_the_queue_and_stops_flagging_its_twin()
+        {
+            var term = await scenario.ActiveTermAsync();
+            var (student, _) = await scenario.StudentAsync(term);
+            var (twin, _) = await scenario.StudentAsync(term);
+            await using (var scope = app.Scope(out var db))
+            {
+                var row = await db.StudentRegistrations.SingleAsync(r => r.Id == twin.Id);
+                row.LastName = student.LastName;
+                row.Status = RegistrationStatus.Rejected; // the second attempt, set aside
+                await db.SaveChangesAsync();
+            }
+
+            var registrar = await app.SignedInAsync(Registrar, StaffPassword);
+            async Task<List<JsonElement>> ListAsync(string query) =>
+                (await registrar.GetFromJsonAsync<JsonElement>($"/api/registration?{query}&pageSize=200"))
+                    .GetProperty("registrations").EnumerateArray().ToList();
+
+            // Not in the default queue, nor in a search, nor under "All".
+            Assert.DoesNotContain(await ListAsync(""), r => r.GetProperty("id").GetGuid() == twin.Id);
+            Assert.DoesNotContain(await ListAsync($"search={Uri.EscapeDataString(twin.StudentNumber)}"),
+                r => r.GetProperty("id").GetGuid() == twin.Id);
+            Assert.DoesNotContain(await ListAsync("status=All"), r => r.GetProperty("id").GetGuid() == twin.Id);
+            // Still found on purpose, so a mistaken rejection can be reversed.
+            Assert.Contains(await ListAsync("status=Rejected"), r => r.GetProperty("id").GetGuid() == twin.Id);
+
+            // The kept record no longer carries the Possible duplicate tag.
+            var kept = (await ListAsync($"search={Uri.EscapeDataString(student.StudentNumber)}"))
+                .Single(r => r.GetProperty("id").GetGuid() == student.Id);
+            Assert.Equal(0, kept.GetProperty("likelyDuplicateCount").GetInt32());
+            var detail = await registrar.GetFromJsonAsync<JsonElement>($"/api/registration/{student.Id}");
+            Assert.Empty(detail.GetProperty("likelyDuplicates").EnumerateArray());
+        }
+
+        [SqlFact]
+        public async Task A_rejected_registration_can_be_restored_to_the_queue()
+        {
+            var term = await scenario.ActiveTermAsync();
+            var (student, email) = await scenario.StudentAsync(term);
+            var registrar = await app.SignedInAsync(Registrar, StaffPassword);
+
+            (await registrar.PutAsJsonAsync($"/api/registration/{student.Id}", new { status = "Rejected" })).EnsureSuccessStatusCode();
+            var hidden = await registrar.GetFromJsonAsync<JsonElement>(
+                $"/api/registration?search={Uri.EscapeDataString(student.StudentNumber)}&pageSize=200");
+            Assert.DoesNotContain(hidden.GetProperty("registrations").EnumerateArray(), r => r.GetProperty("id").GetGuid() == student.Id);
+
+            // The Admission Officer cannot restore; the Registrar can.
+            var officer = await app.SignedInAsync(AdmissionOfficer, StaffPassword);
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await officer.PutAsJsonAsync($"/api/registration/{student.Id}", new { status = "Submitted" })).StatusCode);
+            (await registrar.PutAsJsonAsync($"/api/registration/{student.Id}", new { status = "Submitted" })).EnsureSuccessStatusCode();
+
+            var back = await registrar.GetFromJsonAsync<JsonElement>(
+                $"/api/registration?search={Uri.EscapeDataString(student.StudentNumber)}&pageSize=200");
+            Assert.Contains(back.GetProperty("registrations").EnumerateArray(),
+                r => r.GetProperty("id").GetGuid() == student.Id && r.GetProperty("status").GetString() == "Submitted");
+
+            await using (var scope = app.Scope(out var db))
+            {
+                var actions = await db.AuditEntries.Where(a => a.EntityId == student.Id.ToString())
+                    .Select(a => a.Action).ToListAsync();
+                Assert.Contains(AuditAction.RegistrationRejected, actions);
+                Assert.Contains(AuditAction.RegistrationRestored, actions);
+                Assert.True(await db.Notifications.AnyAsync(n => n.UserId == student.UserId && n.Title == "Your registration is under review again"));
+            }
+
+            // The student can edit again.
+            var client = await app.SignedInAsync(email, StudentPassword);
+            (await client.PutAsJsonAsync("/api/registration/mine", new { birthplace = "LINGAYEN" })).EnsureSuccessStatusCode();
+        }
+
+        // ---- Table sorting: the order matches what the columns show ----
+
+        [SqlFact]
+        public async Task Name_and_requirements_columns_sort_by_what_the_table_shows()
+        {
+            var term = await scenario.ActiveTermAsync();
+            var tag = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+            var students = new List<StudentRegistration>();
+            // Surnames run against first names, so a surname sort would give BEN, CARLA, ANNA.
+            foreach (var (first, last) in new[] { ("ANNA", "Z"), ("BEN", "A"), ("CARLA", "M") })
+            {
+                var (student, _) = await scenario.StudentAsync(term);
+                students.Add(student);
+                await using var scope = app.Scope(out var db);
+                var row = await db.StudentRegistrations.SingleAsync(r => r.Id == student.Id);
+                row.FirstName = first;
+                row.LastName = $"{last}SORT{tag}";
+                await db.SaveChangesAsync();
+            }
+
+            await using (var scope = app.Scope(out var db))
+            {
+                // Two HRS-only papers: on file for ANNA (an ITP student) and received, but they do
+                // not apply to her program, so the table shows her as 0/2, not 2/4.
+                var otherProgramOnly = new[] { $"SORTA{tag}", $"SORTB{tag}" };
+                foreach (var code in otherProgramOnly)
+                {
+                    db.AdmissionRequirements.Add(new AdmissionRequirement
+                    {
+                        Code = code,
+                        Name = $"Sort check {code}",
+                        Programs = [new AdmissionRequirementProgram { Program = ProgramTrack.HRS }]
+                    });
+                }
+                void Paper(StudentRegistration r, string code, bool received) =>
+                    db.RegistrationDocuments.Add(new RegistrationDocument
+                    {
+                        StudentRegistrationId = r.Id,
+                        RequirementCode = code,
+                        Status = received ? DocumentStatus.Submitted : DocumentStatus.NotSubmitted
+                    });
+                // Shown: ANNA 0/2, BEN 1/2, CARLA 2/2.
+                for (var i = 0; i < 3; i++)
+                {
+                    Paper(students[i], $"SORTX{tag}", received: i >= 1);
+                    Paper(students[i], $"SORTY{tag}", received: i >= 2);
+                }
+                foreach (var code in otherProgramOnly) Paper(students[0], code, received: true);
+                await db.SaveChangesAsync();
+            }
+
+            var registrar = await app.SignedInAsync(Registrar, StaffPassword);
+            async Task<List<string>> NamesAsync(string url, string itemsKey) =>
+                (await registrar.GetFromJsonAsync<JsonElement>(url)).GetProperty(itemsKey).EnumerateArray()
+                    .Select(r => r.GetProperty("fullName").GetString()!.Split(' ')[0]).ToList();
+
+            string[] ascending = ["ANNA", "BEN", "CARLA"];
+            string[] descending = ["CARLA", "BEN", "ANNA"];
+            var search = $"SORT{tag}";
+
+            Assert.Equal(ascending, await NamesAsync($"/api/registration?search={search}&sort=fullName&dir=asc", "registrations"));
+            Assert.Equal(descending, await NamesAsync($"/api/registration?search={search}&sort=fullName&dir=desc", "registrations"));
+            Assert.Equal(ascending, await NamesAsync($"/api/documents?search={search}&sort=submittedCount&dir=asc", "checklists"));
+            Assert.Equal(descending, await NamesAsync($"/api/documents?search={search}&sort=submittedCount&dir=desc", "checklists"));
+            Assert.Equal(ascending, await NamesAsync($"/api/registration?search={search}&sort=documentsSubmitted&dir=asc", "registrations"));
+            Assert.Equal(descending, await NamesAsync($"/api/documents?search={search}&sort=fullName&dir=desc", "checklists"));
+            // Sorted in memory, the board still pages: two per page, ANNA and BEN then CARLA.
+            Assert.Equal(["CARLA"], await NamesAsync($"/api/documents?search={search}&sort=submittedCount&dir=asc&page=2&pageSize=2", "checklists"));
+        }
+
         // ---- F-08 follow-up: seat-count reconcile ----
 
         [SqlFact]

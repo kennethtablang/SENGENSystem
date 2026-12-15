@@ -151,13 +151,17 @@ namespace SENGENSystem.Server.Tests.Integration
                 r.SectionId == section.Id && r.Status == SlotRequestStatus.Approved));
         }
 
-        // ---- Capacity override (FR-ENL-10): within the institutional cap and the room ----
+        // ---- Capacity override (FR-ENL-10): the Academic Head stays within the institutional cap
+        // and the room; the Registrar may go past both with a reason (FR-ENL-20) ----
 
-        private async Task<HttpResponseMessage> OverrideAsync(Guid sectionId, int capacity)
+        private const string AcademicHead = "academichead@stialaminos.local";
+
+        private async Task<HttpResponseMessage> OverrideAsync(Guid sectionId, int capacity,
+            string account = AcademicHead, string? reason = "test")
         {
-            var registrar = await app.SignedInAsync(Registrar, StaffPassword);
-            return await registrar.PostAsJsonAsync(
-                $"/api/enlistment/approvals/sections/{sectionId}/capacity", new { capacity, reason = "test" });
+            var client = await app.SignedInAsync(account, StaffPassword);
+            return await client.PostAsJsonAsync(
+                $"/api/enlistment/approvals/sections/{sectionId}/capacity", new { capacity, reason });
         }
 
         private async Task<int> CapacityAsync(Guid sectionId)
@@ -184,7 +188,40 @@ namespace SENGENSystem.Server.Tests.Integration
 
             Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
             Assert.Contains("institutional seat cap", await MessageAsync(response));
+            Assert.Contains("ask the Registrar", await MessageAsync(response));
             Assert.Equal(1, await CapacityAsync(section.Id));
+        }
+
+        [SqlFact]
+        public async Task The_registrar_overrides_the_cap_only_with_a_reason_and_it_is_audited()
+        {
+            var term = await scenario.ActiveTermAsync();
+            var subject = (await scenario.SubjectsAsync(term, 1))[0];
+            var section = await scenario.SectionAsync(subject, term, capacity: 1, publishedAt: Monday8To10);
+            int cap;
+            await using (var scope = app.Scope(out var db))
+            {
+                cap = (await db.GetSettingsAsync()).SectionCapacityCap;
+            }
+
+            // No reason: refused, nothing changes.
+            var bare = await OverrideAsync(section.Id, cap + 5, Registrar, reason: null);
+            Assert.Equal(HttpStatusCode.BadRequest, bare.StatusCode);
+            Assert.Contains("reason", await MessageAsync(bare));
+            Assert.Equal(1, await CapacityAsync(section.Id));
+
+            var ok = await OverrideAsync(section.Id, cap + 5, Registrar, reason: "Graduating student needs this subject");
+            Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+            Assert.Equal(cap + 5, await CapacityAsync(section.Id));
+
+            await using (var scope = app.Scope(out var db))
+            {
+                var entry = await db.AuditEntries
+                    .Where(a => a.Action == AuditAction.SectionCapacityOverridden && a.EntityId == section.Id.ToString())
+                    .OrderByDescending(a => a.OccurredAtUtc).FirstAsync();
+                Assert.Contains($"past the {cap}-seat cap", entry.Summary);
+                Assert.Contains("Graduating student needs this subject", entry.Summary);
+            }
         }
 
         [SqlFact]
@@ -223,6 +260,11 @@ namespace SENGENSystem.Server.Tests.Integration
             var fits = await OverrideAsync(section.Id, 5);
             Assert.Equal(HttpStatusCode.OK, fits.StatusCode);
             Assert.Equal(5, await CapacityAsync(section.Id));
+
+            // The Registrar may seat more than the room holds, with a reason (extra chairs).
+            var registrarOver = await OverrideAsync(section.Id, 7, Registrar, reason: "Extra chairs brought in");
+            Assert.Equal(HttpStatusCode.OK, registrarOver.StatusCode);
+            Assert.Equal(7, await CapacityAsync(section.Id));
         }
     }
 }

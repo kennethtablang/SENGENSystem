@@ -44,8 +44,7 @@ const UserManagementPage = lazy(() => import('./features/users/UserManagementPag
 const ParametersPage = lazy(() => import('./features/parameters/ParametersPage'));
 const SchoolYearsPage = lazy(() => import('./features/academic/SchoolYearsPage'));
 const SemestersPage = lazy(() => import('./features/academic/SemestersPage'));
-const BuildingsPage = lazy(() => import('./features/academic/BuildingsPage'));
-const RoomsPage = lazy(() => import('./features/academic/RoomsPage'));
+const BuildingsRoomsPage = lazy(() => import('./features/academic/BuildingsRoomsPage'));
 const ClassSectionsPage = lazy(() => import('./features/academic/ClassSectionsPage'));
 const SubjectsCurriculumPage = lazy(() => import('./features/curriculum/SubjectsCurriculumPage'));
 const FacultyLoadPage = lazy(() => import('./features/faculty/FacultyLoadPage'));
@@ -175,8 +174,9 @@ function App() {
                 <Route path="/parameters" element={<RequireNavAccess path="/parameters"><ParametersPage /></RequireNavAccess>} />
                 <Route path="/school-years" element={<SchoolYearsPage />} />
                 <Route path="/semesters" element={<SemestersPage />} />
-                <Route path="/buildings" element={<BuildingsPage />} />
-                <Route path="/rooms" element={<RoomsPage />} />
+                <Route path="/buildings" element={<BuildingsRoomsPage />} />
+                {/* Rooms now live under their building; old links and bookmarks land there. */}
+                <Route path="/rooms" element={<Navigate to="/buildings" replace />} />
                 <Route path="/class-sections" element={<ClassSectionsPage />} />
                 <Route path="/subjects" element={<SubjectsCurriculumPage />} />
                 <Route path="/faculty-load" element={<FacultyLoadPage />} />

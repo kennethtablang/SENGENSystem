@@ -153,7 +153,7 @@ export default function TransfereeEvaluationPage() {
                                     <td className="reg-mono">
                                         {row.officialStudentNumber || row.registrationNumber}
                                         {!row.officialStudentNumber && (
-                                            <span className="reg-when">Registration no. — student no. not yet issued</span>
+                                            <span className="reg-when reg-wrap">Registration no.; student no. not yet issued</span>
                                         )}
                                     </td>
                                     <td><strong>{row.fullName}</strong></td>

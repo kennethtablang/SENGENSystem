@@ -207,3 +207,80 @@
 }
 
 /* .btn-sm / .btn-danger moved to index.css — shared by every feature. */
+
+/* Buildings & rooms: one card per building, its rooms listed inside (same look as .cs-card). */
+.bldg-summary {
+  margin: 0 0 0.8rem;
+  font-size: 0.82rem;
+  color: var(--text-3);
+}
+
+.bldg-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.bldg-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.bldg-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.bldg-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  padding: 0.2rem 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.bldg-caret {
+  width: 1rem;
+  color: var(--sti-blue);
+}
+
+.bldg-name {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--sti-blue);
+}
+
+.bldg-count {
+  font-size: 0.78rem;
+  color: var(--text-3);
+}
+
+.bldg-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.bldg-rooms {
+  font-size: 0.83rem;
+  table-layout: fixed; /* same column positions in every building's card */
+}
+
+.bldg-rooms th:nth-child(1) { width: 45%; }
+.bldg-rooms th:nth-child(2) { width: 20%; }
+
+.bldg-empty {
+  margin: 0;
+  padding: 0.9rem 1rem;
+  font-size: 0.83rem;
+  color: var(--text-3);
+}
+

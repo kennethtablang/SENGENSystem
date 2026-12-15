@@ -33,12 +33,11 @@ export function SortHeader({ label, sortKey, sort, onSort, className }) {
     const ariaSort = !active ? 'none' : sort.dir === 'asc' ? 'ascending' : 'descending';
 
     /* What the *next* click does, so the button announces an action rather than a noun. The cycle
-       is asc → desc → unsorted, matching useTableControls.toggleSort. */
-    const nextAction = !active
-        ? `Sort by ${label} ascending`
-        : sort.dir === 'asc'
-            ? `Sort by ${label} descending`
-            : `Clear the sort on ${label}`;
+       flips between ascending and descending, matching toggleSort in useTableControls and
+       useServerTable; a column not yet sorted starts ascending. */
+    const nextAction = active && sort.dir === 'asc'
+        ? `Sort by ${label} descending`
+        : `Sort by ${label} ascending`;
 
     return (
         <th

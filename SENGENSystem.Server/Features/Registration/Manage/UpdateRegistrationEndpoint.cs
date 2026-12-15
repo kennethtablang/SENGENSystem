@@ -222,7 +222,37 @@ namespace SENGENSystem.Server.Features.Registration.Manage
 
             if (newStatus is { } status2 && status2 != registration.Status)
             {
+                var previousStatus = registration.Status;
                 registration.Status = status2;
+                if (status2 == RegistrationStatus.Rejected)
+                {
+                    audit.Record(AuditAction.RegistrationRejected,
+                        $"Rejected the SIS registration of {registration.FullName} ({registration.StudentNumber}).",
+                        "StudentRegistration", registration.Id.ToString());
+                }
+
+                // FR-SIS-18: a rejected registration is hidden from the queue, so restoring it is how
+                // a mistaken rejection is undone. It goes back to Submitted, to be reviewed again,
+                // and the student can edit their SIS again.
+                if (previousStatus == RegistrationStatus.Rejected && status2 == RegistrationStatus.Submitted)
+                {
+                    audit.Record(AuditAction.RegistrationRestored,
+                        $"Restored the rejected SIS registration of {registration.FullName} ({registration.StudentNumber}) to the queue.",
+                        "StudentRegistration", registration.Id.ToString());
+                    var staffIds = await NotificationRecipients.StaffUserIdsAsync(db, cancellationToken);
+                    notifier.NotifyMany(staffIds, NotificationKind.Registration,
+                        "Registration restored",
+                        $"{registration.FullName} ({registration.StudentNumber})'s SIS registration was restored to the queue for review.",
+                        $"/registrations?open={registration.Id}");
+                    if (registration.UserId is { } restoredUserId)
+                    {
+                        notifier.Notify(restoredUserId, NotificationKind.Registration,
+                            "Your registration is under review again",
+                            "The Registrar reopened your SIS registration. You can update your details again while it is reviewed.",
+                            "/my-registration");
+                    }
+                }
+
                 if (status2 == RegistrationStatus.Confirmed)
                 {
                     audit.Record(AuditAction.RegistrationConfirmed,

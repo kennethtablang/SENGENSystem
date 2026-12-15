@@ -8,7 +8,8 @@ using SENGENSystem.Server.Features.Enlistment;
 namespace SENGENSystem.Server.Features.Registration.Manage
 {
     // Vertical slice: the Registrar reviews SIS submissions (FR-SIS-04). Newest first, with optional
-    // status filter and a free-text search over student number and name.
+    // status filter and a free-text search over student number and name. Rejected registrations
+    // are left out unless the Rejected filter is chosen (FR-SIS-18).
     public static class ListRegistrationsEndpoint
     {
         public static IEndpointRouteBuilder MapListRegistrations(this IEndpointRouteBuilder app)
@@ -44,11 +45,18 @@ namespace SENGENSystem.Server.Features.Registration.Manage
                 query = query.Where(r => r.SemesterId == activeSemesterId);
             }
 
+            // A rejected registration is closed business, so it leaves the queue: "All" (and a search)
+            // shows only the registrations still in play. Choosing the Rejected filter on purpose
+            // still finds one, so a mistaken rejection can be looked up and reversed.
             if (!string.IsNullOrWhiteSpace(status)
                 && !string.Equals(status, "All", StringComparison.OrdinalIgnoreCase)
                 && Enum.TryParse<RegistrationStatus>(status, ignoreCase: true, out var parsed))
             {
                 query = query.Where(r => r.Status == parsed);
+            }
+            else
+            {
+                query = query.Where(r => r.Status != RegistrationStatus.Rejected);
             }
 
             if (!string.IsNullOrWhiteSpace(search))
@@ -67,22 +75,12 @@ namespace SENGENSystem.Server.Features.Registration.Manage
                     ? query.OrderByDescending(r => r.StudentNumber)
                     : query.OrderBy(r => r.StudentNumber),
                 "fullname" => desc
-                    ? query.OrderByDescending(r => r.LastName).ThenByDescending(r => r.FirstName)
-                    : query.OrderBy(r => r.LastName).ThenBy(r => r.FirstName),
+                    ? query.OrderByDescending(r => r.FirstName).ThenByDescending(r => r.LastName)
+                    : query.OrderBy(r => r.FirstName).ThenBy(r => r.LastName),
                 "program" => desc ? query.OrderByDescending(r => r.Program) : query.OrderBy(r => r.Program),
                 "studenttype" => desc
                     ? query.OrderByDescending(r => r.StudentType)
                     : query.OrderBy(r => r.StudentType),
-                // Ordered by the count of papers actually handed in. Note this counts every
-                // document row, while the number *displayed* counts only the ones that apply to
-                // this enrollee's program and student type (DocumentChecklist.Applicable, which
-                // needs the catalog and so cannot run in SQL). The two agree for anyone registered
-                // since the catalog gained applicability rules; for older rows the ordering can be
-                // a place or two off the printed figure. That is the right trade for a column whose
-                // job is "who is furthest behind" rather than an exact ranking.
-                "documentssubmitted" => desc
-                    ? query.OrderByDescending(r => r.Documents.Count(d => d.Status != DocumentStatus.NotSubmitted))
-                    : query.OrderBy(r => r.Documents.Count(d => d.Status != DocumentStatus.NotSubmitted)),
                 "status" => desc ? query.OrderByDescending(r => r.Status) : query.OrderBy(r => r.Status),
                 "createdatutc" => desc
                     ? query.OrderByDescending(r => r.CreatedAtUtc)
@@ -90,10 +88,14 @@ namespace SENGENSystem.Server.Features.Registration.Manage
                 _ => query.OrderByDescending(r => r.CreatedAtUtc)
             };
 
-            var result = await ordered.ThenBy(r => r.Id)
-                .ToPagedAsync(PageSpec.From(page, pageSize), cancellationToken);
-
             var catalog = await DocumentChecklist.LoadCatalogAsync(db, cancellationToken);
+            // Columns worked out from only the papers that apply to each student are sorted in
+            // memory by exactly what the row shows; everything else is sorted and paged in SQL.
+            var sortKey = sort?.ToLowerInvariant();
+            var result = ChecklistOrdering.Handles(sortKey)
+                ? ChecklistOrdering.Order(await query.ToListAsync(cancellationToken), sortKey!, desc, catalog)
+                    .ToPaged(PageSpec.From(page, pageSize))
+                : await ordered.ThenBy(r => r.Id).ToPagedAsync(PageSpec.From(page, pageSize), cancellationToken);
 
             // F-14, per row of this page only (at most PageSpec.MaxPageSize plan resolutions) —
             // the marker is derived from the plan, which cannot run in SQL, so it is not a filter.

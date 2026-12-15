@@ -144,10 +144,10 @@ namespace SENGENSystem.Server.Features.Enlistment.Approvals
             var ordered = (sort?.ToLowerInvariant()) switch
             {
                 "studentname" => desc
-                    ? query.OrderByDescending(r => r.StudentRegistration!.LastName)
-                        .ThenByDescending(r => r.StudentRegistration!.FirstName)
-                    : query.OrderBy(r => r.StudentRegistration!.LastName)
-                        .ThenBy(r => r.StudentRegistration!.FirstName),
+                    ? query.OrderByDescending(r => r.StudentRegistration!.FirstName)
+                        .ThenByDescending(r => r.StudentRegistration!.LastName)
+                    : query.OrderBy(r => r.StudentRegistration!.FirstName)
+                        .ThenBy(r => r.StudentRegistration!.LastName),
                 "subjectcode" => desc
                     ? query.OrderByDescending(r => r.Section!.Subject!.Code)
                     : query.OrderBy(r => r.Section!.Subject!.Code),
@@ -178,6 +178,8 @@ namespace SENGENSystem.Server.Features.Enlistment.Approvals
 
             var body = result.Select(ApprovalRowDto.From).ToResponse("requests");
             body["pendingCount"] = pendingCount;
+            // The cap editor warns, and asks for a reason, once a new cap passes this (FR-ENL-20).
+            body["sectionCapacityCap"] = await db.GetSectionCapacityCapAsync(cancellationToken);
             return Results.Ok(body);
         }
 
@@ -687,8 +689,9 @@ namespace SENGENSystem.Server.Features.Enlistment.Approvals
 
         // POST /api/enlistment/approvals/sections/{sectionId}/capacity — raise a section's seat cap
         // so a section short of a full block can be completed (FR-ENL-03). The new cap can never be
-        // set below the seats already approved, nor raised past the institutional SectionCapacityCap
-        // or the smallest room the section meets in (FR-ENL-10).
+        // set below the seats already approved. The Academic Head stays within the institutional
+        // SectionCapacityCap and the smallest room the section meets in (FR-ENL-10); the Registrar
+        // may go past both with a stated reason, which is audited (FR-ENL-20).
         private static async Task<IResult> OverrideCapacityAsync(
             Guid sectionId,
             OverrideCapacityRequest body,
@@ -722,7 +725,28 @@ namespace SENGENSystem.Server.Features.Enlistment.Approvals
                 .OrderBy(a => a.Room!.Capacity)
                 .Select(a => new { a.Room!.Name, a.Room.Capacity })
                 .FirstOrDefaultAsync(cancellationToken);
-            if (body.Capacity > section.Capacity)
+            // FR-ENL-20: the Registrar (and the admins, who hold every staff role) may override the
+            // institutional cap and the room size for one section, e.g. to seat a graduating student
+            // in a full class. It must say why: the reason goes on the audit trail.
+            var canOverride = principal.IsInRole(nameof(UserRole.Registrar));
+            var reason = string.IsNullOrWhiteSpace(body.Reason) ? null : body.Reason.Trim();
+            var pastCap = body.Capacity > section.Capacity && body.Capacity > institutionalCap;
+            var pastRoom = body.Capacity > section.Capacity && smallestRoom is not null && body.Capacity > smallestRoom.Capacity;
+            if (reason is not null && reason.Length > 300)
+            {
+                return Results.BadRequest(new { message = "Keep the reason under 300 characters." });
+            }
+            if ((pastCap || pastRoom) && canOverride && reason is null)
+            {
+                return Results.BadRequest(new
+                {
+                    message = pastCap
+                        ? $"{body.Capacity} seats is past the institutional cap of {institutionalCap} per section. Give a reason for the override."
+                        : $"{smallestRoom!.Name} seats {smallestRoom.Capacity}. Give a reason for seating {body.Capacity}.",
+                    errors = new Dictionary<string, string[]> { ["reason"] = ["A reason is required for an override past the cap or the room size."] }
+                });
+            }
+            if (body.Capacity > section.Capacity && !canOverride)
             {
                 if (body.Capacity > institutionalCap)
                 {
@@ -730,7 +754,7 @@ namespace SENGENSystem.Server.Features.Enlistment.Approvals
                     {
                         message = $"The institutional seat cap is {institutionalCap} per section — " +
                                   $"{section.SectionCode} can't be raised to {body.Capacity}. " +
-                                  "Open another section instead."
+                                  "Open another section, or ask the Registrar to override the cap."
                     });
                 }
                 if (smallestRoom is not null && body.Capacity > smallestRoom.Capacity)
@@ -739,7 +763,7 @@ namespace SENGENSystem.Server.Features.Enlistment.Approvals
                     {
                         message = $"{section.SectionCode} meets in {smallestRoom.Name}, which seats " +
                                   $"{smallestRoom.Capacity} — the cap can't be raised past that. " +
-                                  "Move the class to a larger room, or open another section."
+                                  "Move the class to a larger room, open another section, or ask the Registrar to override."
                     });
                 }
             }
@@ -764,15 +788,21 @@ namespace SENGENSystem.Server.Features.Enlistment.Approvals
             }
 
             var previous = section.Capacity;
-            var reason = string.IsNullOrWhiteSpace(body.Reason) ? null : body.Reason.Trim();
             section.Capacity = body.Capacity;
+            var overrideNote = (pastCap, pastRoom) switch
+            {
+                (true, true) => $" (override: past the {institutionalCap}-seat cap and {smallestRoom!.Name}'s {smallestRoom.Capacity} seats)",
+                (true, false) => $" (override: past the {institutionalCap}-seat cap)",
+                (false, true) => $" (override: past {smallestRoom!.Name}'s {smallestRoom.Capacity} seats)",
+                _ => ""
+            };
 
             for (var attempt = 0; ; attempt++)
             {
                 try
                 {
                     audit.Record(AuditAction.SectionCapacityOverridden,
-                        $"Raised the seat cap of {section.Subject?.Code} ({section.SectionCode}) from {previous} to {section.Capacity}" +
+                        $"{(section.Capacity > previous ? "Raised" : "Lowered")} the seat cap of {section.Subject?.Code} ({section.SectionCode}) from {previous} to {section.Capacity}{overrideNote}" +
                         (reason is null ? "." : $" — {reason}."),
                         "Section", section.Id.ToString());
                     await db.SaveChangesAsync(cancellationToken);
@@ -803,7 +833,11 @@ namespace SENGENSystem.Server.Features.Enlistment.Approvals
                 sectionCode = section.SectionCode,
                 capacity = section.Capacity,
                 enrolled = section.EnrolledCount,
-                previousCapacity = previous
+                previousCapacity = previous,
+                institutionalCap,
+                pastCap,
+                roomName = pastRoom ? smallestRoom!.Name : null,
+                roomCapacity = pastRoom ? smallestRoom!.Capacity : (int?)null
             });
         }
 

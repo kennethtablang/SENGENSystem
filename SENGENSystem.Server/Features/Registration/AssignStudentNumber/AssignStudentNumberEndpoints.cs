@@ -92,8 +92,8 @@ namespace SENGENSystem.Server.Features.Registration.AssignStudentNumber
                 "registrationnumber" => desc
                     ? query.OrderByDescending(r => r.StudentNumber) : query.OrderBy(r => r.StudentNumber),
                 "fullname" => desc
-                    ? query.OrderByDescending(r => r.LastName).ThenByDescending(r => r.FirstName)
-                    : query.OrderBy(r => r.LastName).ThenBy(r => r.FirstName),
+                    ? query.OrderByDescending(r => r.FirstName).ThenByDescending(r => r.LastName)
+                    : query.OrderBy(r => r.FirstName).ThenBy(r => r.LastName),
                 "program" => desc ? query.OrderByDescending(r => r.Program) : query.OrderBy(r => r.Program),
                 "status" => desc ? query.OrderByDescending(r => r.Status) : query.OrderBy(r => r.Status),
                 "numbering" => desc

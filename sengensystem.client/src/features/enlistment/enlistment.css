@@ -372,3 +372,17 @@
   justify-content: space-between;
   gap: 0.6rem;
 }
+
+/* FR-ENL-20: shown under the cap editor once the new cap passes the institutional cap. */
+.enl-cap-warn {
+  flex-basis: 100%;
+  margin: 0.3rem 0 0;
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid var(--sti-yellow);
+  background: #fffbe6;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--text-2);
+  white-space: normal;
+}
+

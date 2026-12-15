@@ -141,8 +141,8 @@ namespace SENGENSystem.Server.Features.AcademicRecords
                     ? query.OrderByDescending(r => r.OfficialStudentNumber ?? r.StudentNumber)
                     : query.OrderBy(r => r.OfficialStudentNumber ?? r.StudentNumber),
                 "fullname" => desc
-                    ? query.OrderByDescending(r => r.LastName).ThenByDescending(r => r.FirstName)
-                    : query.OrderBy(r => r.LastName).ThenBy(r => r.FirstName),
+                    ? query.OrderByDescending(r => r.FirstName).ThenByDescending(r => r.LastName)
+                    : query.OrderBy(r => r.FirstName).ThenBy(r => r.LastName),
                 "program" => desc ? query.OrderByDescending(r => r.Program) : query.OrderBy(r => r.Program),
                 "yearlevel" => desc ? query.OrderByDescending(r => r.YearLevel) : query.OrderBy(r => r.YearLevel),
                 // The last two are properties of the records, not the registration, so they sort
@@ -158,7 +158,7 @@ namespace SENGENSystem.Server.Features.AcademicRecords
                     : query.OrderBy(r => recorded
                         .Where(x => x.StudentRegistrationId == r.Id && x.Verdict == SubjectVerdict.Passed)
                         .Sum(x => x.Subject!.Units)),
-                _ => query.OrderBy(r => r.LastName).ThenBy(r => r.FirstName)
+                _ => query.OrderBy(r => r.FirstName).ThenBy(r => r.LastName)
             };
 
             // A stable tie-break, without which two students with the same surname can swap places

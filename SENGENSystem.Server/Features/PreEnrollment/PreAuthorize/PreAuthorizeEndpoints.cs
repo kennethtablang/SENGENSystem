@@ -134,27 +134,26 @@ namespace SENGENSystem.Server.Features.PreEnrollment.PreAuthorize
                 "studentnumber" => desc
                     ? query.OrderByDescending(r => r.StudentNumber) : query.OrderBy(r => r.StudentNumber),
                 "fullname" => desc
-                    ? query.OrderByDescending(r => r.LastName).ThenByDescending(r => r.FirstName)
-                    : query.OrderBy(r => r.LastName).ThenBy(r => r.FirstName),
+                    ? query.OrderByDescending(r => r.FirstName).ThenByDescending(r => r.LastName)
+                    : query.OrderBy(r => r.FirstName).ThenBy(r => r.LastName),
                 "program" => desc ? query.OrderByDescending(r => r.Program) : query.OrderBy(r => r.Program),
                 "studenttype" => desc
                     ? query.OrderByDescending(r => r.StudentType) : query.OrderBy(r => r.StudentType),
                 "registrationstatus" => desc
                     ? query.OrderByDescending(r => r.Status) : query.OrderBy(r => r.Status),
-                "submittedcount" => desc
-                    ? query.OrderByDescending(r => r.Documents.Count(d => d.Status != DocumentStatus.NotSubmitted))
-                    : query.OrderBy(r => r.Documents.Count(d => d.Status != DocumentStatus.NotSubmitted)),
                 "haslinkedaccount" => desc
                     ? query.OrderByDescending(r => r.UserId != null) : query.OrderBy(r => r.UserId != null),
-                "authorization" => desc
-                    ? query.OrderByDescending(r => r.IsPreAuthorized) : query.OrderBy(r => r.IsPreAuthorized),
                 _ => query.OrderByDescending(r => r.CreatedAtUtc)
             };
 
-            var paged = await ordered.ThenBy(r => r.Id)
-                .ToPagedAsync(PageSpec.From(page, pageSize), cancellationToken);
-
             var catalog = await DocumentChecklist.LoadCatalogAsync(db, cancellationToken);
+            // Columns worked out from only the papers that apply to each student are sorted in
+            // memory by exactly what the row shows; everything else is sorted and paged in SQL.
+            var sortKey = sort?.ToLowerInvariant();
+            var paged = ChecklistOrdering.Handles(sortKey)
+                ? ChecklistOrdering.Order(await query.ToListAsync(cancellationToken), sortKey!, desc, catalog)
+                    .ToPaged(PageSpec.From(page, pageSize))
+                : await ordered.ThenBy(r => r.Id).ToPagedAsync(PageSpec.From(page, pageSize), cancellationToken);
             var rows = paged.Items.Select(r => PreAuthorizationRowDto.From(r, catalog)).ToList();
 
             // Both tallies are counted in SQL over the whole queue — `baseQuery`, before the chip

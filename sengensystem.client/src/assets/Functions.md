@@ -134,11 +134,11 @@ SEN-GEN uses role-based access control. Every screen and every API endpoint chec
 
 **Screen:** `/registrations` · **Role:** Registrar, Admission Officer
 
-- View the queue of submitted SIS records for the active term; search widens to all terms.
+- View the queue of submitted SIS records for the active term; search widens to all terms. Rejected registrations are left out of the list and of searches; *View rejected* (or the *Rejected* filter) shows them.
 - Open a record and **edit the student's details** (personal information, address, last school, parents and guardian; the email is Registrar only, and an email change notifies the Admission Officers, Registrars and Super Admins). The student is notified of the fields changed, and each old and new value is audited.
-- **Confirm** or **reject** a registration (Registrar only; emails the student).
+- **Confirm** or **reject** a registration (Registrar only; emails the student). A rejected registration leaves the queue.
+- **Restore** a rejected registration to the queue (Registrar only): it goes back to *Submitted*, the student can edit again and is notified, and both the rejection and the restoration are audited.
 - Notifications of a student's own SIS changes open the changed record directly.
-- See **possible duplicates**: records with the same name and date of birth are flagged, never refused.
 - See and override the student's **year level** (audited).
 - View the student's document checklist inside the record drawer.
 - Download a confirmed student's **Certificate of Registration (COR)** PDF from the record drawer.
@@ -267,6 +267,7 @@ SEN-GEN uses role-based access control. Every screen and every API endpoint chec
 - **Bulk approve:** a selection, a student's whole outstanding load, or the entire queue. Every request still passes every check.
 - **Drop** an already-approved seat (releases it).
 - **Capacity override:** raise a full section's seat cap to let a request through, up to the institutional cap and the smallest room the section meets in. Audited, and staff are notified.
+- **Registrar override past the cap (FR-ENL-20):** the Registrar can go past the institutional cap (40 by default) and the room size for one section. The editor warns once the number passes the cap and requires a reason; the audit trail records the reason and which limit was passed, and the section shows an *Override* tag.
 - Prerequisites and co-requisites are re-checked at approval time.
 - **Seat-count check:** finds sections whose stored seat count disagrees with their live approved requests and lets staff correct them deliberately.
 - Each student shows their "enrolled for the term" status.
@@ -362,8 +363,7 @@ SEN-GEN uses role-based access control. Every screen and every API endpoint chec
 |---|---|---|---|
 | **School years** | `/school-years` | School Admin | Create, edit and delete school years with key dates; set the **active** school year. |
 | **Semesters** | `/semesters` | School Admin | Create, edit and delete semesters; **activate** one (exactly one is active at a time and every queue follows it); **archive** a finished term (schedule frozen, data kept for reports) or unarchive it. The active term can't be archived. |
-| **Buildings** | `/buildings` | School Admin | Create, edit and delete campus buildings that group rooms. |
-| **Rooms** | `/rooms` | School Admin | Create, edit and delete rooms with capacity and **room kind** (lecture room, computer laboratory, kitchen laboratory). |
+| **Buildings & rooms** | `/buildings` | School Admin | One page: each campus building is listed with the rooms inside it. Create, edit and delete buildings, and add, edit and delete each building's rooms with capacity and **room kind** (lecture room, computer laboratory, kitchen laboratory). The old `/rooms` address opens this page. |
 | **Class sections** | `/class-sections` | Academic Head, School Admin | Create, edit and delete student blocks (course · year level · section) per semester, linked to the curriculum they follow. |
 | **Subjects & curriculum** | `/subjects` | Academic Head, School Admin | **Subjects:** create and edit code, title, units, hours, delivery (lecture only / laboratory only / lecture–laboratory), required lab kind and prerequisites; archive, restore or delete.<br>**Curricula:** create and edit program curricula, place subjects by year level and term, set the **active** curriculum per program, archive or restore. Continuing students stay pinned to the curriculum of the school year they entered. |
 
@@ -519,7 +519,7 @@ SEN-GEN uses role-based access control. Every screen and every API endpoint chec
 | **Year level derivation** | New students start at year 1; transferees get the level their credited units earn; returning students advance by units earned when the school year changes. Staff can override. |
 | **Enlistment plan** | Works out each student's owed subjects for the term from curriculum, year level, history and credits. |
 | **Enrollment completion** | Works out whether each student is "enrolled for the term". This is computed live, never stored. |
-| **Duplicate detection** | Flags SIS records with the same name and birth date. |
+| **Duplicate detection** | Not shown on the page (removed with FR-SIS-18); the API still matches SIS records with the same name and birth date, excluding rejected ones. |
 | **Emails** | Sent for:<br>• registration and term-activation confirmations;<br>• document reminders;<br>• slot approvals and rejections;<br>• schedule publication;<br>• schedule amendments;<br>• temporary passwords, password resets, email confirmation and 2FA codes;<br>• survey invitations;<br>• thank-you for a bug report or feedback, and its outcome when resolved or closed.<br>Emails go through a retrying outbox, so a mail failure never loses data. |
 | **In-app notifications** | Bell notices for the same events to signed-in users, plus capacity overrides, transferee evaluation completion, new feedback (to the School Admin and Super Admin), and feedback status changes (to the reporter). |
 | **Live report refresh** | Changes push a signal to open report pages so they refetch. |
@@ -858,7 +858,7 @@ Program, student type and email can't be changed by the student. A confirmed reg
 | **Purpose** | Review, correct and confirm submitted SIS records. |
 | **Endpoints** | `GET /api/registration`<br>`GET /api/registration/{id}`<br>`PUT /api/registration/{id}`<br>`GET /api/prospectus/students/{registrationId}/registration-form.pdf` |
 
-**Description.** A queue of the active term's SIS submissions; search widens to every term. Opening a record shows every SIS field plus the student's document checklist. The Registrar and the Admission Officer can:
+**Description.** A queue of the active term's SIS submissions; search widens to every term. Rejected registrations are left out of the queue and of searches; *View rejected* lists them, and the Registrar can **Restore to queue** to have one reviewed again. Opening a record shows every SIS field plus the student's document checklist. The Registrar and the Admission Officer can:
 
 - **edit the student's details** with *Edit details* (saved in ALL CAPS; only the Registrar can change the email); the student is notified of the fields changed and each old and new value is audited;
 - update the document checklist.
@@ -868,8 +868,6 @@ The Registrar can also:
 - override the year level (audited);
 - **confirm** the registration, which emails the student;
 - download a confirmed student's **Certificate of Registration (COR)** PDF: their approved subjects with day, time, room, faculty and total units.
-
-Records with the same name and date of birth as another record are flagged as **possible duplicates**, never refused.
 
 #### A.3.4 Term activations
 
@@ -1051,7 +1049,7 @@ Both are resolved from the signed-in account, so a student can only download the
 - **Reject** a request.
 - **Drop** an approved seat, releasing it.
 - **Bulk approve** a selection, a student's whole outstanding load, or the entire queue. Every request still passes every check.
-- **Capacity override:** raise a full section's seat cap, up to the institutional cap and the smallest room the section meets in. Audited, and staff are notified.
+- **Capacity override:** raise a full section's seat cap, up to the institutional cap and the smallest room the section meets in. Audited, and staff are notified. The Registrar can go past both limits with a required reason (FR-ENL-20).
 
 Decisions are emailed and notified to the student. The **Seat-count check** panel finds sections whose stored seat count disagrees with their live approved requests and lets staff correct each one deliberately.
 
@@ -1195,27 +1193,20 @@ The **Preferences** modal records each member's preferred teaching windows, whic
 - **Archive** a finished term to freeze its schedule read-only while keeping its data for reports; **unarchive** reverses it. The active term can't be archived.
 - **Export** a semester's whole data set as one workbook.
 
-#### A.6.3 Buildings
+#### A.6.3 Buildings & rooms
 
 | | |
 |---|---|
-| **Route** | `/buildings` |
+| **Route** | `/buildings` (the old `/rooms` address redirects here) |
 | **Who** | School Admin |
-| **Purpose** | Maintain campus buildings. |
-| **Endpoints** | `GET /api/buildings`<br>`POST /api/buildings`<br>`PUT /api/buildings/{id}`<br>`DELETE /api/buildings/{id}` |
+| **Purpose** | Maintain campus buildings and the teaching rooms in each. |
+| **Endpoints** | `GET /api/buildings`<br>`POST /api/buildings`<br>`PUT /api/buildings/{id}`<br>`DELETE /api/buildings/{id}`<br>`GET /api/rooms`<br>`POST /api/rooms`<br>`PUT /api/rooms/{id}`<br>`DELETE /api/rooms/{id}` |
 
-**Description.** Create, edit and delete the buildings that group teaching rooms.
+**Description.** One card per building, each listing the rooms inside it with their capacity and **room kind**: lecture room, computer laboratory or kitchen laboratory. A card can be collapsed, and the filter matches a building (all its rooms show) or a room by name or type. Each card has **Edit building** and **Add room**; the new room is placed in that building. Clicking a room edits or deletes it, and a room can be moved to another building there. The scheduler and board use the room kind to decide which classes may go there.
 
 #### A.6.4 Rooms
 
-| | |
-|---|---|
-| **Route** | `/rooms` |
-| **Who** | School Admin |
-| **Purpose** | Maintain teaching rooms. |
-| **Endpoints** | `GET /api/rooms`<br>`POST /api/rooms`<br>`PUT /api/rooms/{id}`<br>`DELETE /api/rooms/{id}`<br>`GET /api/buildings` |
-
-**Description.** Create, edit and delete rooms with their building, capacity and **room kind**: lecture room, computer laboratory or kitchen laboratory. The scheduler and board use the room kind to decide which classes may go there.
+Merged into A.6.3 Buildings & rooms.
 
 #### A.6.5 Class sections
 
@@ -1450,7 +1441,7 @@ Every API endpoint, grouped by module. For each: the method and path, the page(s
 | Method | Endpoint | Used by page | Purpose | Description |
 |---|---|---|---|---|
 | POST | `/api/registration` | Digital SIS | Submit a SIS | Public. Validates and stores the SIS in ALL CAPS with terms acceptance. Issues a registration number, provisions the student login (temporary password emailed), seeds the document checklist and emails a confirmation. Refused in *Preparation* and *Enrollment closed*. |
-| GET | `/api/registration` | Registration (SIS) | Registration queue | Registrar. Lists SIS records for the active term with status and duplicate flags; search widens to every term; paged. |
+| GET | `/api/registration` | Registration (SIS) | Registration queue | Registrar or Admission Officer. Lists SIS records for the active term with their status; search widens to every term; rejected records are left out unless `status=Rejected`; paged. |
 | GET | `/api/registration/{id}` | Registration (SIS) | Open a registration | Registrar. Returns every SIS field, the year level and the document checklist. |
 | PUT | `/api/registration/{id}` | Registration (SIS) | Correct / confirm a registration | Registrar or Admission Officer. Saves detail corrections (ALL CAPS) and the checklist; an email change is Registrar only and notifies the Admission Officers, Registrars and Super Admins; notifies the student of changed fields and audits old and new values. Confirm or reject is Registrar only (403 otherwise); confirmation emails the student. |
 | GET | `/api/registration/mine` | My SIS | Own SIS | Student. Returns the student's own SIS and whether it can be edited (not when rejected). |
@@ -1517,7 +1508,7 @@ Every API endpoint, grouped by module. For each: the method and path, the page(s
 | POST | `/api/enlistment/approvals/{requestId}/reject` | Enlistment approvals | Reject a request | Registrar, School Admin. Rejects with a reason; emails and notifies the student. Audited. |
 | POST | `/api/enlistment/approvals/{requestId}/drop` | Enlistment approvals | Drop an approved seat | Registrar, School Admin. Releases the seat and decrements the section count. Audited. |
 | POST | `/api/enlistment/approvals/bulk-approve` | Enlistment approvals | Bulk approve | Registrar, School Admin. Approves a selection, a student's whole load or the whole queue; each request is checked individually and failures are reported. |
-| POST | `/api/enlistment/approvals/sections/{sectionId}/capacity` | Enlistment approvals | Override section capacity | Registrar, Academic Head, School Admin. Raises a section's seat cap, up to the institutional cap and the smallest room it meets in. Notifies staff. Audited. |
+| POST | `/api/enlistment/approvals/sections/{sectionId}/capacity` | Enlistment approvals | Override section capacity | Registrar, Academic Head, School Admin. Raises a section's seat cap, up to the institutional cap and the smallest room it meets in. The Registrar may go past both with a `reason` (400 without one); others get 409. Notifies staff. Audited with the limit passed. |
 | GET | `/api/enlistment/seat-counts/mismatches` | Enlistment approvals (Seat-count check) | Find seat-count mismatches | Staff. Lists sections whose stored count disagrees with their live approved requests. |
 | POST | `/api/enlistment/seat-counts/{sectionId}/reconcile` | Enlistment approvals (Seat-count check) | Correct a seat count | Staff. Sets the stored count to the live figure under the same safe-concurrency rules as an approval. |
 

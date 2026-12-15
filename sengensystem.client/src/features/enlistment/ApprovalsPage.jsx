@@ -43,6 +43,9 @@ function ApprovalsPage() {
     // only applies to a request still pending.
     const [dropping, setDropping] = useState(null); // { requestId, reason }
     const [capEditing, setCapEditing] = useState(null); // { sectionId, sectionCode, capacity, reason }
+    // FR-ENL-20: the institutional seat cap (System parameters). Past it, the cap editor becomes an
+    // override: it warns and needs a reason. Only the Registrar may make one; the server enforces it.
+    const [capLimit, setCapLimit] = useState(null);
     const [capBusy, setCapBusy] = useState(false);
     const [alert, setAlert] = useState(null);
     // Checked request ids, and the in-flight flag for a batch.
@@ -169,6 +172,7 @@ function ApprovalsPage() {
                 // Counted server-side over the whole queue, so this stays the real backlog rather
                 // than however many pending rows landed on this page.
                 setPendingCount(data.pendingCount);
+                setCapLimit(data.sectionCapacityCap ?? null);
                 // A fresh set of rows invalidates a selection made against the old one.
                 setSelected(new Set());
             } catch (err) {
@@ -246,11 +250,20 @@ function ApprovalsPage() {
             setAlert({ kind: 'error', text: 'Enter a whole number of seats (1 or more).' });
             return;
         }
+        if (capLimit && capacity > capLimit && !capEditing.reason.trim()) {
+            setAlert({ kind: 'error', text: `${capacity} seats is past the ${capLimit}-seat cap. Give a reason for the override.` });
+            return;
+        }
         setCapBusy(true);
         setAlert(null);
         try {
             const res = await overrideCapacity(capEditing.sectionId, capacity, capEditing.reason);
-            const text = `Raised ${res.sectionCode} to ${res.capacity} seats (${res.enrolled} taken).`;
+            const past = [
+                res.pastCap ? `past the ${res.institutionalCap}-seat cap` : null,
+                res.roomName ? `past ${res.roomName}'s ${res.roomCapacity} seats` : null
+            ].filter(Boolean);
+            const text = `Raised ${res.sectionCode} to ${res.capacity} seats (${res.enrolled} taken)` +
+                (past.length ? `: override ${past.join(' and ')}, recorded in the audit trail.` : '.');
             setAlert({ kind: 'success', text });
             notifySuccess(text);
             setCapEditing(null);
@@ -402,7 +415,9 @@ function ApprovalsPage() {
                                                     autoFocus
                                                 />
                                                 <input
-                                                    type="text" placeholder="Reason (optional)"
+                                                    type="text" maxLength={300}
+                                                    placeholder={capLimit && Number(capEditing.capacity) > capLimit
+                                                        ? 'Reason for the override (required)' : 'Reason (optional)'}
                                                     value={capEditing.reason}
                                                     onChange={e => setCapEditing({ ...capEditing, reason: e.target.value })}
                                                 />
@@ -410,12 +425,21 @@ function ApprovalsPage() {
                                                     Save cap
                                                 </button>
                                                 <button className="btn" type="button" onClick={() => setCapEditing(null)}>Back</button>
+                                                {capLimit && Number(capEditing.capacity) > capLimit && (
+                                                    <p className="enl-cap-warn" role="status">
+                                                        Past the {capLimit}-seat cap per section. This is a Registrar override:
+                                                        a reason is required and it is recorded in the audit trail.
+                                                    </p>
+                                                )}
                                             </div>
                                         ) : (
                                             <div className="enl-cap-cell">
                                                 <span className={row.enrolled >= row.capacity ? 'chip chip-yellow' : 'chip chip-muted'}>
                                                     {row.enrolled}/{row.capacity}
                                                 </span>
+                                                {capLimit && row.capacity > capLimit && (
+                                                    <span className="chip chip-blue" title={`Seat cap overridden past the ${capLimit}-seat limit`}>Override</span>
+                                                )}
                                                 <button
                                                     className="link-btn" type="button"
                                                     title="Raise this section's seat cap (FR-ENL-03)"
