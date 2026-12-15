@@ -8,7 +8,7 @@
 | **Companion documents** | `Functions.md` (what the system does) · `RequirementsSpecifications.md` §4 (the formal NFR list this file expands) |
 | **Quality model** | ISO/IEC 25010 product quality characteristics |
 | **Derived from** | The server's middleware, policies and engine (`SENGENSystem.Server`), the client (`sengensystem.client`), the test suite (`SENGENSystem.Server.Tests`), and the deployment and maintenance plans (`deploy/`) |
-| **Date** | 27 November 2026 |
+| **Date** | 27 November 2026; updated 15 December 2026 (bug reports and feedback) |
 
 **Status legend:** ✅ Met and in the code · 🟡 Partly met, with the gap named · ⬜ Not yet done
 
@@ -288,8 +288,9 @@ The built-in survey (`Features/Survey/SurveyContent.cs`) asks about eight charac
 | Security | `AuthorizationSweepTests`, `EndpointGateTests`, `AccountAuthorityTests`, `LoginThrottleTests`, `JwtKeyGuardTests`, `SeedAdminTests`, `SeedPasswordTests` | Role boundaries on every endpoint, lockout, key strength, safe seeding |
 | Email | `EmailOutboxTests`, `OutboxDispatchTests`, `OutboxPathTests`, `EmailLayoutTests` | Queueing, retry with backoff, permanent failure, layout |
 | Reports and formatting | `ReportFidelityTests`, `ReportSmokeTests`, `FormattingTests`, `InstitutionClockTests`, `SubjectPaletteTests` | Official forms match, every report renders, dates and times read correctly |
+| Bug reports and feedback | `FeedbackTests` | Reporters are thanked by bell and email and admins are told; resolving a bug emails the reporter; a stale triage save is refused so no one is emailed twice; closing needs a reason and only admins can triage; a bug without an impact level, or a file that is not really a picture, is refused |
 
-About **117 test methods** in total. Integration tests run against a real SQL Server database rather than an in-memory substitute, so constraints and concurrency behave as in production.
+About **234 test methods** in total (117 unit facts, 20 data-driven theories, and 97 SQL Server integration tests). Integration tests run against a real SQL Server database rather than an in-memory substitute, so constraints and concurrency behave as in production.
 
 ### 13.2 User evaluation
 

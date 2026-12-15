@@ -376,3 +376,13 @@ deploy/seed-users-credentials.csv
 # design references only. Never commit them.
 sengensystem.client/src/assets/Student Admission*.xlsx
 sengensystem.client/src/assets/* (Copy).pdf
+
+# Thesis working files kept off the public repo: manuscript versions (their screenshots show student
+# records), another author's chapters used as a format basis, and the generated plates and diagrams.
+sengensystem.client/src/assets/SEN-GEN_Revised_Enrollment_v*.docx
+sengensystem.client/src/assets/BasisChapter *.pdf
+sengensystem.client/src/assets/01_Handout_*.pdf
+sengensystem.client/src/assets/chapter4-screenshots/
+sengensystem.client/src/assets/chapter4-screenshots.zip
+sengensystem.client/src/assets/diagrams/
+sengensystem.client/src/assets/diagrams.zip

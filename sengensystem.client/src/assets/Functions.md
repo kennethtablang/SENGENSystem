@@ -7,7 +7,7 @@
 | **System** | SEN-GEN: Student Enrollment and Constraint Satisfaction Problem–Based Generative Class Scheduling Engine for STI Alaminos |
 | **Companion document** | `RequirementsSpecifications.md`, which holds the formal requirement IDs (FR-xxx). This file is the plain-language list of functions. |
 | **Derived from** | The server feature slices (`SENGENSystem.Server/Features`), the client screens (`sengensystem.client/src/features`), and the role-based sidebar (`features/shell/nav.js`) as they exist in the repository |
-| **Date** | 27 November 2026 |
+| **Date** | 27 November 2026; updated 15 December 2026 (bug reports and feedback) |
 
 ---
 
@@ -64,8 +64,10 @@ SEN-GEN uses role-based access control. Every screen and every API endpoint chec
 | **Admission Officer** | Manage the requirements catalog and document checklists, validate term activations, assign official student numbers, pre-authorize students, evaluate transferees |
 | **Registrar** | Confirm SIS registrations, import pre-enrollment lists, approve enlistment requests, record academic history, publish schedules, run reports, open or close term activation |
 | **Academic Head** | Allocate faculty loads, generate, review, finalize and adjust schedules, manage subjects, curricula and class sections, control the enrollment stage, evaluate transferees, manage user accounts |
-| **School Admin** | Everything above (except the research survey), plus school years, semesters, buildings, rooms, system parameters, email outbox and audit trail |
+| **School Admin** | Everything above (except the research survey), plus school years, semesters, buildings, rooms, system parameters, email outbox, audit trail, and bug report and feedback triage |
 | **Super Admin** | Everything a School Admin can do, plus the ISO/IEC 25010 rating survey (choose recipients, send, view results) |
+
+> **Every role** can also report a problem or send feedback from the user menu (§4), and is told by bell and email when it has been dealt with.
 
 > **School Admin elevation:** the School Admin automatically gets every institutional role's permissions, so the admin sidebar shows every function. The Super Admin also gets the survey screens, which are hidden from the School Admin.
 
@@ -79,7 +81,7 @@ SEN-GEN uses role-based access control. Every screen and every API endpoint chec
 | **Self-register an account** | `/register` | Create an account with name, email and password. Requires accepting the terms and conditions (timestamp saved). Rejects duplicate emails. Validates every field. |
 | **Forgot / reset password** | `/forgot-password`, `/reset-password` | Emails a single-use, time-limited reset link. The reply is the same whether or not the email exists, so it can't be used to check which accounts exist. |
 | **Confirm email change** | `/confirm-email` | Completes an email change from the link sent to the new address. |
-| **Digital Student Information Sheet (SIS)** | `/register-sis` | New students and transferees fill in the full SIS: personal details, structured Philippine address (region → province → city/municipality → barangay, works offline from a bundled dataset), guardian, program and student type. Text is stored in ALL CAPS. Requires terms acceptance. On submit, the system:<br>• issues a registration number;<br>• creates a student login with a temporary password (changed at first sign-in);<br>• builds the student's document checklist from the requirements catalog;<br>• sends a confirmation email.<br>Refused while the term is in *Preparation* or *Enrollment closed*. |
+| **Digital Student Information Sheet (SIS)** | `/register-sis` | Opens with a **privacy and security notice** (fill in only your own data, use a trusted device, check the site address, use an email only you can open, keep your password and registration number private) that must be acknowledged before the form can be used. New students and transferees fill in the full SIS: personal details, structured Philippine address (region → province → city/municipality → barangay, works offline from a bundled dataset), guardian, program and student type. Text is stored in ALL CAPS. Requires terms acceptance. On submit, the system:<br>• issues a registration number;<br>• creates a student login with a temporary password (changed at first sign-in);<br>• builds the student's document checklist from the requirements catalog;<br>• sends a confirmation email.<br>Refused while the term is in *Preparation* or *Enrollment closed*. |
 | **Term activation (returning students)** | `/term-activation` | A returning student identifies themselves with their **official student number + last name** (falls back to the registration number). The system shows the year level and term they are activating into, and the student confirms both before the request is filed. Only available while term activation is open. |
 | **Rating survey (by link)** | `/survey/:token` | Answer the ISO/IEC 25010 questionnaire from an emailed single-use link, in English or Filipino, on a 1–5 scale. Each link can be answered once. |
 | **Terms and Privacy pages** | `terms.html`, `privacy.html` | Full terms-and-conditions and privacy policy (RA 10173), also shown in the consent pop-up. |
@@ -97,6 +99,7 @@ SEN-GEN uses role-based access control. Every screen and every API endpoint chec
 | **Quick search** | Top bar | Finds any screen the user is allowed to open. |
 | **Profile** | `/profile` | • Edit name.<br>• Change password.<br>• Change email (confirmed by a link to the new address).<br>• Turn two-factor authentication on (confirmed with an emailed code) or off (requires password).<br>• **Students:** view their student record card: official student number (or *Not yet assigned*), registration number, program, year level. |
 | **Forced first-login password change** | Automatic | A student whose account was created from the SIS must replace the temporary password before any other screen opens. |
+| **Report a problem / send feedback** | `/feedback`, user menu | Report a bug, suggest an improvement, or send other feedback. The page the user came from is filled in. A problem report also records its impact (minor, major or blocking). An optional screenshot (JPEG, PNG or WebP, up to 3 MB) can be attached.<br>• The user is thanked on screen, by a bell notice and by email, and gets a reference number such as `FB-36DB6B04`.<br>• **Your reports** lists the user's own reports with their status and any reply from the administrator.<br>• At most 10 reports per user per hour. |
 | **Settings** | `/settings` | Per-device preferences: theme (light / dark / system), density (comfortable / compact), collapsed sidebar, accent color, text size, behavior options (for example "Confirm heavy actions"), notification and schedule display preferences. |
 | **Help & about** | `/help` | How enrollment works, who does what, FAQ, about the system. |
 | **Evaluation survey (signed in)** | `/survey` | Appears only while the user has an open survey invitation; answer it without the emailed link. |
@@ -473,7 +476,20 @@ SEN-GEN uses role-based access control. Every screen and every API endpoint chec
   - parameter changes;
   - exports;
   - notification dispatches;
-  - survey activity.
+  - survey activity;
+  - bug reports and feedback.
+
+### 9.10 Bug reports and feedback (triage)
+
+**Screen:** `/feedback-admin` · **Role:** School Admin and Super Admin
+
+- A badge on **Bug reports & feedback** counts new reports; each new report also arrives as a bell notice.
+- List reports with filters by status and kind, search, sorting and paging.
+- Open a report to see the description, the page, browser details, the reporter's name, role and email, and the screenshot.
+- Set the status: **New**, **In review**, **In progress**, **Resolved** or **Closed**. Closing requires a reply that explains why.
+- Write a **reply to the reporter** (shown to them) and an **internal note** (never shown to them).
+- The reporter gets a bell notice for every status change or new reply, and an **email** when the report is resolved or closed.
+- If two administrators edit the same report at once, the later save is refused so neither change is lost silently.
 
 ---
 
@@ -502,8 +518,8 @@ SEN-GEN uses role-based access control. Every screen and every API endpoint chec
 | **Enlistment plan** | Works out each student's owed subjects for the term from curriculum, year level, history and credits. |
 | **Enrollment completion** | Works out whether each student is "enrolled for the term". This is computed live, never stored. |
 | **Duplicate detection** | Flags SIS records with the same name and birth date. |
-| **Emails** | Sent for:<br>• registration and term-activation confirmations;<br>• document reminders;<br>• slot approvals and rejections;<br>• schedule publication;<br>• schedule amendments;<br>• temporary passwords, password resets, email confirmation and 2FA codes;<br>• survey invitations.<br>Emails go through a retrying outbox, so a mail failure never loses data. |
-| **In-app notifications** | Bell notices for the same events to signed-in users, plus capacity overrides and transferee evaluation completion. |
+| **Emails** | Sent for:<br>• registration and term-activation confirmations;<br>• document reminders;<br>• slot approvals and rejections;<br>• schedule publication;<br>• schedule amendments;<br>• temporary passwords, password resets, email confirmation and 2FA codes;<br>• survey invitations;<br>• thank-you for a bug report or feedback, and its outcome when resolved or closed.<br>Emails go through a retrying outbox, so a mail failure never loses data. |
+| **In-app notifications** | Bell notices for the same events to signed-in users, plus capacity overrides, transferee evaluation completion, new feedback (to the School Admin and Super Admin), and feedback status changes (to the reporter). |
 | **Live report refresh** | Changes push a signal to open report pages so they refetch. |
 | **Audit logging** | Every data-changing action is written to the audit trail in the same transaction. |
 | **Term rollover** | Activating a new semester empties last term's queues out of every work list, scopes enlistment and reminders to the new term, and keeps institutional settings unchanged. |
@@ -770,6 +786,18 @@ Each notice can be marked as read, or all at once. The bell shows the unread cou
 - **Sidebar:** shows only the pages the user's role may open, with badges counting outstanding work for the active term: unread notices, pending approvals, registrations to confirm, term activations to validate, transferee evaluations, open survey.
 - **Enrollment ticker** (top bar): shows everyone the active term and its stage. For the Academic Head and School Admin it opens the **Stage modal**, where they advance the stage one step or set it directly to correct a mistake.
 - **Quick search:** finds any page the user may open.
+- **User menu:** profile, settings, help, **Report a problem**, and sign out.
+
+#### A.2.9 Report a problem
+
+| | |
+|---|---|
+| **Route** | `/feedback` |
+| **Who** | All signed-in users |
+| **Purpose** | Report a bug or send a suggestion or other feedback, and follow it. |
+| **Endpoints** | `POST /api/feedback`<br>`GET /api/feedback/mine`<br>`GET /api/feedback/{id}/screenshot` |
+
+**Description.** The form asks for the kind (bug, suggestion or other), a title, a description, and, for a bug, its impact (minor, major or blocking). The page the user came from and the browser details are filled in, and a screenshot can be attached. After sending, the page thanks the user and shows the reference number. **Your reports** lists the user's own reports with status and the administrator's reply.
 
 ### A.3 Enrollment pages
 
@@ -1369,6 +1397,17 @@ Every change is audited.
 
 **Description.** Lists every account with its invitation status. The Super Admin picks individual users, or whole roles as a shortcut, and sends the survey as a bell notice and/or an emailed single-use link, with an optional personal note. Invited people who haven't answered can be **reminded**; a fresh link replaces the old one. An invitation can be **withdrawn**.
 
+#### A.7.10 Bug reports & feedback
+
+| | |
+|---|---|
+| **Route** | `/feedback-admin` |
+| **Who** | School Admin, Super Admin |
+| **Purpose** | Triage bug reports and feedback and answer the reporters. |
+| **Endpoints** | `GET /api/admin/feedback`<br>`GET /api/admin/feedback/{id}`<br>`PUT /api/admin/feedback/{id}`<br>`GET /api/feedback/{id}/screenshot` |
+
+**Description.** A filterable, searchable list of reports (status, kind, reference, title, reporter, date). Opening one shows the full report and screenshot and lets the administrator set the status, write a reply to the reporter, and keep an internal note. Closing requires a reply. The reporter is notified of every change and emailed when the report is resolved or closed.
+
 ---
 
 ## Appendix B: Endpoint reference
@@ -1618,3 +1657,14 @@ Every API endpoint, grouped by module. For each: the method and path, the page(s
 | GET / POST | `/api/admin/survey/collection` | Survey recipients, Rating survey (results) | Collection window | **Super Admin.** Reads, or opens/closes, the collection window and sets the response goal. |
 | GET | `/api/admin/survey/results` | Rating survey (results) | Usability report | **Super Admin.** Weighted means overall and per characteristic, with verbal interpretation and comments. |
 | GET | `/api/admin/survey/results/export` | Rating survey (results) | Export responses | **Super Admin.** Raw responses as CSV (Excel-safe, Filipino text preserved). |
+
+### B.16 Bug reports and feedback
+
+| Method | Endpoint | Used by page | Purpose | Description |
+|---|---|---|---|---|
+| POST | `/api/feedback` | Report a problem | Send a report | Any signed-in user. Multipart form: kind, title (150 max), description (4000 max), page, browser, severity (bugs), optional screenshot (JPEG, PNG or WebP by content, 3 MB max). Returns the reference number. Thanks the reporter by bell and email; notifies the School Admin and Super Admin. 429 after 10 reports in an hour. Audited. |
+| GET | `/api/feedback/mine` | Report a problem | Own reports | Any signed-in user. Own reports only, newest first, with status and reply. |
+| GET | `/api/feedback/{id}/screenshot` | Report a problem, Bug reports & feedback | Load a screenshot | The reporter, or the School Admin or Super Admin. |
+| GET | `/api/admin/feedback` | Bug reports & feedback | List reports | **School Admin, Super Admin.** Filter by status and kind, search, sort and page. |
+| GET | `/api/admin/feedback/{id}` | Bug reports & feedback | Report detail | **School Admin, Super Admin.** Full report with reporter, reply, internal note and row version. |
+| PUT | `/api/admin/feedback/{id}` | Bug reports & feedback | Triage a report | **School Admin, Super Admin.** Sets status, reply (2000 max) and internal note (2000 max); closing needs a reply; a stale row version is refused. Notifies the reporter; emails them on Resolved or Closed. Audited. |
