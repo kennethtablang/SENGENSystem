@@ -327,6 +327,16 @@ export const navGroups = [
                     + 'retry the failures after a mail outage.'
             },
             {
+                to: '/feedback-admin',
+                label: 'Bug reports & feedback',
+                icon: 'bug',
+                // Admins triage what users report; the badge counts reports nobody has opened yet.
+                roles: [],
+                badge: 'feedback',
+                desc: 'Problems and ideas sent in by users — review them, reply, and email the reporter '
+                    + 'when a bug is fixed.'
+            },
+            {
                 to: '/audit',
                 label: 'Audit trail',
                 icon: 'shield',
@@ -352,6 +362,13 @@ export const navMinor = [
         icon: 'user',
         roles: ALL,
         desc: 'Your name, email, and password.'
+    },
+    {
+        to: '/feedback',
+        label: 'Report a problem',
+        icon: 'bug',
+        roles: ALL,
+        desc: 'Report a bug or send a suggestion — we will email you when it is taken care of.'
     },
     {
         to: '/help',
@@ -423,5 +440,6 @@ export const iconPaths = {
     signout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
     star: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14l-5-4.87 6.91-1.01z',
     scale: 'M12 3v18M7 21h10M3 7h18M6.5 7 3 14h7zM17.5 7 14 14h7zM3 14a3.5 3.5 0 0 0 7 0M14 14a3.5 3.5 0 0 0 7 0',
-    history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3.5 2'
+    history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3.5 2',
+    bug: 'M8 2l1.9 1.9M16 2l-1.9 1.9M9 7.1V6a3 3 0 0 1 6 0v1.1M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6M12 20v-9M6.5 13H3M21 13h-3.5M6 9 3.5 7M18 9l2.5-2M6 17l-2.5 2M18 17l2.5 2'
 };

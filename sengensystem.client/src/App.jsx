@@ -64,6 +64,8 @@ const SurveyAdminPage = lazy(() => import('./features/survey/SurveyAdminPage'));
 const SurveyRecipientsPage = lazy(() => import('./features/survey/SurveyRecipientsPage'));
 const SettingsPage = lazy(() => import('./features/settings/SettingsPage'));
 const HelpPage = lazy(() => import('./features/help/HelpPage'));
+const FeedbackPage = lazy(() => import('./features/feedback/FeedbackPage'));
+const FeedbackAdminPage = lazy(() => import('./features/feedback/FeedbackAdminPage'));
 
 // Routes with a real page; everything else in the nav falls back to ComingSoon.
 const builtRoutes = new Set([
@@ -74,7 +76,7 @@ const builtRoutes = new Set([
     '/school-years', '/semesters', '/buildings', '/rooms', '/class-sections', '/subjects', '/faculty-load',
     '/publishing', '/documents', '/pre-authorization', '/enlistment', '/approvals', '/pre-enrollment', '/reports',
     '/settings', '/help', '/notifications', '/reports/faculty-load', '/analytics/room-utilization',
-    '/survey-admin', '/survey-recipients', '/survey', '/outbox'
+    '/survey-admin', '/survey-recipients', '/survey', '/outbox', '/feedback', '/feedback-admin'
 ]);
 
 function RequireAuth({ children }) {
@@ -189,6 +191,8 @@ function App() {
                 <Route path="/analytics/room-utilization" element={<RoomUtilizationPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/help" element={<HelpPage />} />
+                <Route path="/feedback" element={<FeedbackPage />} />
+                <Route path="/feedback-admin" element={<RequireNavAccess path="/feedback-admin"><FeedbackAdminPage /></RequireNavAccess>} />
                 <Route path="/notifications" element={<NotificationsPage />} />
                 {allNavItems()
                     .filter(item => !builtRoutes.has(item.to))

@@ -8,10 +8,11 @@ import { bellRefreshMs } from '../settings/prefs';
 // 60s cadence and refreshes the moment a relevant SignalR area pushes (notifications / enlistment /
 // registration), so a number appears without waiting for the next poll. Keyed to match `nav.js`
 // item.badge values: 'notifications' | 'approvals' | 'registrations' | 'termActivations' |
-// 'survey' | 'evaluations'.
+// 'survey' | 'evaluations' | 'feedback'.
 const LIVE_AREAS = new Set(['notifications', 'enlistment', 'registration']);
 const EMPTY = {
-    notifications: 0, approvals: 0, registrations: 0, termActivations: 0, survey: 0, evaluations: 0
+    notifications: 0, approvals: 0, registrations: 0, termActivations: 0, survey: 0, evaluations: 0,
+    feedback: 0
 };
 
 export function useNavBadges() {

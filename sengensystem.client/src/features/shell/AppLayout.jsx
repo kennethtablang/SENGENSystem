@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, Suspense } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
 import Wordmark from './Wordmark';
 import NotificationsBell from '../notifications/NotificationsBell';
@@ -91,6 +91,7 @@ function FunctionSearch({ role, badges }) {
 function UserMenu({ user, logout }) {
     const menuRef = useRef(null);
     const [open, setOpen] = useState(false);
+    const location = useLocation();
 
     useEffect(() => {
         if (!open) return undefined;
@@ -143,6 +144,13 @@ function UserMenu({ user, logout }) {
                     </NavLink>
                     <NavLink to="/help" role="menuitem" onClick={() => setOpen(false)}>
                         <Icon name="help" /> Help &amp; about
+                    </NavLink>
+                    {/* Carries the page they were on, so the report is pre-filled with where it happened. */}
+                    <NavLink
+                        to="/feedback" role="menuitem" state={{ from: location.pathname }}
+                        onClick={() => setOpen(false)}
+                    >
+                        <Icon name="bug" /> Report a problem
                     </NavLink>
                     <button type="button" className="user-menu-signout" role="menuitem" onClick={logout}>
                         <Icon name="signout" /> Sign out

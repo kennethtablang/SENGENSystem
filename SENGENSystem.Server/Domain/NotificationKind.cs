@@ -17,6 +17,7 @@ namespace SENGENSystem.Server.Domain
         SectionFull = 10,
         Survey = 11,
         ScheduleAmended = 12,
-        TransfereeEvaluation = 13
+        TransfereeEvaluation = 13,
+        Feedback = 14
     }
 }

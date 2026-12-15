@@ -10,7 +10,8 @@ namespace SENGENSystem.Server.Features.Navigation
     // confirmation, term activations awaiting validation). Every count is role-scoped — a role only
     // gets a number for a function it can actually open — so the payload never leaks other queues.
     public record NavBadgesDto(
-        int Notifications, int Approvals, int Registrations, int TermActivations, int Survey, int Evaluations);
+        int Notifications, int Approvals, int Registrations, int TermActivations, int Survey, int Evaluations,
+        int Feedback);
 
     public static class NavBadgesEndpoint
     {
@@ -82,8 +83,14 @@ namespace SENGENSystem.Server.Features.Navigation
                             && e.Status == TransfereeEvaluationStatus.Completed), cancellationToken)
                 : 0;
 
+            // Bug reports and feedback nobody has opened yet — for the admins who triage them.
+            var feedback = isAdmin || principal.IsInRole(nameof(UserRole.SuperAdmin))
+                ? await db.FeedbackReports.AsNoTracking()
+                    .CountAsync(r => r.Status == FeedbackStatus.New, cancellationToken)
+                : 0;
+
             return Results.Ok(new NavBadgesDto(
-                notifications, approvals, registrations, termActivations, survey, evaluations));
+                notifications, approvals, registrations, termActivations, survey, evaluations, feedback));
         }
     }
 }

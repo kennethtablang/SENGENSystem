@@ -70,6 +70,8 @@ namespace SENGENSystem.Server.Common.Persistence
         public DbSet<SystemSettings> SystemSettings => Set<SystemSettings>();
 
         public DbSet<SurveyInvitation> SurveyInvitations => Set<SurveyInvitation>();
+        public DbSet<FeedbackReport> FeedbackReports => Set<FeedbackReport>();
+        public DbSet<FeedbackScreenshot> FeedbackScreenshots => Set<FeedbackScreenshot>();
 
         public DbSet<SurveyResponse> SurveyResponses => Set<SurveyResponse>();
 
@@ -299,6 +301,41 @@ namespace SENGENSystem.Server.Common.Persistence
                 // A slot is an admin-configured allowable grid entry unless a scheduler/board
                 // placement created it (FR-SCHED-05). New rows default to allowable at the DB too.
                 timeSlot.Property(t => t.IsAllowable).HasDefaultValue(true);
+            });
+
+            modelBuilder.Entity<FeedbackReport>(report =>
+            {
+                report.Property(r => r.Reference).HasMaxLength(12).IsRequired();
+                report.HasIndex(r => r.Reference).IsUnique();
+                report.Property(r => r.Kind).HasConversion<string>().HasMaxLength(20).IsRequired();
+                report.Property(r => r.Severity).HasConversion<string>().HasMaxLength(20);
+                report.Property(r => r.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+                report.Property(r => r.Title).HasMaxLength(150).IsRequired();
+                report.Property(r => r.Description).HasMaxLength(4000).IsRequired();
+                report.Property(r => r.PagePath).HasMaxLength(200);
+                report.Property(r => r.BrowserInfo).HasMaxLength(300);
+                report.Property(r => r.ReporterName).HasMaxLength(201).IsRequired();
+                report.Property(r => r.ReporterEmail).HasMaxLength(256).IsRequired();
+                report.Property(r => r.ReporterRole).HasMaxLength(30).IsRequired();
+                report.Property(r => r.ResponseToReporter).HasMaxLength(2000);
+                report.Property(r => r.InternalNote).HasMaxLength(2000);
+                report.Property(r => r.HandledBy).HasMaxLength(201);
+                report.Property(r => r.RowVersion).IsRowVersion();
+                // The triage list reads by status, newest first; the reporter's page reads their own.
+                report.HasIndex(r => new { r.Status, r.CreatedAtUtc });
+                report.HasIndex(r => new { r.ReporterUserId, r.CreatedAtUtc });
+                // Reporter is a user; accounts are deactivated rather than deleted, so restrict.
+                report.HasOne(r => r.Reporter).WithMany().HasForeignKey(r => r.ReporterUserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                report.HasOne(r => r.Screenshot).WithOne(s => s.FeedbackReport)
+                    .HasForeignKey<FeedbackScreenshot>(s => s.FeedbackReportId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<FeedbackScreenshot>(shot =>
+            {
+                shot.HasKey(s => s.FeedbackReportId);
+                shot.Property(s => s.ContentType).HasMaxLength(30).IsRequired();
             });
 
             modelBuilder.Entity<SurveyInvitation>(inv =>

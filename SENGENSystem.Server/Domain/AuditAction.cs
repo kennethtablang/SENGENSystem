@@ -180,6 +180,11 @@ namespace SENGENSystem.Server.Domain
 
         // FR-DOC-02: a requirement checklist spreadsheet applied in bulk. One summary entry per
         // import; each student it changed also gets its own DocumentChecklistUpdated entry.
-        DocumentChecklistImported = 80
+        DocumentChecklistImported = 80,
+
+        // In-app bug reports and feedback. Submitted is the user's own entry; Updated is an admin
+        // changing its status or reply — the step that tells the reporter what happened.
+        FeedbackSubmitted = 81,
+        FeedbackUpdated = 82
     }
 }

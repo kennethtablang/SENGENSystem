@@ -40,6 +40,7 @@ using SENGENSystem.Server.Features.Navigation;
 using SENGENSystem.Server.Features.Notifications;
 using SENGENSystem.Server.Features.Notifications.Outbox;
 using SENGENSystem.Server.Features.Survey;
+using SENGENSystem.Server.Features.Feedback;
 using SENGENSystem.Server.Features.PreEnrollment.Import;
 using SENGENSystem.Server.Features.PreEnrollment.PreAuthorize;
 using SENGENSystem.Server.Features.Registration.AssignStudentNumber;
@@ -461,6 +462,10 @@ namespace SENGENSystem.Server
             // ISO/IEC 25010 rating survey — public token-gated taker + Super Admin dispatch/results
             app.MapSurvey();
             app.MapSurveyAdmin();
+
+            // Bug reports and feedback — any user reports; admins triage and the reporter is told
+            app.MapFeedback();
+            app.MapFeedbackAdmin();
 
             // Audit trail slice (FR-AUD)
             app.MapGetAuditTrail();

@@ -12,6 +12,7 @@ export const kindIcons = {
     TermActivation: 'check',
     SectionFull: 'users',
     Survey: 'star',
+    Feedback: 'bug',
     General: 'bell'
 };
 
