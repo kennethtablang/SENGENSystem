@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { listRegistrations, getRegistration, updateRegistration } from './api';
+import { useAuth } from '../auth/useAuth';
+import SisDetailsForm from './SisDetailsForm';
+import { pickDetails, changedDetails } from './sisDetails';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { statusOptionsFor, humanize, formatPHT } from './options';
 import { useServerTable } from '../shell/useServerTable';
@@ -14,7 +18,14 @@ const statusChip = {
     Rejected: 'chip chip-yellow'
 };
 
+// Confirming or rejecting a SIS is the Registrar's decision (the admins reach every function).
+// The Admission Officer corrects details and the checklist but does not decide the registration.
+const DECIDERS = ['Registrar', 'SchoolAdmin', 'SuperAdmin'];
+
 function RegistrationsPage() {
+    const { user } = useAuth();
+    const canDecide = DECIDERS.includes(user?.role);
+    const [searchParams, setSearchParams] = useSearchParams();
     // The server now owns the filtering, sorting, and paging, so the page holds one page of rows
     // and the total rather than "everything up to 500" — see useServerTable.
     const [rows, setRows] = useState([]);
@@ -28,6 +39,11 @@ function RegistrationsPage() {
     const [selected, setSelected] = useState(null); // full detail
     const [drawerBusy, setDrawerBusy] = useState(false);
     const [corBusy, setCorBusy] = useState(false);
+    // FR-SIS-17: editing the student's details in the drawer.
+    const [editing, setEditing] = useState(false);
+    const [details, setDetails] = useState(null);
+    const [detailErrors, setDetailErrors] = useState({});
+    const [detailsKey, setDetailsKey] = useState(0);
     const table = useServerTable({
         rows,
         total,
@@ -57,7 +73,44 @@ function RegistrationsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [status, table.queryKey, reload]);
 
+    // A notification ("Student updated their SIS") links here with ?open=<id>: open that record.
+    const openParam = searchParams.get('open');
+    useEffect(() => {
+        if (!openParam) return;
+        open(openParam);
+        setSearchParams(prev => { prev.delete('open'); return prev; }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [openParam]);
+
+    function close() {
+        setSelected(null); setEditing(false); setDetailErrors({});
+    }
+
+    function startEdit() {
+        setDetails(pickDetails(selected, true)); setDetailErrors({}); setDetailsKey(k => k + 1); setEditing(true);
+    }
+
+    async function saveDetails() {
+        const patch = Object.fromEntries(
+            changedDetails(details, pickDetails(selected, true)).map(k => [k, details[k]]));
+        if (Object.keys(patch).length === 0) { setEditing(false); return; }
+        setDrawerBusy(true); setDetailErrors({});
+        try {
+            const updated = await updateRegistration(selected.id, patch);
+            setSelected(prev => ({ ...updated, likelyDuplicates: prev?.likelyDuplicates ?? [] }));
+            setEditing(false);
+            setReload(r => r + 1);
+            notifySuccess(`Details of ${updated.fullName} updated. The student has been notified.`);
+        } catch (err) {
+            notifyError(err.message);
+            setDetailErrors(err.fieldErrors || {});
+        } finally {
+            setDrawerBusy(false);
+        }
+    }
+
     async function open(id) {
+        setEditing(false); setDetailErrors({});
         setDrawerBusy(true);
         try {
             const detail = await getRegistration(id);
@@ -119,8 +172,9 @@ function RegistrationsPage() {
                 <div>
                     <h2>Registration (SIS)</h2>
                     <p className="reg-sub">
-                        Review digital Student Information Sheets, verify admission requirements, and confirm
-                        registrations.
+                        {canDecide
+                            ? 'Review digital Student Information Sheets, correct student details, verify admission requirements, and confirm registrations.'
+                            : 'Review digital Student Information Sheets, correct student details, and verify admission requirements.'}
                     </p>
                 </div>
                 <div className="reg-controls">
@@ -188,7 +242,7 @@ function RegistrationsPage() {
             )}
 
             {selected && (
-                <div className="reg-drawer-backdrop" onClick={() => setSelected(null)}>
+                <div className="reg-drawer-backdrop" onClick={() => { if (!editing) close(); }}>
                     <aside className="reg-drawer" onClick={e => e.stopPropagation()}>
                         <header className="reg-drawer-head">
                             <div>
@@ -196,7 +250,7 @@ function RegistrationsPage() {
                                 <span className="reg-mono">{selected.studentNumber}</span>
                                 <span className={statusChip[selected.status] || 'chip chip-muted'}>{selected.status}</span>
                             </div>
-                            <button className="reg-drawer-close" onClick={() => setSelected(null)} aria-label="Close">×</button>
+                            <button className="reg-drawer-close" onClick={close} aria-label="Close">×</button>
                         </header>
 
                         <div className="reg-drawer-body">
@@ -220,6 +274,22 @@ function RegistrationsPage() {
                                     <p>Compare the two before confirming — if they are one person, keep one record and reject the other.</p>
                                 </div>
                             )}
+                            {editing ? (
+                                <section className="reg-edit">
+                                    <p className="reg-edit-hint">
+                                        Program and student type are not changed here. The student is
+                                        notified of the fields you change, and each old and new value is
+                                        recorded in the audit trail.
+                                    </p>
+                                    <SisDetailsForm key={detailsKey} form={details} setForm={setDetails}
+                                        err={(name) => detailErrors[name]?.[0]} idPrefix="staff" showEmail />
+                                </section>
+                            ) : (<>
+                            <div className="reg-edit-bar">
+                                <button type="button" className="btn btn-ghost btn-sm" onClick={startEdit} disabled={drawerBusy}>
+                                    Edit details
+                                </button>
+                            </div>
                             <section className="reg-detail-grid">
                                 <div><span>Type</span><strong>{humanize(selected.studentType)}</strong></div>
                                 <div><span>Program</span><strong>{selected.program}</strong></div>
@@ -277,12 +347,26 @@ function RegistrationsPage() {
                                     </button>
                                 </section>
                             )}
+                            </>)}
                         </div>
 
+                        {editing ? (
+                        <footer className="reg-drawer-foot">
+                            <button className="btn btn-ghost" disabled={drawerBusy} onClick={() => { setEditing(false); setDetailErrors({}); }}>
+                                Cancel
+                            </button>
+                            <div className="reg-drawer-foot-right">
+                                <button className="btn btn-primary" disabled={drawerBusy} onClick={saveDetails}>
+                                    {drawerBusy ? 'Saving…' : 'Save details'}
+                                </button>
+                            </div>
+                        </footer>
+                        ) : (
                         <footer className="reg-drawer-foot">
                             <button className="btn btn-ghost" disabled={drawerBusy} onClick={() => save(null)}>
                                 Save checklist
                             </button>
+                            {canDecide && (
                             <div className="reg-drawer-foot-right">
                                 {selected.status !== 'Rejected' && (
                                     <button className="btn btn-ghost" disabled={drawerBusy} onClick={() => save('Rejected')}>
@@ -295,7 +379,9 @@ function RegistrationsPage() {
                                     </button>
                                 )}
                             </div>
+                            )}
                         </footer>
+                        )}
                     </aside>
                 </div>
             )}

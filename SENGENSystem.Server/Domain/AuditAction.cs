@@ -185,6 +185,10 @@ namespace SENGENSystem.Server.Domain
         // In-app bug reports and feedback. Submitted is the user's own entry; Updated is an admin
         // changing its status or reply — the step that tells the reporter what happened.
         FeedbackSubmitted = 81,
-        FeedbackUpdated = 82
+        FeedbackUpdated = 82,
+
+        // A Registrar or Admission Officer changed a student's SIS details. The student's own edits
+        // stay RegistrationSelfCorrected. Both record each field's value before and after.
+        RegistrationUpdatedByStaff = 83
     }
 }

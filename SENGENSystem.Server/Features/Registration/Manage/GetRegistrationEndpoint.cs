@@ -12,7 +12,8 @@ namespace SENGENSystem.Server.Features.Registration.Manage
         public static IEndpointRouteBuilder MapGetRegistration(this IEndpointRouteBuilder app)
         {
             app.MapGet("/api/registration/{id:guid}", HandleAsync)
-                .RequireAuthorization(policy => policy.RequireRole(nameof(UserRole.Registrar)));
+                .RequireAuthorization(policy => policy.RequireRole(
+                    nameof(UserRole.Registrar), nameof(UserRole.AdmissionOfficer)));
             return app;
         }
 

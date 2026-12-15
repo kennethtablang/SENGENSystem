@@ -10,25 +10,29 @@ using SENGENSystem.Server.Features.Documents;
 
 namespace SENGENSystem.Server.Features.Registration.Manage
 {
-    // Vertical slice: the Registrar corrects registration data, updates the admission-requirements
-    // checklist, and confirms/rejects the SIS (FR-SIS-04, FR-DOC-02). Only supplied fields change.
+    // Vertical slice: the Registrar or Admission Officer corrects a student's SIS details and
+    // updates the admission-requirements checklist; the Registrar also confirms or rejects the SIS
+    // (FR-SIS-04, FR-SIS-17, FR-DOC-02). Only supplied fields change.
     public record DocumentUpdate(string RequirementCode, string Status);
 
-    public record UpdateRegistrationRequest(
-        string? FirstName,
-        string? LastName,
-        string? MiddleName,
-        string? Email,
-        string? MobileNumber,
-        string? Status,
-        IReadOnlyList<DocumentUpdate>? Documents);
+    // The SIS details (SisDetailsInput), plus what only staff may change: the email on the record,
+    // the registration status, and the document checklist.
+    public record UpdateRegistrationRequest : SisDetailsInput
+    {
+        public string? Email { get; init; }
+        public string? Status { get; init; }
+        public IReadOnlyList<DocumentUpdate>? Documents { get; init; }
+    }
 
     public static class UpdateRegistrationEndpoint
     {
         public static IEndpointRouteBuilder MapUpdateRegistration(this IEndpointRouteBuilder app)
         {
+            // Both offices that keep the student record may correct it (FR-SIS-17). Admins reach it
+            // through SchoolAdminClaimsTransformation.
             app.MapPut("/api/registration/{id:guid}", HandleAsync)
-                .RequireAuthorization(policy => policy.RequireRole(nameof(UserRole.Registrar)));
+                .RequireAuthorization(policy => policy.RequireRole(
+                    nameof(UserRole.Registrar), nameof(UserRole.AdmissionOfficer)));
             return app;
         }
 
@@ -51,7 +55,18 @@ namespace SENGENSystem.Server.Features.Registration.Manage
                 return Results.NotFound(new { message = "Registration not found." });
             }
 
+            // Confirming or rejecting a SIS is the Registrar's decision. The Admission Officer can
+            // correct the details and the checklist, but not decide the registration.
+            if (request.Status is not null && !principal.IsInRole(nameof(UserRole.Registrar)))
+            {
+                return Results.Json(new
+                {
+                    message = "Only the Registrar can confirm or reject a registration."
+                }, statusCode: StatusCodes.Status403Forbidden);
+            }
+
             var errors = new Dictionary<string, string[]>();
+            SisDetails.Validate(db, request, errors);
 
             if (request.Email is not null && (string.IsNullOrWhiteSpace(request.Email) || !MailAddress.TryCreate(request.Email.Trim(), out _)))
             {
@@ -59,11 +74,7 @@ namespace SENGENSystem.Server.Features.Registration.Manage
             }
 
             FieldLength.Check<StudentRegistration>(db, errors,
-                ("firstName", nameof(StudentRegistration.FirstName), request.FirstName),
-                ("lastName", nameof(StudentRegistration.LastName), request.LastName),
-                ("middleName", nameof(StudentRegistration.MiddleName), request.MiddleName),
-                ("email", nameof(StudentRegistration.Email), request.Email),
-                ("mobileNumber", nameof(StudentRegistration.MobileNumber), request.MobileNumber));
+                ("email", nameof(StudentRegistration.Email), request.Email));
 
             // One SIS per email address — the rule the public form enforces. A correction could
             // otherwise move a record onto an address another student's registration already uses,
@@ -123,11 +134,40 @@ namespace SENGENSystem.Server.Features.Registration.Manage
             // Proper Case and the email in lower case, so a corrected record silently fell out of
             // the "one SIS per email" check (which compares capitals) and out of the likely-duplicate
             // match. Corrections now keep the convention the record was created under.
-            if (!string.IsNullOrWhiteSpace(request.FirstName)) registration.FirstName = SisText.Caps(request.FirstName);
-            if (!string.IsNullOrWhiteSpace(request.LastName)) registration.LastName = SisText.Caps(request.LastName);
-            if (request.MiddleName is not null) registration.MiddleName = SisText.Caps(request.MiddleName);
-            if (!string.IsNullOrWhiteSpace(request.Email)) registration.Email = request.Email.Trim().ToUpperInvariant();
-            if (!string.IsNullOrWhiteSpace(request.MobileNumber)) registration.MobileNumber = request.MobileNumber.Trim();
+            var changes = SisDetails.Apply(registration, request);
+            if (!string.IsNullOrWhiteSpace(request.Email))
+            {
+                var nextEmail = request.Email.Trim().ToUpperInvariant();
+                if (nextEmail != registration.Email)
+                {
+                    changes.Add(new SisChange("email", registration.Email, nextEmail));
+                    registration.Email = nextEmail;
+                }
+            }
+
+            if (changes.Count > 0)
+            {
+                await SisDetails.SyncAccountNameAsync(db, registration, changes, cancellationToken);
+
+                var office = principal.IsInRole(nameof(UserRole.Registrar)) ? "Registrar's office" : "Admission Office";
+                foreach (var summary in SisDetails.AuditSummaries(
+                             $"Updated the SIS of {registration.FullName} ({registration.StudentNumber})", changes))
+                {
+                    audit.Record(AuditAction.RegistrationUpdatedByStaff, summary,
+                        "StudentRegistration", registration.Id.ToString());
+                }
+
+                // The student is told their record was changed for them, and which fields: it is
+                // their personal data, and a change they did not expect is one they should question.
+                if (registration.UserId is { } owner)
+                {
+                    notifier.Notify(owner, NotificationKind.Registration,
+                        "Your SIS was updated",
+                        $"The {office} updated your Student Information Sheet: {SisDetails.FieldList(changes)}. " +
+                        "If something looks wrong, please contact them.",
+                        "/my-registration");
+                }
+            }
 
             // Through the shared helper, so a correction made here carries who made it, when, and
             // the date the paper was received — the same as a change on the Document Requirements

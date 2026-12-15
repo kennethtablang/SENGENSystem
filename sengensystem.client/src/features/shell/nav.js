@@ -53,15 +53,15 @@ export const navGroups = [
                 label: 'My SIS',
                 icon: 'idcard',
                 roles: ['Student'],
-                desc: 'Your Student Information Sheet — correct a typo yourself until the Registrar confirms it.'
+                desc: 'Your Student Information Sheet: update your personal details at any time.'
             },
             {
                 to: '/registrations',
                 label: 'Registration (SIS)',
                 icon: 'idcard',
-                roles: ['Registrar'],
+                roles: ['Registrar', 'AdmissionOfficer'],
                 badge: 'registrations',
-                desc: 'Review digital Student Information Sheets, verify requirements, and confirm registrations.'
+                desc: 'Review digital Student Information Sheets, correct student details, verify requirements, and confirm registrations.'
             },
             {
                 to: '/term-activations',

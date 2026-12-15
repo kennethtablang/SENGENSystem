@@ -28,6 +28,22 @@ namespace SENGENSystem.Server.Common.Notifications
             UserRole.SchoolAdmin
         ];
 
+        // The offices that keep the student record and the system owner, told whenever a student
+        // changes their own SIS so a wrong or suspicious change is seen by a person.
+        private static readonly UserRole[] SisWatcherRoles =
+        [
+            UserRole.AdmissionOfficer,
+            UserRole.Registrar,
+            UserRole.SuperAdmin
+        ];
+
+        /// <summary>Active Admission Officers, Registrars and Super Admins: notified of student SIS edits.</summary>
+        public static Task<List<Guid>> SisWatcherUserIdsAsync(AppDbContext db, CancellationToken cancellationToken) =>
+            db.Users.AsNoTracking()
+                .Where(u => u.IsActive && SisWatcherRoles.Contains(u.Role))
+                .Select(u => u.Id)
+                .ToListAsync(cancellationToken);
+
         /// <summary>Active back-office staff who should see registration/term-activation notices.</summary>
         public static Task<List<Guid>> StaffUserIdsAsync(AppDbContext db, CancellationToken cancellationToken) =>
             db.Users.AsNoTracking()

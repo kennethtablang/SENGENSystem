@@ -132,11 +132,12 @@ SEN-GEN uses role-based access control. Every screen and every API endpoint chec
 
 ### 5.3 Registration (SIS) management
 
-**Screen:** `/registrations` · **Role:** Registrar
+**Screen:** `/registrations` · **Role:** Registrar, Admission Officer
 
 - View the queue of submitted SIS records for the active term; search widens to all terms.
-- Open a record and **correct** any field.
-- **Confirm** a registration (emails the student).
+- Open a record and **edit the student's details** (personal information, email, address, last school, parents and guardian). The student is notified of the fields changed, and each old and new value is audited.
+- **Confirm** or **reject** a registration (Registrar only; emails the student).
+- Notifications of a student's own SIS changes open the changed record directly.
 - See **possible duplicates**: records with the same name and date of birth are flagged, never refused.
 - See and override the student's **year level** (audited).
 - View the student's document checklist inside the record drawer.
@@ -147,7 +148,8 @@ SEN-GEN uses role-based access control. Every screen and every API endpoint chec
 **Screen:** `/my-registration` · **Role:** Student
 
 - View their own SIS.
-- Correct their own names, birth details, mobile number, address and guardian while it is still awaiting Registrar confirmation. Read-only once confirmed.
+- **Update their details at any time**: personal information, address, last school attended, parents and guardian. A confirmed registration stays confirmed; only a rejected one is locked.
+- Every change notifies the Admission Officers, Registrars and Super Admins, and is audited with its old and new values.
 - Program, student type and email are not student-editable.
 - **Link account:** a student with a self-registered account claims their SIS record using three matching facts (student number, SIS email, date of birth).
 
@@ -835,31 +837,34 @@ The **Requirements** modal manages the catalog:
 |---|---|
 | **Route** | `/my-registration` |
 | **Who** | Student |
-| **Purpose** | View and correct one's own SIS. |
+| **Purpose** | View and update one's own SIS. |
 | **Endpoints** | `GET /api/registration/mine`<br>`PUT /api/registration/mine` |
 
-**Description.** Shows the student's own Student Information Sheet. While it is still awaiting the Registrar's confirmation, the student can correct:
+**Description.** Shows the student's own Student Information Sheet, which the student can update at any time, before or after the Registrar confirms it:
 
-- names;
-- birth details;
-- mobile number;
-- address;
-- guardian.
+- personal information (names, birth details, citizenship, civil status, gender, mobile number);
+- permanent address;
+- last school attended;
+- parents and guardian.
 
-Program, student type and email can't be changed by the student. Once confirmed, the sheet is read-only. A name correction is also applied to the student's login account. Every correction is audited.
+Program, student type and email can't be changed by the student. A confirmed registration stays confirmed; only a rejected one is locked. A name change is also applied to the student's login account. Every change notifies the Admission Officers, Registrars and Super Admins (naming the fields) and is audited with its old and new values.
 
 #### A.3.3 Registration (SIS)
 
 | | |
 |---|---|
 | **Route** | `/registrations` |
-| **Who** | Registrar (and School Admin) |
+| **Who** | Registrar, Admission Officer (and the admins) |
 | **Purpose** | Review, correct and confirm submitted SIS records. |
 | **Endpoints** | `GET /api/registration`<br>`GET /api/registration/{id}`<br>`PUT /api/registration/{id}`<br>`GET /api/prospectus/students/{registrationId}/registration-form.pdf` |
 
-**Description.** A queue of the active term's SIS submissions; search widens to every term. Opening a record shows every SIS field plus the student's document checklist. The Registrar can:
+**Description.** A queue of the active term's SIS submissions; search widens to every term. Opening a record shows every SIS field plus the student's document checklist. The Registrar and the Admission Officer can:
 
-- correct any field (saved in ALL CAPS);
+- **edit the student's details** with *Edit details* (saved in ALL CAPS); the student is notified of the fields changed and each old and new value is audited;
+- update the document checklist.
+
+The Registrar can also:
+
 - override the year level (audited);
 - **confirm** the registration, which emails the student;
 - download a confirmed student's **Certificate of Registration (COR)** PDF: their approved subjects with day, time, room, faculty and total units.
@@ -1447,9 +1452,9 @@ Every API endpoint, grouped by module. For each: the method and path, the page(s
 | POST | `/api/registration` | Digital SIS | Submit a SIS | Public. Validates and stores the SIS in ALL CAPS with terms acceptance. Issues a registration number, provisions the student login (temporary password emailed), seeds the document checklist and emails a confirmation. Refused in *Preparation* and *Enrollment closed*. |
 | GET | `/api/registration` | Registration (SIS) | Registration queue | Registrar. Lists SIS records for the active term with status and duplicate flags; search widens to every term; paged. |
 | GET | `/api/registration/{id}` | Registration (SIS) | Open a registration | Registrar. Returns every SIS field, the year level and the document checklist. |
-| PUT | `/api/registration/{id}` | Registration (SIS) | Correct / confirm a registration | Registrar. Saves corrections (ALL CAPS), year-level overrides and confirmation. Confirmation emails the student. Audited. |
-| GET | `/api/registration/mine` | My SIS | Own SIS | Student. Returns the student's own SIS and whether it is still editable. |
-| PUT | `/api/registration/mine` | My SIS | Correct own SIS | Student. Allowed only while *Submitted*. Updates names, birth details, mobile, address and guardian (not program, student type or email). A name change also updates the login account. Audited. |
+| PUT | `/api/registration/{id}` | Registration (SIS) | Correct / confirm a registration | Registrar or Admission Officer. Saves detail corrections (ALL CAPS) and the checklist; notifies the student of changed fields and audits old and new values. Confirm or reject is Registrar only (403 otherwise); confirmation emails the student. |
+| GET | `/api/registration/mine` | My SIS | Own SIS | Student. Returns the student's own SIS and whether it can be edited (not when rejected). |
+| PUT | `/api/registration/mine` | My SIS | Update own SIS | Student. Allowed unless *Rejected*. Updates personal information, address, last school, parents and guardian (not program, student type or email). A name change also updates the login account. Notifies the Admission Officers, Registrars and Super Admins; audited with old and new values. |
 | GET | `/api/registration/link` | Dashboard, Document requirements, My subjects, Profile settings | Own student record | Student. Returns whether the account is linked to a SIS record, plus official student number, registration number, program and year level. |
 | POST | `/api/registration/link` | Document requirements | Link account to SIS | Student. Links the account to a SIS record when the student number, date of birth and account email all match. Audited. |
 | GET | `/api/registration/student-number` | Assign student number | Student-number queue | Admission Officer. Lists registrations by `?status=` (to number / numbered / all) with whole-queue tallies. |

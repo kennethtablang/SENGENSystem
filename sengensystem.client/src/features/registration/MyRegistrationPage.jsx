@@ -1,33 +1,18 @@
 import { useEffect, useState } from 'react';
-import AddressPicker from './AddressPicker';
+import SisDetailsForm from './SisDetailsForm';
+import { pickDetails, changedDetails } from './sisDetails';
 import { getMyRegistration, updateMyRegistration } from './api';
 import { humanize } from './options';
 import { notifySuccess, notifyError } from '../shell/notify';
 import '../academic/academic.css';
 import './registration.css';
 
-/* F-04: the student's own Student Information Sheet. While it is still awaiting the Registrar's
-   confirmation the student can fix a typo themselves instead of queueing at a counter; once
-   confirmed it is read-only here and corrections go through the Registrar's office.
+/* F-04 / FR-SIS-13: the student's own Student Information Sheet. The student can update their
+   personal details at any time, before or after the Registrar confirms the registration; only a
+   rejected registration is locked. Every change is sent to the Admission Officer, Registrar and
+   Super Admin, and recorded with its old and new values (FR-SIS-16).
 
-   Only the typo-prone personal and contact fields are editable — program, student type, and the
-   email are not (see MyRegistrationEndpoints on the server for why). */
-
-const TEXT_FIELDS = [
-    ['lastName', 'Last name'],
-    ['firstName', 'First name'],
-    ['middleName', 'Middle name'],
-    ['birthplace', 'Birthplace'],
-    ['mobileNumber', 'Mobile number'],
-    ['guardianName', 'Guardian name'],
-    ['guardianMobile', 'Guardian mobile']
-];
-const ADDRESS_FIELDS = ['addressLine', 'barangay', 'cityMunicipality', 'province', 'zipCode'];
-const EDITABLE = [...TEXT_FIELDS.map(([k]) => k), 'dateOfBirth', ...ADDRESS_FIELDS];
-
-function pick(record) {
-    return Object.fromEntries(EDITABLE.map(k => [k, record[k] ?? '']));
-}
+   Program, student type and the email are not editable here (see SisDetailsInput on the server). */
 
 export default function MyRegistrationPage() {
     const [record, setRecord] = useState(null);
@@ -35,16 +20,15 @@ export default function MyRegistrationPage() {
     const [error, setError] = useState('');
     const [fieldErrors, setFieldErrors] = useState({});
     const [saving, setSaving] = useState(false);
-    // The PSGC picker is a cascade that starts empty, so the saved address is shown as text and
-    // the picker only opens when the student chooses to change it.
-    const [editingAddress, setEditingAddress] = useState(false);
+    // Bumped after a save or cancel so the form remounts with the address picker closed.
+    const [formKey, setFormKey] = useState(0);
 
     useEffect(() => {
         let active = true;
         (async () => {
             try {
                 const data = await getMyRegistration();
-                if (active) { setRecord(data); setForm(pick(data)); }
+                if (active) { setRecord(data); setForm(pickDetails(data)); }
             } catch (err) {
                 if (active) setError(err.message);
             }
@@ -55,15 +39,8 @@ export default function MyRegistrationPage() {
     if (error) return <div className="setup-page"><div className="alert" role="alert"><p>{error}</p></div></div>;
     if (!record || !form) return <div className="setup-page"><p className="setup-empty">Loading…</p></div>;
 
-    const saved = pick(record);
-    const changed = EDITABLE.filter(k => form[k] !== saved[k]);
+    const changed = changedDetails(form, pickDetails(record));
     const err = (name) => fieldErrors[name]?.[0];
-
-    // SIS text is stored in CAPS (FR-AUTH-03) — uppercase as typed, like the public form.
-    const set = (field) => (e) => {
-        const value = e.target.type === 'date' ? e.target.value : e.target.value.toUpperCase();
-        setForm(prev => ({ ...prev, [field]: value }));
-    };
 
     async function save(e) {
         e.preventDefault();
@@ -71,7 +48,7 @@ export default function MyRegistrationPage() {
         try {
             const patch = Object.fromEntries(changed.map(k => [k, form[k]]));
             const data = await updateMyRegistration(patch);
-            setRecord(data); setForm(pick(data)); setEditingAddress(false);
+            setRecord(data); setForm(pickDetails(data)); setFormKey(k => k + 1);
             notifySuccess('Your Student Information Sheet was updated.');
         } catch (ex) {
             notifyError(ex.message);
@@ -80,11 +57,8 @@ export default function MyRegistrationPage() {
     }
 
     function cancel() {
-        setForm(pick(record)); setFieldErrors({}); setEditingAddress(false);
+        setForm(pickDetails(record)); setFieldErrors({}); setFormKey(k => k + 1);
     }
-
-    const address = [record.addressLine, record.barangay, record.cityMunicipality, record.province, record.zipCode]
-        .filter(Boolean).join(', ');
 
     return (
         <div className="setup-page">
@@ -101,8 +75,13 @@ export default function MyRegistrationPage() {
             {record.canEdit ? (
                 <div className="alert alert-success" role="status">
                     <p>
-                        Your SIS is awaiting the Registrar’s confirmation, so you can still correct it here.
-                        Once it is confirmed it locks, and changes go through the Registrar’s office.
+                        You can update your details here at any time
+                        {record.status === 'Confirmed' ? '; your registration stays confirmed' : ''}.
+                        Every change is sent to the Admission Officer, the Registrar and the system
+                        administrator, and is recorded with its old and new values.
+                    </p>
+                    <p className="myreg-note">
+                        To change your program, student type or email, please contact the Registrar’s office.
                     </p>
                 </div>
             ) : (
@@ -111,43 +90,16 @@ export default function MyRegistrationPage() {
 
             <form className="card myreg-card" onSubmit={save} noValidate>
                 <fieldset disabled={!record.canEdit || saving} className="myreg-fieldset">
-                    <div className="myreg-grid">
-                        {TEXT_FIELDS.map(([name, label]) => (
-                            <div className="field" key={name}>
-                                <label htmlFor={`my-${name}`}>{label}{name !== 'middleName' && ' *'}</label>
-                                <input id={`my-${name}`} type="text" value={form[name]} onChange={set(name)} />
-                                {err(name) && <p className="field-error">{err(name)}</p>}
-                            </div>
-                        ))}
-                        <div className="field">
-                            <label htmlFor="my-dateOfBirth">Date of birth *</label>
-                            <input id="my-dateOfBirth" type="date" value={form.dateOfBirth} onChange={set('dateOfBirth')} />
-                            {err('dateOfBirth') && <p className="field-error">{err('dateOfBirth')}</p>}
-                        </div>
-                    </div>
-
-                    <h4 className="reg-detail-title">Permanent address</h4>
-                    {editingAddress ? (
-                        <AddressPicker form={form} setForm={setForm} err={err} />
-                    ) : (
-                        <p className="myreg-address">
-                            {address || '—'}
-                            {record.canEdit && (
-                                <button type="button" className="btn btn-sm" onClick={() => setEditingAddress(true)}>
-                                    Change address
-                                </button>
-                            )}
-                        </p>
-                    )}
+                    <SisDetailsForm key={formKey} form={form} setForm={setForm} err={err} idPrefix="my" />
                 </fieldset>
 
                 {record.canEdit && (
                     <div className="myreg-actions">
                         <button className="btn btn-primary" type="submit" disabled={saving || changed.length === 0}>
                             {saving && <span className="spinner" aria-hidden="true" />}
-                            {saving ? 'Saving…' : 'Save corrections'}
+                            {saving ? 'Saving…' : 'Save changes'}
                         </button>
-                        <button className="btn" type="button" onClick={cancel} disabled={saving || (changed.length === 0 && !editingAddress)}>
+                        <button className="btn" type="button" onClick={cancel} disabled={saving}>
                             Cancel
                         </button>
                     </div>

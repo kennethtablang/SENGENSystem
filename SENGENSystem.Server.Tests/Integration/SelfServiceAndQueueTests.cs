@@ -50,10 +50,33 @@ namespace SENGENSystem.Server.Tests.Integration
         }
 
         [SqlFact]
-        public async Task A_confirmed_sis_is_locked_to_the_student()
+        public async Task A_confirmed_sis_stays_editable_and_stays_confirmed()
         {
             var term = await scenario.ActiveTermAsync();
             var (student, email) = await scenario.StudentAsync(term); // Confirmed by default
+            var client = await app.SignedInAsync(email, StudentPassword);
+
+            var mine = await client.GetFromJsonAsync<JsonElement>("/api/registration/mine");
+            Assert.True(mine.GetProperty("canEdit").GetBoolean());
+
+            var response = await client.PutAsJsonAsync("/api/registration/mine",
+                new { civilStatus = "Married", guardianName = "maria santos", schoolName = "alaminos nhs" });
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+            await using var scope = app.Scope(out var db);
+            var saved = await db.StudentRegistrations.SingleAsync(r => r.Id == student.Id);
+            Assert.Equal(RegistrationStatus.Confirmed, saved.Status);
+            Assert.Equal(CivilStatus.Married, saved.CivilStatus);
+            Assert.Equal("MARIA SANTOS", saved.GuardianName);
+            Assert.Equal("ALAMINOS NHS", saved.SchoolName);
+        }
+
+        [SqlFact]
+        public async Task A_rejected_sis_is_locked_to_the_student()
+        {
+            var term = await scenario.ActiveTermAsync();
+            var (student, email) = await scenario.StudentAsync(term);
+            await SetStatusAsync(student, RegistrationStatus.Rejected);
             var client = await app.SignedInAsync(email, StudentPassword);
 
             var mine = await client.GetFromJsonAsync<JsonElement>("/api/registration/mine");
@@ -64,6 +87,144 @@ namespace SENGENSystem.Server.Tests.Integration
 
             await using var scope = app.Scope(out var db);
             Assert.Equal("INTEGRATION", (await db.StudentRegistrations.SingleAsync(r => r.Id == student.Id)).FirstName);
+        }
+
+        // ---- FR-SIS-16: a student's edit reaches the Admission Officer, Registrar and Super Admin ----
+
+        [SqlFact]
+        public async Task A_student_edit_notifies_the_admission_officer_registrar_and_super_admin_and_audits_old_and_new()
+        {
+            var term = await scenario.ActiveTermAsync();
+            var (student, email) = await scenario.StudentAsync(term);
+            var client = await app.SignedInAsync(email, StudentPassword);
+
+            (await client.PutAsJsonAsync("/api/registration/mine", new { mobileNumber = "09998887777" }))
+                .EnsureSuccessStatusCode();
+
+            await using var check = app.Scope(out var after);
+            var noticed = await after.Notifications
+                .Where(n => n.Kind == NotificationKind.Registration && n.Body.Contains(student.StudentNumber)
+                    && n.Title == "Student updated their SIS")
+                .Join(after.Users, n => n.UserId, u => u.Id, (n, u) => new { u.Role, n.Body, n.LinkTo })
+                .ToListAsync();
+
+            Assert.Contains(noticed, n => n.Role == UserRole.AdmissionOfficer);
+            Assert.Contains(noticed, n => n.Role == UserRole.Registrar);
+            Assert.Contains(noticed, n => n.Role == UserRole.SuperAdmin);
+            Assert.DoesNotContain(noticed, n => n.Role is UserRole.AcademicHead or UserRole.FacultyMember or UserRole.Student);
+            // The notice names the field and opens the record; the value itself is only in the audit trail.
+            Assert.All(noticed, n => Assert.Contains("mobile number", n.Body));
+            Assert.All(noticed, n => Assert.DoesNotContain("09998887777", n.Body));
+            Assert.All(noticed, n => Assert.Equal($"/registrations?open={student.Id}", n.LinkTo));
+
+            var audit = await after.AuditEntries.SingleAsync(a =>
+                a.Action == AuditAction.RegistrationSelfCorrected && a.EntityId == student.Id.ToString());
+            Assert.Contains("mobile number: (blank) -> 09998887777", audit.Summary);
+        }
+
+        [SqlFact]
+        public async Task An_edit_that_changes_nothing_notifies_no_one()
+        {
+            var term = await scenario.ActiveTermAsync();
+            var (student, email) = await scenario.StudentAsync(term);
+            var client = await app.SignedInAsync(email, StudentPassword);
+
+            (await client.PutAsJsonAsync("/api/registration/mine", new { firstName = "integration" }))
+                .EnsureSuccessStatusCode(); // already INTEGRATION once in capitals
+
+            await using var scope = app.Scope(out var db);
+            Assert.False(await db.Notifications.AnyAsync(n => n.Body.Contains(student.StudentNumber)));
+        }
+
+        [SqlFact]
+        public async Task An_invalid_option_is_refused()
+        {
+            var term = await scenario.ActiveTermAsync();
+            var (_, email) = await scenario.StudentAsync(term);
+            var client = await app.SignedInAsync(email, StudentPassword);
+
+            var response = await client.PutAsJsonAsync("/api/registration/mine", new { gender = "Unknown", lastTerm = "Fourth" });
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+
+        // ---- FR-SIS-17: the Registrar and the Admission Officer correct a student's details ----
+
+        private const string AdmissionOfficer = "admissionofficer@stialaminos.local";
+
+        [SqlFact]
+        public async Task The_admission_officer_corrects_details_and_the_student_is_told()
+        {
+            var term = await scenario.ActiveTermAsync();
+            var (student, _) = await scenario.StudentAsync(term);
+            var officer = await app.SignedInAsync(AdmissionOfficer, StaffPassword);
+
+            Assert.Equal(HttpStatusCode.OK, (await officer.GetAsync($"/api/registration/{student.Id}")).StatusCode);
+            var response = await officer.PutAsJsonAsync($"/api/registration/{student.Id}",
+                new { birthplace = "dagupan city", guardianRelationship = "Father", email = "Corrected.Mail@example.test" });
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+            await using var scope = app.Scope(out var db);
+            var saved = await db.StudentRegistrations.SingleAsync(r => r.Id == student.Id);
+            Assert.Equal("DAGUPAN CITY", saved.Birthplace);
+            Assert.Equal(GuardianRelationship.Father, saved.GuardianRelationship);
+            Assert.Equal("CORRECTED.MAIL@EXAMPLE.TEST", saved.Email);
+            Assert.Equal(RegistrationStatus.Confirmed, saved.Status);
+
+            var audit = await db.AuditEntries.SingleAsync(a =>
+                a.Action == AuditAction.RegistrationUpdatedByStaff && a.EntityId == student.Id.ToString());
+            Assert.Contains("birthplace:", audit.Summary);
+            Assert.Contains("-> DAGUPAN CITY", audit.Summary);
+
+            var told = await db.Notifications.SingleAsync(n => n.UserId == saved.UserId && n.Title == "Your SIS was updated");
+            Assert.Contains("Admission Office", told.Body);
+            Assert.Contains("birthplace", told.Body);
+            Assert.Equal("/my-registration", told.LinkTo);
+        }
+
+        [SqlFact]
+        public async Task The_admission_officer_cannot_confirm_or_reject()
+        {
+            var term = await scenario.ActiveTermAsync();
+            var (student, _) = await scenario.StudentAsync(term);
+            await SetStatusAsync(student, RegistrationStatus.Submitted);
+            var officer = await app.SignedInAsync(AdmissionOfficer, StaffPassword);
+
+            var response = await officer.PutAsJsonAsync($"/api/registration/{student.Id}", new { status = "Confirmed" });
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+            await using var scope = app.Scope(out var db);
+            Assert.Equal(RegistrationStatus.Submitted, (await db.StudentRegistrations.SingleAsync(r => r.Id == student.Id)).Status);
+        }
+
+        [SqlFact]
+        public async Task The_registrar_corrects_a_name_and_the_account_follows()
+        {
+            var term = await scenario.ActiveTermAsync();
+            var (student, _) = await scenario.StudentAsync(term);
+            var registrar = await app.SignedInAsync(Registrar, StaffPassword);
+
+            (await registrar.PutAsJsonAsync($"/api/registration/{student.Id}", new { firstName = "ana  marie" }))
+                .EnsureSuccessStatusCode();
+            var blanked = await registrar.PutAsJsonAsync($"/api/registration/{student.Id}", new { guardianName = " " });
+            Assert.Equal(HttpStatusCode.BadRequest, blanked.StatusCode);
+
+            await using var scope = app.Scope(out var db);
+            var saved = await db.StudentRegistrations.SingleAsync(r => r.Id == student.Id);
+            Assert.Equal("ANA MARIE", saved.FirstName);
+            Assert.Equal("Ana Marie", (await db.Users.SingleAsync(u => u.Id == saved.UserId)).FirstName);
+        }
+
+        [SqlFact]
+        public async Task A_student_cannot_use_the_staff_routes_even_for_their_own_record()
+        {
+            var term = await scenario.ActiveTermAsync();
+            var (student, email) = await scenario.StudentAsync(term);
+            var client = await app.SignedInAsync(email, StudentPassword);
+
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/registration/{student.Id}")).StatusCode);
+            // The staff route also changes the email and status, which a student may not.
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await client.PutAsJsonAsync($"/api/registration/{student.Id}", new { email = "x@example.test" })).StatusCode);
         }
 
         [SqlFact]

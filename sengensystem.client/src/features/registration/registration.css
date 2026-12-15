@@ -929,3 +929,35 @@
 .sis-notice-law a {
   font-weight: 600;
 }
+
+/* ============================================================
+   SIS details editing (SisDetailsForm.jsx): My SIS and the registration drawer.
+   ============================================================ */
+
+.myreg-note {
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.reg-edit-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.6rem;
+}
+
+.reg-edit-hint {
+  margin-bottom: 0.8rem;
+  font-size: 0.82rem;
+  color: var(--text-3);
+  text-transform: none;
+}
+
+/* The drawer reads in capitals, but form labels and the hint stay in sentence case for legibility;
+   what is typed is still uppercased as it is entered. */
+.reg-edit label {
+  text-transform: none;
+}
+
+.reg-edit .myreg-grid {
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+}
