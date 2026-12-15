@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import logo from '../../assets/SENGENlogo.png';
 import TermsModal from '../auth/TermsModal';
 import AddressPicker from './AddressPicker';
+import SisPrivacyNotice from './SisPrivacyNotice';
 import { registerStudent } from './api';
 import { notifySuccess, notifyError } from '../shell/notify';
 import {
@@ -167,6 +168,8 @@ function SisRegistrationPage() {
                         confirmation.
                     </p>
                 </div>
+
+                <SisPrivacyNotice />
 
                 {error && <div className="alert" role="alert">{error}</div>}
 

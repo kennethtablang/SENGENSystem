@@ -1,23 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { readItem, writeItem } from '../shell/storage';
+import { writeItem } from '../shell/storage';
+import { CONSENT_EVENT, CONSENT_STORAGE_KEY, hasAgreed } from './consent';
 import { useModalFocus } from '../shell/useModalFocus';
 import { POLICY_VERSION, PRIVACY_URL, TERMS_URL, externalLinkProps } from './policy';
 import './legal.css';
-
-const STORAGE_KEY = 'sengen.consent';
-
-/* Whether this browser already agreed to the *current* documents. The record carries the version
-   agreed to, so publishing new terms (a new POLICY_VERSION) asks everyone again rather than reusing
-   consent given to text they never saw. */
-function hasAgreed() {
-    try {
-        const saved = JSON.parse(readItem(STORAGE_KEY) ?? 'null');
-        return saved?.version === POLICY_VERSION;
-    } catch {
-        return false;
-    }
-}
 
 /* Shown on the first visit to any page, signed in or not. It asks for agreement, so it can't be
    dismissed by Esc or by clicking outside, only by agreeing. Someone who doesn't agree simply
@@ -83,8 +70,9 @@ export default function ConsentNotice() {
     if (agreed) return null;
 
     function agree() {
-        writeItem(STORAGE_KEY, JSON.stringify({ version: POLICY_VERSION, agreedAt: new Date().toISOString() }));
+        writeItem(CONSENT_STORAGE_KEY, JSON.stringify({ version: POLICY_VERSION, agreedAt: new Date().toISOString() }));
         setAgreed(true);
+        window.dispatchEvent(new Event(CONSENT_EVENT));
     }
 
     return <ConsentDialog onAgree={agree} />;

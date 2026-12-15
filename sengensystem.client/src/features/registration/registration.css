@@ -876,3 +876,56 @@
   font-size: 0.8rem;
   line-height: 1.5;
 }
+
+/* ============================================================
+   Privacy and security notice shown when the SIS form opens (SisPrivacyNotice.jsx).
+   ============================================================ */
+
+.sis-notice {
+  max-width: 36rem;
+  /* Taller than the shared 40rem cap, so on a desktop the reminders are read without scrolling.
+     Small screens still scroll, within 88% of the viewport. */
+  max-height: min(88svh, 48rem);
+}
+
+.sis-notice .modal-body {
+  font-size: 0.9rem;
+}
+
+.sis-notice-list {
+  margin: 0.2rem 0 0.9rem;
+  padding-left: 1.3rem;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.sis-notice-list li::marker {
+  color: var(--sti-blue);
+  font-weight: 700;
+}
+
+.sis-notice-list strong {
+  color: var(--text-1);
+}
+
+.sis-notice-host {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.85em;
+  padding: 0.05rem 0.4rem;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--sti-blue);
+  overflow-wrap: anywhere;
+}
+
+.sis-notice-law {
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background: var(--sti-gold-soft);
+  color: var(--text-2);
+  font-size: 0.85rem;
+}
+
+.sis-notice-law a {
+  font-weight: 600;
+}
