@@ -5,7 +5,7 @@ Tick a box when the item is done **and** checked in the running app.
 
 **Legend:** `[x]` done · `[~]` partly done (see note) · `[ ]` not started · `n/a` does not apply yet
 
-_Last reviewed: December 18, 2026, fifth pass (branch `version-2.0`, not yet committed). All 395 automated tests pass._
+_Last reviewed: December 18, 2026, fifth pass (branch `version-2.0`, not yet committed). All 396 automated tests pass._
 
 ---
 

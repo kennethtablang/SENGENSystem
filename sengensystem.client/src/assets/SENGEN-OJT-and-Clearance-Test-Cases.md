@@ -7,7 +7,7 @@ hand from the steps alone.
 **B** = clicked through in a real browser (Chrome, driven by a script with real mouse and keyboard input) on a copy of
 the development database, signed in as that role.
 
-_Last run: December 18, 2026. 66 cases: 65 passed, 1 partly. 395 automated tests pass. A person has not yet repeated them by hand._
+_Last run: December 18, 2026. 66 cases: 65 passed, 1 partly. 396 automated tests pass. A person has not yet repeated them by hand._
 
 ## Shared
 

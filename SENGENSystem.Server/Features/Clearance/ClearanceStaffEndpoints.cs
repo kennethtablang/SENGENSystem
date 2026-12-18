@@ -94,6 +94,8 @@ namespace SENGENSystem.Server.Features.Clearance
             }
         }
 
+        private const string OwnClearance = "You cannot act on your own clearance.";
+
         private static IResult Bad(string message) => Results.BadRequest(new { message });
 
         private static IResult Conflict(string message) => Results.Conflict(new { message });
@@ -168,6 +170,8 @@ namespace SENGENSystem.Server.Features.Clearance
                 .Include(c => c.StudentRegistration).ThenInclude(r => r!.User)
                 .Where(c => ids.Contains(c.Id) && c.Status == ClearanceStatus.Requested)
                 .ToListAsync(ct);
+            var own = clearances.RemoveAll(c => c.StudentRegistration!.UserId == actor); // BR-C4: never your own
+            if (own > 0 && clearances.Count == 0) return Conflict(OwnClearance);
 
             if (approve)
             {
@@ -319,12 +323,17 @@ namespace SENGENSystem.Server.Features.Clearance
         {
             if (r is null) return Results.NotFound(new { message = "Request not found." });
             if (!await ClearanceCommon.ActsForAsync(db, userId, r.OfficeId, ct)) return Results.Forbid();
-            if (r.Item!.Clearance!.StudentRegistration!.UserId == userId) return Conflict("You cannot act on your own clearance.");
+            if (r.Item!.Clearance!.StudentRegistration!.UserId == userId) return Conflict(OwnClearance);
             if (r.Item.Clearance.Status != ClearanceStatus.Open) return Conflict("This clearance is not open.");
             if (r.Status is not (SigningRequestStatus.Waiting or SigningRequestStatus.BeingChecked)) return Conflict("This request is already closed.");
             if (r.Status == SigningRequestStatus.BeingChecked && r.OpenedByUserId != userId)
             {
                 return Conflict($"{r.OpenedByName} is already checking this student.");
+            }
+            // BR-C9: the order holds even if an earlier signature was reversed while this one was waiting.
+            if (mustHoldLock && r.Item.Clearance.Items.Any(i => i.SignOrder < r.Item.SignOrder && !i.IsDone))
+            {
+                return Conflict("An earlier office has not signed yet. Signing follows a fixed order.");
             }
             if (mustHoldLock && r.Status != SigningRequestStatus.BeingChecked)
             {
@@ -954,6 +963,7 @@ namespace SENGENSystem.Server.Features.Clearance
                 .Include(i => i.Office)
                 .Include(i => i.Requests)
                 .Include(i => i.Clearance).ThenInclude(c => c!.Items).ThenInclude(x => x.Requests)
+                .Include(i => i.Clearance).ThenInclude(c => c!.Items).ThenInclude(x => x.Office)
                 .Include(i => i.Clearance).ThenInclude(c => c!.StudentRegistration)
                 .AsSplitQuery()
                 .FirstOrDefaultAsync(i => i.Id == itemId, ct);
@@ -965,15 +975,12 @@ namespace SENGENSystem.Server.Features.Clearance
             if (reason.Length < 5) return Bad("A written reason is required to waive an item.");
             var item = await LoadItemAsync(db, itemId, ct);
             if (item is null) return Results.NotFound(new { message = "Item not found." });
-            if (item.Clearance!.Status != ClearanceStatus.Open) return Conflict("Only items of an open clearance can be waived.");
+            if (item.Clearance!.StudentRegistration!.UserId == ClearanceCommon.UserId(principal)) return Conflict(OwnClearance);
+            if (item.Clearance.Status != ClearanceStatus.Open) return Conflict("Only items of an open clearance can be waived.");
             if (item.Office!.Kind == ClearanceOfficeKind.SchoolAdmin) return Conflict("The final approval cannot be waived.");
             if (item.IsDone) return Conflict("This item is already signed or waived.");
             var before = item.Status;
-            foreach (var r in item.Requests.Where(r => r.Status is SigningRequestStatus.Waiting or SigningRequestStatus.BeingChecked))
-            {
-                r.Status = SigningRequestStatus.Cancelled;
-                r.ClosedAtUtc = DateTime.UtcNow;
-            }
+            CancelOpenRequests(item);
             item.Status = ClearanceItemStatus.Waived;
             item.WaiveReason = reason.Length > 1000 ? reason[..1000] : reason;
             item.WaivedByUserId = ClearanceCommon.UserId(principal);
@@ -986,18 +993,32 @@ namespace SENGENSystem.Server.Features.Clearance
             return Results.Ok(new { message = "Item waived." });
         }
 
+        /// <summary>Takes the student out of this office's queue.</summary>
+        private static void CancelOpenRequests(ClearanceItem item)
+        {
+            foreach (var r in item.Requests.Where(r => r.Status is SigningRequestStatus.Waiting or SigningRequestStatus.BeingChecked))
+            {
+                r.Status = SigningRequestStatus.Cancelled;
+                r.ClosedAtUtc = DateTime.UtcNow;
+            }
+        }
+
         // POST /api/clearance/admin/items/{id}/reverse {reason} — BR-C6: undo a sign-off and every
         // signature after it, until the final approval.
-        private static async Task<IResult> ReverseAsync(Guid itemId, ReasonRequest request, AppDbContext db, AuditLog audit, Notifier notifier, CancellationToken ct)
+        private static async Task<IResult> ReverseAsync(Guid itemId, ReasonRequest request, ClaimsPrincipal principal, AppDbContext db, AuditLog audit, Notifier notifier, CancellationToken ct)
         {
             var reason = (request.Reason ?? string.Empty).Trim();
             if (reason.Length < 5) return Bad("A reason is required to reverse a sign-off.");
             var item = await LoadItemAsync(db, itemId, ct);
             if (item is null) return Results.NotFound(new { message = "Item not found." });
             var c = item.Clearance!;
+            if (c.StudentRegistration!.UserId == ClearanceCommon.UserId(principal)) return Conflict(OwnClearance);
             if (c.Status == ClearanceStatus.FullyCleared) return Conflict("After final approval only revocation of the certificate applies.");
+            if (c.Status != ClearanceStatus.Open) return Conflict("This clearance is not open.");
             if (!item.IsDone) return Conflict("This item is not signed.");
 
+            // A later office may have the student in its queue; that turn is over too.
+            foreach (var later in c.Items.Where(i => i.SignOrder >= item.SignOrder)) CancelOpenRequests(later);
             var reversed = new List<string>();
             foreach (var later in c.Items.Where(i => i.SignOrder >= item.SignOrder && i.IsDone).OrderBy(i => i.SignOrder))
             {
@@ -1027,6 +1048,7 @@ namespace SENGENSystem.Server.Features.Clearance
             var cert = await db.ClearanceCertificates.Include(x => x.Clearance).ThenInclude(c => c!.StudentRegistration)
                 .FirstOrDefaultAsync(x => x.Id == id, ct);
             if (cert is null) return Results.NotFound(new { message = "Certificate not found." });
+            if (cert.Clearance!.StudentRegistration!.UserId == ClearanceCommon.UserId(principal)) return Conflict(OwnClearance);
             if (cert.RevokedAtUtc is not null) return Conflict("Already revoked.");
             cert.RevokedAtUtc = DateTime.UtcNow;
             cert.RevokeReason = reason.Length > 1000 ? reason[..1000] : reason;
