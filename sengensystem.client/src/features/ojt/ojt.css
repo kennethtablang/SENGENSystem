@@ -1,0 +1,565 @@
+/* Shared styles for the OJT Monitoring and Student Clearance pages ("sx-" = subsystems).
+   Built on the global tokens and classes in index.css (.card, .btn, .chip, .field, .modal) and the
+   page frame in registration.css (.reg-page, .reg-head, .reg-table). Student pages must work on a
+   360-pixel phone (NFR-06), so every grid here collapses to one column. */
+
+.sx-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+}
+
+.sx-tab {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text-2);
+  border-radius: var(--radius-pill, 999px);
+  padding: 0.4rem 0.95rem;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.sx-tab:hover { border-color: var(--line-strong); color: var(--text-1); }
+
+.sx-tab[aria-selected='true'] {
+  background: var(--sti-blue-solid);
+  border-color: var(--sti-blue-solid);
+  color: #fff;
+}
+
+.sx-tab .sx-count {
+  margin-left: 0.35rem;
+  font-size: 0.72rem;
+  background: var(--sti-yellow);
+  color: var(--on-yellow);
+  border-radius: 999px;
+  padding: 0 0.4rem;
+}
+
+.sx-grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.sx-card {
+  padding: 1.1rem 1.2rem;
+  margin-bottom: 1rem;
+}
+
+.sx-card h3 {
+  font-size: 1rem;
+  color: var(--text-1);
+  margin: 0 0 0.6rem;
+}
+
+.sx-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+
+.sx-card-head h3 { margin: 0; }
+
+.sx-muted { color: var(--text-3); font-size: 0.82rem; }
+
+.sx-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: 0.6rem;
+  margin-bottom: 0.8rem;
+}
+
+.sx-stat {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.65rem 0.8rem;
+  background: var(--bg-wash);
+}
+
+.sx-stat strong {
+  display: block;
+  font-size: 1.35rem;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.sx-stat span { font-size: 0.76rem; color: var(--text-3); }
+
+.sx-progress {
+  height: 0.6rem;
+  border-radius: 999px;
+  background: var(--sti-blue-dim);
+  overflow: hidden;
+}
+
+.sx-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--sti-blue);
+  transition: width 0.5s ease;
+}
+
+.sx-progress.is-done > span { background: var(--up); }
+
+/* A horizontal stepper: MOA life cycle, the clearance signing order. Wraps on a phone. */
+.sx-steps {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0;
+  margin: 0.4rem 0 0.2rem;
+}
+
+.sx-steps li {
+  flex: 1 1 8rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.8rem;
+  color: var(--text-3);
+  background: var(--surface);
+  position: relative;
+}
+
+.sx-steps li strong { display: block; color: var(--text-2); font-size: 0.83rem; }
+
+.sx-steps li.is-done { border-color: color-mix(in srgb, var(--up) 45%, transparent); background: var(--up-dim); }
+.sx-steps li.is-done strong { color: var(--up-ink, var(--up)); }
+.sx-steps li.is-current { border-color: var(--sti-blue); box-shadow: 0 0 0 2px var(--sti-blue-dim); }
+.sx-steps li.is-current strong { color: var(--sti-blue); }
+.sx-steps li.is-hold { border-color: var(--down); background: var(--down-dim); }
+.sx-steps li.is-hold strong { color: var(--down); }
+
+.sx-dl {
+  display: grid;
+  grid-template-columns: minmax(7rem, max-content) 1fr;
+  gap: 0.3rem 0.9rem;
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.sx-dl dt { color: var(--text-3); }
+.sx-dl dd { margin: 0; color: var(--text-1); word-break: break-word; }
+
+.sx-note {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--sti-yellow);
+  background: var(--sti-gold-soft, rgba(255, 215, 0, 0.1));
+  border-radius: 10px;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.86rem;
+  color: var(--text-2);
+  white-space: pre-wrap;
+  margin: 0.5rem 0;
+}
+
+.sx-note.is-danger { border-left-color: var(--down); background: var(--down-dim); }
+.sx-note.is-ok { border-left-color: var(--up); background: var(--up-dim); }
+
+.sx-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.8rem;
+}
+
+/* The big time-in card on the student's OJT page: one obvious button, the server's time. */
+.sx-timecard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem 1.2rem;
+  border-radius: 16px;
+  background: var(--sti-blue-solid);
+  color: #fff;
+  margin-bottom: 1rem;
+}
+
+.sx-timecard h3 { margin: 0; font-size: 1.05rem; color: #fff; }
+.sx-timecard p { margin: 0.2rem 0 0; font-size: 0.85rem; color: rgba(255, 255, 255, 0.82); }
+.sx-timecard .sx-clock { font-family: var(--font-mono, ui-monospace, monospace); font-size: 1.6rem; letter-spacing: 0.02em; }
+.sx-timecard .btn { min-width: 9rem; }
+
+.sx-thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.6rem;
+  margin: 0.5rem 0;
+}
+
+.sx-thumb {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg-wash);
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+.sx-thumb img { display: block; width: 100%; height: 6.5rem; object-fit: cover; }
+.sx-thumb figcaption { padding: 0.3rem 0.45rem; display: flex; justify-content: space-between; gap: 0.3rem; }
+
+.sx-punches { list-style: none; padding: 0; margin: 0.3rem 0; display: grid; gap: 0.3rem; }
+.sx-punches li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+.sx-mono { font-family: var(--font-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; }
+
+/* Side panel (not the SIS drawer, whose contents are forced to all caps). */
+.sx-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 20, 34, 0.45);
+  display: flex;
+  justify-content: flex-end;
+  z-index: 50;
+}
+
+.sx-drawer {
+  width: min(46rem, 100%);
+  height: 100%;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  box-shadow: -12px 0 40px rgba(8, 20, 34, 0.25);
+  display: flex;
+  flex-direction: column;
+  animation: sx-slide 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes sx-slide {
+  from { transform: translateX(100%); opacity: 0.4; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sx-drawer { animation-duration: 0.01ms; }
+  .sx-progress > span { transition: none; }
+}
+
+.sx-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.2rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.sx-drawer-head h3 { margin: 0 0 0.2rem; font-size: 1.1rem; color: var(--text-1); }
+.sx-drawer-body { flex: 1; overflow-y: auto; padding: 1rem 1.2rem; }
+.sx-drawer-close { border: none; background: transparent; font-size: 1.5rem; line-height: 1; cursor: pointer; color: var(--text-3); }
+
+.sx-table-check { width: 2.2rem; }
+
+.sx-bulkbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.8rem;
+  margin-bottom: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-wash);
+  font-size: 0.85rem;
+}
+
+.sx-flag {
+  display: inline-block;
+  margin: 0.15rem 0.25rem 0 0;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  background: var(--down-dim);
+  color: var(--down);
+}
+
+.sx-queue-no {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 10px;
+  background: var(--sti-yellow);
+  color: var(--on-yellow);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sx-empty {
+  padding: 1.5rem;
+  text-align: center;
+  color: var(--text-3);
+  font-size: 0.9rem;
+}
+
+.sx-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.2rem 0.9rem;
+}
+
+.sx-form-grid .field-wide { grid-column: 1 / -1; }
+
+.field textarea,
+.field input[type='time'],
+.field input[type='month'],
+.field input[type='file'] {
+  width: 100%;
+  font: 400 0.95rem/1.4 var(--sans);
+  color: var(--text-1);
+  background: var(--bg-wash);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.85rem;
+  outline: none;
+}
+
+.field textarea { min-height: 6rem; resize: vertical; }
+
+.field textarea:focus,
+.field input[type='time']:focus,
+.field input[type='month']:focus {
+  border-color: var(--sti-blue);
+  box-shadow: 0 0 0 3px var(--sti-blue-dim);
+  background: var(--surface);
+}
+
+.sx-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--text-2);
+  margin: 0.3rem 0 0.8rem;
+}
+
+@media (max-width: 560px) {
+  .sx-card { padding: 0.9rem; }
+  .sx-dl { grid-template-columns: 1fr; gap: 0.1rem; }
+  .sx-dl dd { margin-bottom: 0.4rem; }
+  .sx-timecard .btn { width: 100%; }
+}
+
+.chip-danger {
+  background: var(--down-dim);
+  color: var(--down);
+  border-color: color-mix(in srgb, var(--down) 35%, transparent);
+}
+
+/* MOA wording editor (OJT setup). */
+.sx-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.5rem 0 0.75rem; }
+.field textarea.sx-template { min-height: 22rem; font-family: var(--font-mono, ui-monospace, Consolas, monospace); font-size: 0.85rem; line-height: 1.5; }
+
+/* ---------- Layout fixes (Dec 2026 review) ---------- */
+
+/* One toolbar under the tabs: filters on the left, the search box at the right end. */
+.sx-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  margin: 0 0 0.9rem;
+}
+
+.sx-toolbar .reg-search { margin-left: auto; }
+.sx-toolbar .reg-search input { min-width: 17rem; }
+
+/* A search box in a card header. */
+.sx-card-head .reg-search input { min-width: 13rem; }
+
+/* Tabs and a toolbar on one line (signing queue, deficiencies). */
+.sx-toolbar > .sx-tabs { margin: 0; }
+
+/* Program cards: equal height, Save pinned to the bottom so the three line up. */
+.sx-grid2.is-even { align-items: stretch; }
+.sx-grid2.is-even > .sx-card { display: flex; flex-direction: column; margin-bottom: 0; }
+.sx-grid2.is-even > .sx-card > .sx-actions { margin-top: auto; padding-top: 0.8rem; }
+.sx-grid2.is-even + .sx-card { margin-top: 1rem; }
+
+/* A long table that scrolls inside its card with the header kept in view. */
+.sx-scroll { max-height: 30rem; overflow: auto; }
+.sx-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+
+/* Office cards (clearance setup). */
+.sx-office-title { display: flex; align-items: center; gap: 0.6rem; }
+.sx-row-actions { display: inline-flex; align-items: center; gap: 0.75rem; }
+.sx-row-actions .link-btn { font-size: 0.82rem; }
+
+@media (max-width: 640px) {
+  /* Tabs scroll sideways instead of wrapping into ragged rows. */
+  .sx-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-left: -0.2rem;
+    padding: 0 0.2rem 0.2rem;
+  }
+  .sx-tabs::-webkit-scrollbar { display: none; }
+  .sx-tab { flex: 0 0 auto; white-space: nowrap; }
+
+  .sx-toolbar .reg-search,
+  .sx-card-head .reg-search { margin-left: 0; width: 100%; }
+  .sx-toolbar .reg-search input,
+  .sx-card-head .reg-search input { min-width: 0; width: 100%; }
+  .sx-toolbar .reg-filter { flex: 1 1 8rem; }
+  .sx-toolbar .reg-filter select { flex: 1; min-width: 0; }
+
+  .sx-card-head > .sx-actions { width: 100%; }
+}
+@media (max-width: 640px) {
+  .sx-toolbar > .sx-tabs { width: 100%; }
+}
+
+/* ---------- Pages with data in them (Dec 2026 review) ---------- */
+
+/* Hours tiles: two rows of two, or three across, never a lone tile on its own row. */
+.sx-stats.is-2x2 { grid-template-columns: repeat(2, 1fr); }
+.sx-stats.is-3 { grid-template-columns: repeat(3, 1fr); }
+
+/* The six MOA steps: three and three. */
+.sx-steps.is-grid { display: grid; grid-template-columns: repeat(3, 1fr); }
+
+/* Signatures in signing order, one under the other, each as tall as its own text. */
+.sx-steps.is-column { flex-direction: column; flex-wrap: nowrap; }
+.sx-steps.is-column li { flex: none; }
+
+/* The grid carries the space below it, so cards keep one even gap when they stack. */
+.sx-grid2 { margin-bottom: 1rem; }
+.sx-grid2 > .sx-card { margin-bottom: 0; }
+
+/* Notes people typed: wrap them, whatever their length. */
+.reg-when.sx-wrap { display: block; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 34rem; line-height: 1.4; }
+.sx-punches .reg-when { display: block; white-space: normal; overflow-wrap: anywhere; margin-top: 0.15rem; }
+.sx-punches li > span:first-child { flex: 1 1 11rem; min-width: 0; }
+.sx-punches li > .chip { flex: none; }
+
+.reg-filter input[type='month'] {
+  min-width: 12.5rem;
+  font: 500 0.85rem/1.3 var(--sans);
+  color: var(--text-1);
+  background: var(--bg-wash);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0.4rem 0.6rem;
+}
+
+@media (max-width: 640px) {
+  .sx-steps.is-grid { grid-template-columns: repeat(2, 1fr); }
+  .sx-stats.is-3 .sx-stat { padding: 0.55rem 0.6rem; }
+  .sx-stats.is-3 .sx-stat strong { font-size: 1.1rem; }
+
+  /* On a phone each row becomes a small block of "label: value" lines, so nothing (above all the
+     button at the end of the row) sits off the side of the screen. */
+  .reg-table.sx-stack,
+  .reg-table.sx-stack tbody,
+  .reg-table.sx-stack tr,
+  .reg-table.sx-stack td { display: block; }
+  .reg-table.sx-stack thead { display: none; }
+  .reg-table.sx-stack tr { padding: 0.7rem 0.75rem; border-bottom: 1px solid var(--line); }
+  .reg-table.sx-stack tbody tr:last-child { border-bottom: none; }
+  .reg-table.sx-stack td { position: relative; padding: 0.2rem 0; border-bottom: none; overflow-wrap: anywhere; }
+  .reg-table.sx-stack td:empty { display: none; }
+  .reg-table.sx-stack td[data-label] { padding-left: 6.6rem; min-height: 1.6rem; }
+  .reg-table.sx-stack td[data-label]::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    top: 0.3rem;
+    font-size: 0.78rem;
+    color: var(--text-3);
+  }
+  .reg-table.sx-stack td.reg-actions { text-align: left; white-space: normal; padding-top: 0.45rem; }
+  .sx-card .reg-table.sx-stack tr { padding-left: 0; padding-right: 0; }
+  /* The stripe belongs to the whole block, not to each line in it. */
+  :root[data-stripes='on'] .reg-table.sx-stack tbody tr > * { background: none; }
+
+  /* Duty days: a long list, so date and button share the first line and the rest the second. */
+  .reg-table.sx-stack.is-compact tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.7rem; }
+  .reg-table.sx-stack.is-compact td:first-child { flex: 1 1 calc(100% - 5.2rem); }
+  .reg-table.sx-stack.is-compact td.reg-actions { padding-top: 0.2rem; }
+  .reg-table.sx-stack.is-compact td[data-label] { order: 1; padding-left: 0; min-height: 0; }
+  .reg-table.sx-stack.is-compact td[data-label]::before { content: none; }
+  .reg-table.sx-stack.is-compact td[data-label] > .reg-when:not(.sx-wrap) { display: inline; margin: 0 0 0 0.35rem; }
+}
+
+/* ---------- Time records: undo, history, daily attendance ---------- */
+.sx-undo {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 0.85rem;
+}
+.sx-undo button {
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: transparent;
+  color: #fff;
+  border-radius: 999px;
+  padding: 0.4rem 0.9rem;
+  font: 600 0.83rem/1.2 var(--sans);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.sx-undo button:hover { background: rgba(255, 255, 255, 0.14); }
+
+.sx-history { margin-top: 0.7rem; font-size: 0.85rem; }
+.sx-history summary { cursor: pointer; color: var(--sti-blue); font-weight: 600; }
+.sx-history ol { list-style: none; margin: 0.5rem 0 0; padding: 0 0 0 0.8rem; border-left: 2px solid var(--line); display: grid; gap: 0.55rem; }
+.sx-history li { color: var(--text-2); }
+.sx-history li > .sx-muted, .sx-history-why { display: block; overflow-wrap: anywhere; }
+
+.sx-flag.is-info { background: var(--sti-blue-dim); color: var(--sti-blue); }
+.sx-session { white-space: nowrap; }
+.sx-punch-actions { display: inline-flex; gap: 0.9rem; margin-left: 0.7rem; }
+.sx-push { margin-left: auto; }
+.sx-tabs.is-sub .sx-tab { padding: 0.3rem 0.8rem; font-size: 0.8rem; }
+
+.reg-filter input[type='date'] {
+  font: 500 0.85rem/1.3 var(--sans);
+  color: var(--text-1);
+  background: var(--bg-wash);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0.4rem 0.6rem;
+}
+
+@media (max-width: 640px) { .sx-push { margin-left: 0; } }
+
+/* Weekly duty schedule */
+.sx-overlaps { margin: 0.35rem 0 0; padding-left: 1.1rem; }
+.sx-week { list-style: none; margin: 0; padding: 0; }
+.sx-week li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1rem; min-height: 2.9rem; border-bottom: 1px solid var(--line); }
+.sx-week .sx-check { flex: 0 0 8rem; align-items: center; margin: 0; }
+.sx-week-hours { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.35rem 0; }
+.sx-photo { display: flex; gap: 1rem; align-items: center; margin: 0.4rem 0 1rem; }
+.sx-photo-box { flex: none; width: 7rem; height: 7rem; border: 1px dashed var(--line); border-radius: 0.6rem; background: #fff; display: grid; place-items: center; overflow: hidden; text-align: center; font-size: 0.75rem; color: var(--text-3); }
+.sx-photo-box img { width: 100%; height: 100%; object-fit: contain; }
+.sx-fieldset { border: 0; padding: 0; margin: 0 0 0.6rem; min-width: 0; }
+.sx-fieldset legend { padding: 0; margin-bottom: 0.5rem; font-weight: 600; }
+.sx-week-hours input { width: auto; min-height: 2.4rem; padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--bg-wash); color: var(--text-1, inherit); font: inherit; font-size: 0.88rem; }

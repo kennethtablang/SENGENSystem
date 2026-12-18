@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SENGENSystem.Server.Common.Auditing;
 using SENGENSystem.Server.Domain;
 
 namespace SENGENSystem.Server.Common.Persistence
@@ -76,6 +77,50 @@ namespace SENGENSystem.Server.Common.Persistence
         public DbSet<SurveyResponse> SurveyResponses => Set<SurveyResponse>();
 
         public DbSet<SurveyCampaign> SurveyCampaigns => Set<SurveyCampaign>();
+
+        // ---- Shared files (OJT + Clearance) ----
+        public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
+
+        // ---- OJT Monitoring subsystem ----
+        public DbSet<OjtRequirement> OjtRequirements => Set<OjtRequirement>();
+        public DbSet<OjtTemplate> OjtTemplates => Set<OjtTemplate>();
+        public DbSet<OjtPaperDetails> OjtPaperDetails => Set<OjtPaperDetails>();
+        public DbSet<StudentOjt> StudentOjts => Set<StudentOjt>();
+        public DbSet<HostEstablishment> HostEstablishments => Set<HostEstablishment>();
+        public DbSet<OjtPlacement> OjtPlacements => Set<OjtPlacement>();
+        public DbSet<OjtDocument> OjtDocuments => Set<OjtDocument>();
+        public DbSet<DutyDay> DutyDays => Set<DutyDay>();
+        public DbSet<DtrPunch> DtrPunches => Set<DtrPunch>();
+
+        public DbSet<OjtDutyHour> OjtDutyHours => Set<OjtDutyHour>();
+        public DbSet<DtrLogEntry> DtrLogEntries => Set<DtrLogEntry>();
+        public DbSet<JournalImage> JournalImages => Set<JournalImage>();
+        public DbSet<ResumeProfile> ResumeProfiles => Set<ResumeProfile>();
+        public DbSet<ResumeItem> ResumeItems => Set<ResumeItem>();
+
+        // ---- Student Clearance subsystem ----
+        public DbSet<ClearanceOffice> ClearanceOffices => Set<ClearanceOffice>();
+        public DbSet<ClearanceSignatory> ClearanceSignatories => Set<ClearanceSignatory>();
+        public DbSet<ClearancePeriod> ClearancePeriods => Set<ClearancePeriod>();
+        public DbSet<Clearance> Clearances => Set<Clearance>();
+        public DbSet<ClearanceItem> ClearanceItems => Set<ClearanceItem>();
+        public DbSet<SigningRequest> SigningRequests => Set<SigningRequest>();
+        public DbSet<Deficiency> Deficiencies => Set<Deficiency>();
+        public DbSet<PromissoryNote> PromissoryNotes => Set<PromissoryNote>();
+        public DbSet<ClearanceCertificate> ClearanceCertificates => Set<ClearanceCertificate>();
+        public DbSet<ClearanceNoteTemplate> ClearanceNoteTemplates => Set<ClearanceNoteTemplate>();
+
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
+        {
+            AuditChanges.Fill(ChangeTracker);
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+        {
+            AuditChanges.Fill(ChangeTracker);
+            return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -441,6 +486,8 @@ namespace SENGENSystem.Server.Common.Persistence
                 audit.Property(a => a.ActorName).HasMaxLength(201).IsRequired();
                 audit.Property(a => a.ActorRole).HasMaxLength(30).IsRequired();
                 audit.Property(a => a.Summary).HasMaxLength(500).IsRequired();
+                audit.Property(a => a.OldValue).HasMaxLength(AuditChanges.MaxLength);
+                audit.Property(a => a.NewValue).HasMaxLength(AuditChanges.MaxLength);
                 audit.Property(a => a.EntityType).HasMaxLength(60);
                 audit.Property(a => a.EntityId).HasMaxLength(60);
                 audit.Property(a => a.IpAddress).HasMaxLength(45);
@@ -674,6 +721,8 @@ namespace SENGENSystem.Server.Common.Persistence
                     .HasForeignKey(a => a.SemesterId)
                     .OnDelete(DeleteBehavior.Restrict);
             });
+
+            modelBuilder.ConfigureOjtAndClearance();
         }
     }
 }

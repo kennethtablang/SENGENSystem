@@ -11,7 +11,7 @@ namespace SENGENSystem.Server.Features.Navigation
     // gets a number for a function it can actually open — so the payload never leaks other queues.
     public record NavBadgesDto(
         int Notifications, int Approvals, int Registrations, int TermActivations, int Survey, int Evaluations,
-        int Feedback);
+        int Feedback, int Ojt, int OjtReview, int ClearanceRequests, int ClearanceQueue);
 
     public static class NavBadgesEndpoint
     {
@@ -89,8 +89,51 @@ namespace SENGENSystem.Server.Features.Navigation
                     .CountAsync(r => r.Status == FeedbackStatus.New, cancellationToken)
                 : 0;
 
+            // OJT Monitoring (SH-03): a student sees the entry only while enrolled in an OJT subject
+            // this term — `ojt` is that 0/1 gate, not a count. The Academic Head's number is the work
+            // waiting on them: days to review, establishment details to confirm, termination requests.
+            var ojt = 0;
+            var ojtReview = 0;
+            var clearanceRequests = 0;
+            var clearanceQueue = 0;
+            if (activeSemesterId is { } semesterId)
+            {
+                if (principal.IsInRole(nameof(UserRole.Student)) && userId != Guid.Empty)
+                {
+                    ojt = await db.SlotRequests.AsNoTracking().AnyAsync(r => r.Status == SlotRequestStatus.Approved
+                        && r.Section!.SemesterId == semesterId && r.Section.Subject!.IsInternship
+                        && r.StudentRegistration!.UserId == userId, cancellationToken) ? 1 : 0;
+                }
+
+                if (isAcademicHead || isAdmin)
+                {
+                    ojtReview = await db.DutyDays.AsNoTracking().CountAsync(d => d.Status == DutyDayStatus.Submitted
+                            && d.Placement!.StudentOjt!.SemesterId == semesterId, cancellationToken)
+                        + await db.OjtPlacements.AsNoTracking().CountAsync(p => p.StudentOjt!.SemesterId == semesterId
+                            && (p.EstablishmentStatus == EstablishmentReview.Submitted
+                                || (p.TerminationRequestedAtUtc != null && p.TerminationRequestRemarks == null
+                                    && (p.Status == PlacementStatus.Preparing || p.Status == PlacementStatus.Ready))), cancellationToken);
+                    clearanceRequests = await db.Clearances.AsNoTracking().CountAsync(c => c.Status == ClearanceStatus.Requested
+                        && c.Period!.SemesterId == semesterId, cancellationToken);
+                }
+
+                if (userId != Guid.Empty && (isAdmin || !principal.IsInRole(nameof(UserRole.Student))))
+                {
+                    var today = Common.InstitutionClock.Today;
+                    var offices = (await db.ClearanceSignatories.AsNoTracking()
+                            .Where(s => s.UserId == userId && s.Office!.IsActive).ToListAsync(cancellationToken))
+                        .Where(s => s.IsValidOn(today)).Select(s => s.OfficeId).Distinct().ToList();
+                    if (offices.Count > 0)
+                    {
+                        clearanceQueue = await db.SigningRequests.AsNoTracking().CountAsync(r => offices.Contains(r.OfficeId)
+                            && r.Status == SigningRequestStatus.Waiting && r.Item!.Clearance!.Period!.SemesterId == semesterId, cancellationToken);
+                    }
+                }
+            }
+
             return Results.Ok(new NavBadgesDto(
-                notifications, approvals, registrations, termActivations, survey, evaluations, feedback));
+                notifications, approvals, registrations, termActivations, survey, evaluations, feedback,
+                ojt, ojtReview, clearanceRequests, clearanceQueue));
         }
     }
 }

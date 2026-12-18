@@ -4,6 +4,7 @@
 
 .notif-bell {
   position: relative;
+  flex-shrink: 0;
 }
 
 .notif-bell-btn {
@@ -14,9 +15,9 @@
 
 .notif-badge {
   position: absolute;
-  top: -2px;
-  right: -4px;
-  min-width: 17px;
+  top: -5px;
+  right: -7px;
+  min-width: 9px;
   height: 17px;
   padding: 0 4px;
   border-radius: var(--radius-pill);

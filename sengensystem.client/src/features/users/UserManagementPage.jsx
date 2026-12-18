@@ -12,6 +12,7 @@ const roleOptions = [
     { value: 'Student', label: 'Student' },
     { value: 'FacultyMember', label: 'Faculty Member' },
     { value: 'AdmissionOfficer', label: 'Admission Officer' },
+    { value: 'Cashier', label: 'Cashier' },
     { value: 'Registrar', label: 'Registrar' },
     { value: 'AcademicHead', label: 'Academic Head' },
     { value: 'SchoolAdmin', label: 'School Admin' },

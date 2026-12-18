@@ -1,0 +1,17 @@
+[
+    {
+        "version":  "1.0.0",
+        "build":  1,
+        "file":  "SEN-GEN-Student-1.0.0.apk",
+        "sha256":  "917d99958238d46aeaa8161f9b0ba8e972aa80004609fe90ed9e1e4d1ba85e42",
+        "size":  15984675,
+        "releasedOn":  "2026-12-18",
+        "required":  false,
+        "notes":  [
+                      "First release of the SEN-GEN app for students",
+                      "Time in and out of your OJT and add photos to your journal",
+                      "Save your DTR and other papers to your phone",
+                      "Updates itself when there is a new version"
+                  ]
+    }
+]

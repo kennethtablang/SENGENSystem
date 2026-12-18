@@ -118,6 +118,7 @@ and only in `appsettings.Production.json`. The **Status** column shows what the 
 | # | What | How to make it | Where it is used | Status |
 |---|---|---|---|---|
 | S1 | **JWT signing key** | 32+ characters, random (command in §5). Never the development key from git; the server refuses to start with it | `Jwt:Key` | Set |
+| S2 | **File encryption key** | 32 random bytes, Base64 (command in §5). Encrypts medical certificates (OJT). Store it with the database backups: a backup restored without it cannot open those files. Never change it once files are stored | `Files:EncryptionKey` | [FILL IN] |
 
 ### 3.7 School data to enter after the first sign-in
 
@@ -165,6 +166,7 @@ and only in `appsettings.Production.json`. The **Status** column shows what the 
 |---|---|---|
 | `ConnectionStrings:DefaultConnection` | `Data Source=B1;Initial Catalog=B2;User Id=B3;Password=B4;Encrypt=True;TrustServerCertificate=False;MultipleActiveResultSets=True` | Keep `Encrypt=True` and `TrustServerCertificate=False` |
 | `Jwt:Key` | S1 | 32+ random characters |
+| `Files:EncryptionKey` | S2 | 32 random bytes, Base64. Without it, medical certificates cannot be uploaded |
 | `Seed:SuperAdminEmail` / `Seed:SuperAdminPassword` | A1 / A2 | Used only when no Super Admin exists yet |
 | `Seed:AdminEmail` / `Seed:AdminPassword` | A3 / A4 | Used only when no School Admin exists yet. `""` seeds none: the Super Admin creates it later in User management. (A **missing** key falls back to a development address, so always write the key, even blank) |
 | `Email:User`, `Email:FromAddress` | E1 | |
@@ -181,6 +183,11 @@ SmarterASP does. Don't set it to Development on the server.
 To generate `Jwt:Key` in PowerShell:
 ```powershell
 [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+```
+
+To generate `Files:EncryptionKey` (exactly 32 bytes):
+```powershell
+[Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 ```
 
 ---
@@ -202,12 +209,13 @@ values or the ready-made connection string. SEN-GEN creates the tables on first 
 
 **Optional, create the tables from SSMS 2022:** run `deploy\migrate.sql` against the database
 (SQL Server Authentication, Encryption = Mandatory, database selected in the toolbar dropdown,
-then F5). It contains all 43 migrations as one idempotent script, so it's safe to re-run and does
+then F5). It contains all 54 migrations as one idempotent script, so it's safe to re-run and does
 nothing once the site has migrated itself. Use it if the first start times out, or to check the
 schema before going live. It creates tables only: the admin accounts and STI programs still come
-from the first start. **Verified 2026-11-23** on a fresh SQL Server database: two runs succeed, and
-the schema matches the one the app builds itself exactly (325 columns, 87 indexes, 39 foreign
-keys). Regenerate it with `.\deploy\make-migrate-sql.ps1` after adding a migration. Plain
+from the first start. **Verified 2026-12-18** on an empty database, on one
+at the previous script's schema, and on a copy of the development database: two runs succeed on each,
+no rows are lost, and all three end with the same schema (615 columns, 155 indexes, 67 foreign keys).
+Back up a database that already holds data before running it. Regenerate it with `.\deploy\make-migrate-sql.ps1` after adding a migration. Plain
 `dotnet ef migrations script` output **fails** in SSMS (Msg 207, "Invalid column name 'Hours'"),
 which is why the generator script exists.
 

@@ -386,3 +386,10 @@ sengensystem.client/src/assets/chapter4-screenshots/
 sengensystem.client/src/assets/chapter4-screenshots.zip
 sengensystem.client/src/assets/diagrams/
 sengensystem.client/src/assets/diagrams.zip
+
+# Student app: the APK files are large and go to the site with each publish; its signing key must never be committed.
+app-releases/*.apk
+*.keystore
+
+# The school's original OJT papers: the sample MOA names real people
+sengensystem.client/src/assets/templatepapers/

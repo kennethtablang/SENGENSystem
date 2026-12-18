@@ -23,6 +23,12 @@ namespace SENGENSystem.Server.Domain
         /// <summary>Human-readable description of what happened.</summary>
         public string Summary { get; set; } = string.Empty;
 
+        /// <summary>What the record held before, for OJT and clearance actions (SH-05). Filled in on save.</summary>
+        public string? OldValue { get; set; }
+
+        /// <summary>What the record holds after the action (SH-05).</summary>
+        public string? NewValue { get; set; }
+
         /// <summary>The kind of record affected (e.g. "User", "Semester"), when applicable.</summary>
         public string? EntityType { get; set; }
 

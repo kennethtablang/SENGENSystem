@@ -87,15 +87,24 @@ function EnlistmentPage() {
             || s.sectionCode.toLowerCase().includes(term));
     }, [data, search]);
 
-    async function request(section) {
+    async function request(section, acceptOjtOverlap = false) {
         setBusyId(section.sectionId);
         setAlert(null);
         try {
-            const res = await requestSlot(section.sectionId);
+            const res = await requestSlot(section.sectionId, acceptOjtOverlap);
             setAlert({ kind: 'success', text: res.message });
             notifySuccess(res.message);
             await load();
         } catch (err) {
+            // A class during OJT duty hours is the student's call, so it asks instead of refusing.
+            if (err.requiresConfirmation && !acceptOjtOverlap) {
+                if (await confirmAction({
+                    title: 'This class is during your OJT duty',
+                    message: `${err.reasons.join('. ')}. You cannot be at both. Request it only if your agency releases you for this class.`,
+                    confirmLabel: 'Request it anyway'
+                })) await request(section, true);
+                return;
+            }
             setAlert({ kind: 'error', text: err.message, reasons: err.reasons });
             notifyError(err.message);
         } finally {
@@ -388,6 +397,9 @@ function EnlistmentPage() {
                                     </li>
                                 ))}
                             </ul>
+                            {s.ojtOverlaps.length > 0 && (
+                                <p className="enl-ojt-overlap">OJT duty overlap: {s.ojtOverlaps.join('; ')}</p>
+                            )}
                             <footer className="enl-card-foot">
                                 {s.myStatus ? (
                                     <span className={requestChip[s.myStatus] || 'chip chip-muted'}>

@@ -88,16 +88,38 @@ namespace SENGENSystem.Server.Common.Paging
         public static async Task<Paged<T>> ToPagedAsync<T>(
             this IOrderedQueryable<T> query, PageSpec spec, CancellationToken cancellationToken)
         {
+            var (total, page, skip) = await WindowAsync(query, spec, cancellationToken);
+            var items = await query.Skip(skip).Take(spec.PageSize).ToListAsync(cancellationToken);
+            return new Paged<T>(items, total, page, spec.PageSize);
+        }
+
+        /// <summary>
+        /// As <see cref="ToPagedAsync{T}"/>, for tables with long text columns. SQL Server reserves
+        /// sorting memory for every column it carries, at half its declared length, so ordering wide
+        /// rows can wait many seconds for memory on a small server. This orders the ids alone and
+        /// then reads only the rows of the page.
+        /// </summary>
+        public static async Task<Paged<T>> ToPagedByIdAsync<T>(
+            this IOrderedQueryable<T> query, System.Linq.Expressions.Expression<Func<T, Guid>> id,
+            Func<List<Guid>, IQueryable<T>> rows, PageSpec spec, CancellationToken cancellationToken)
+        {
+            var (total, page, skip) = await WindowAsync(query, spec, cancellationToken);
+            var ids = await query.Select(id).Skip(skip).Take(spec.PageSize).ToListAsync(cancellationToken);
+            var found = (await rows(ids).ToListAsync(cancellationToken)).ToDictionary(id.Compile());
+            var items = ids.Where(found.ContainsKey).Select(i => found[i]).ToList();
+            return new Paged<T>(items, total, page, spec.PageSize);
+        }
+
+        private static async Task<(int Total, int Page, int Skip)> WindowAsync<T>(
+            IQueryable<T> query, PageSpec spec, CancellationToken cancellationToken)
+        {
             var total = await query.CountAsync(cancellationToken);
 
             // Asking for page 9 of a list that just shrank to 3 pages should show the last page,
             // not an empty table with no way back.
             var pageCount = total <= 0 ? 1 : (int)Math.Ceiling(total / (double)spec.PageSize);
             var page = Math.Min(spec.Page, pageCount);
-            var skip = (page - 1) * spec.PageSize;
-
-            var items = await query.Skip(skip).Take(spec.PageSize).ToListAsync(cancellationToken);
-            return new Paged<T>(items, total, page, spec.PageSize);
+            return (total, page, (page - 1) * spec.PageSize);
         }
 
         /// <summary>

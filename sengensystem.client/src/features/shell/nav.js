@@ -3,7 +3,10 @@
 // The School Admin oversees the whole institution and sees EVERY function —
 // enforced as a wildcard in visibleGroups(), so items never need to list it.
 
-const ALL = ['Student', 'FacultyMember', 'AdmissionOfficer', 'Registrar', 'AcademicHead'];
+const ALL = ['Student', 'FacultyMember', 'AdmissionOfficer', 'Registrar', 'AcademicHead', 'Cashier'];
+
+// The five clearance signatories' staff roles (the School Admin reaches them through the wildcard).
+const CLEARANCE_STAFF = ['Cashier', 'AdmissionOfficer', 'Registrar', 'AcademicHead'];
 
 export const navGroups = [
     {
@@ -337,11 +340,97 @@ export const navGroups = [
                 desc: 'Accountability log of registrations, approvals, overrides, and account changes.'
             }
         ]
+    },
+    {
+        // OJT Monitoring subsystem. SH-03: shown to the Academic Head, to the Super Admin (who was
+        // given the same OJT functions), and to students enrolled in an OJT subject this term. The
+        // School Admin's wildcard is turned off here, and the student entry exists only while the
+        // `ojt` gate says the student is enrolled in one.
+        label: 'OJT Monitoring',
+        items: [
+            {
+                to: '/ojt',
+                label: 'My OJT',
+                icon: 'briefcase',
+                roles: ['Student'],
+                onlyWhenBadge: 'ojt',
+                hideFor: ['SchoolAdmin', 'SuperAdmin'],
+                desc: 'Your resume, agency and MOA status, digital DTR, daily journal, and remaining OJT hours.'
+            },
+            {
+                to: '/ojt/monitoring',
+                label: 'OJT monitoring',
+                icon: 'clipboard',
+                roles: ['AcademicHead'],
+                hideFor: ['SchoolAdmin'],
+                badge: 'ojtReview',
+                desc: 'Confirm agencies, generate MOAs, mark students ready, review duty days, and track hours.'
+            },
+            {
+                to: '/ojt/setup',
+                label: 'OJT hours & subjects',
+                icon: 'clock',
+                roles: ['AcademicHead'],
+                hideFor: ['SchoolAdmin'],
+                desc: 'Required OJT hours and the daily limit for each program, and which subjects are OJT subjects.'
+            }
+        ]
+    },
+    {
+        label: 'Student Clearance',
+        items: [
+            {
+                to: '/clearance',
+                label: 'My clearance',
+                icon: 'shieldcheck',
+                roles: ['Student'],
+                hideFor: ['SchoolAdmin', 'SuperAdmin'],
+                desc: 'Request your semester clearance, then each signature in order — see holds, queue numbers, and your certificate.'
+            },
+            {
+                to: '/clearance/requests',
+                label: 'Clearance requests',
+                icon: 'check',
+                roles: ['AcademicHead'],
+                badge: 'clearanceRequests',
+                desc: 'Approve or decline students’ clearance requests, which opens clearance on their accounts.'
+            },
+            {
+                to: '/clearance/queue',
+                label: 'Signing queue',
+                icon: 'queue',
+                roles: CLEARANCE_STAFF,
+                badge: 'clearanceQueue',
+                desc: 'Your office’s digital queue: check each student, then sign or hold with a note. Post deficiencies.'
+            },
+            {
+                to: '/clearance/overview',
+                label: 'Clearance status',
+                icon: 'chart',
+                roles: CLEARANCE_STAFF,
+                desc: 'Every student’s clearance this term, where it stands, and open deficiencies.'
+            },
+            {
+                to: '/clearance/setup',
+                label: 'Clearance setup',
+                icon: 'sliders',
+                roles: [],
+                desc: 'Signatory offices and their order, who signs for each (and substitutes), and the clearance period.'
+            }
+        ]
     }
 ];
 
 // Minor functions pinned to the sidebar footer.
 export const navMinor = [
+    {
+        to: '/student-app',
+        label: 'SEN-GEN app',
+        icon: 'phone',
+        roles: ['Student'],
+        hideFor: ['SchoolAdmin', 'SuperAdmin'],
+        desc: 'Install SEN-GEN on your Android phone, or check the app for updates.'
+    },
     {
         to: '/settings',
         label: 'Settings',
@@ -434,5 +523,10 @@ export const iconPaths = {
     star: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14l-5-4.87 6.91-1.01z',
     scale: 'M12 3v18M7 21h10M3 7h18M6.5 7 3 14h7zM17.5 7 14 14h7zM3 14a3.5 3.5 0 0 0 7 0M14 14a3.5 3.5 0 0 0 7 0',
     history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3.5 2',
+    briefcase: 'M3 7h18v13H3zM8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12.5h18M11 12.5v2h2v-2',
+    clipboard: 'M9 3h6v3H9zM9 4.5H6a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V5.5a1 1 0 0 0-1-1h-3M8.5 13l2.2 2.2 4.8-4.8',
+    shieldcheck: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10M8.5 12l2.5 2.5 4.5-4.5',
+    queue: 'M9 6h12M9 12h12M9 18h12M4 5v2M3 6h2M3.5 11h1.5v2H3.5M3 17h2l-2 2h2',
+    phone: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2',
     bug: 'M8 2l1.9 1.9M16 2l-1.9 1.9M9 7.1V6a3 3 0 0 1 6 0v1.1M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6M12 20v-9M6.5 13H3M21 13h-3.5M6 9 3.5 7M18 9l2.5-2M6 17l-2.5 2M18 17l2.5 2'
 };

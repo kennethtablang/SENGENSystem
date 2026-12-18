@@ -18,6 +18,8 @@ namespace SENGENSystem.Server.Domain
         Survey = 11,
         ScheduleAmended = 12,
         TransfereeEvaluation = 13,
-        Feedback = 14
+        Feedback = 14,
+        Ojt = 15,
+        Clearance = 16
     }
 }

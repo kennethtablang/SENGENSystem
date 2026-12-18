@@ -12,7 +12,7 @@ import { bellRefreshMs } from '../settings/prefs';
 const LIVE_AREAS = new Set(['notifications', 'enlistment', 'registration']);
 const EMPTY = {
     notifications: 0, approvals: 0, registrations: 0, termActivations: 0, survey: 0, evaluations: 0,
-    feedback: 0
+    feedback: 0, ojt: 0, ojtReview: 0, clearanceRequests: 0, clearanceQueue: 0
 };
 
 export function useNavBadges() {

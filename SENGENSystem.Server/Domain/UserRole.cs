@@ -14,6 +14,12 @@ namespace SENGENSystem.Server.Domain
         Registrar = 4,
         AcademicHead = 5,
         SchoolAdmin = 6,
-        SuperAdmin = 7
+        SuperAdmin = 7,
+
+        /// <summary>
+        /// The Cashier — first signatory of the student clearance (CLR, BR-C8). Checks unpaid
+        /// tuition and fees, posts balances, and records promissory notes.
+        /// </summary>
+        Cashier = 8
     }
 }

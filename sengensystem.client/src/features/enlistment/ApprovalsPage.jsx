@@ -402,6 +402,9 @@ function ApprovalsPage() {
                                     <td>
                                         <strong>{row.subjectCode}</strong>
                                         <span className="enl-subject-title">{row.subjectTitle}</span>
+                                        {row.ojtOverlaps.length > 0 && (
+                                            <span className="enl-ojt-overlap">OJT duty overlap: {row.ojtOverlaps.join('; ')}</span>
+                                        )}
                                     </td>
                                     <td className="reg-mono">{row.sectionCode}</td>
                                     <td>

@@ -102,6 +102,24 @@
   color: var(--text-2);
 }
 
+.audit-values {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.1rem 0.6rem;
+  margin: 0.35rem 0 0;
+  font-size: 0.76rem;
+  color: var(--text-3);
+}
+
+.audit-values dt {
+  font-weight: 600;
+}
+
+.audit-values dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .audit-mono {
   font-family: var(--mono);
   font-size: 0.78rem;

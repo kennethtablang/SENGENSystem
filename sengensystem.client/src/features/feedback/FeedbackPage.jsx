@@ -4,7 +4,8 @@ import { useAuth } from '../auth/useAuth';
 import { searchableItems } from '../shell/nav';
 import { notifyError } from '../shell/notify';
 import { formatPHT } from '../registration/options';
-import { submitFeedback, listMyFeedback, fetchScreenshotUrl } from './api';
+import { submitFeedback, listMyFeedback, fetchScreenshot } from './api';
+import { openBlob } from '../shell/download';
 import { KINDS, SEVERITIES, statusLabel, statusChip, kindLabel, STEPS } from './meta';
 import '../registration/registration.css';
 import './feedback.css';
@@ -340,9 +341,13 @@ function MyReport({ report: r, pages }) {
     const current = STEPS.indexOf(r.status);
 
     async function viewShot() {
-        const url = await fetchScreenshotUrl(r.id);
-        if (url) window.open(url, '_blank', 'noopener');
-        else notifyError('The screenshot could not be loaded.');
+        try {
+            const blob = await fetchScreenshot(r.id);
+            if (blob) await openBlob(blob);
+            else notifyError('The screenshot could not be loaded.');
+        } catch (err) {
+            notifyError(err.message);
+        }
     }
 
     return (

@@ -1,0 +1,91 @@
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useModalFocus } from '../shell/useModalFocus';
+import { statusLabel } from './format';
+
+/* Small pieces shared by the OJT and Clearance pages. */
+
+const CHIP = {
+    Approved: 'chip chip-green', Signed: 'chip chip-green', Confirmed: 'chip chip-green', Completed: 'chip chip-green',
+    FullyCleared: 'chip chip-green', Settled: 'chip chip-green', Waived: 'chip chip-green', Ready: 'chip chip-blue',
+    Submitted: 'chip chip-yellow', Waiting: 'chip chip-yellow', BeingChecked: 'chip chip-blue', Requested: 'chip chip-yellow',
+    ProofSubmitted: 'chip chip-yellow', InProgress: 'chip chip-blue', Open: 'chip chip-blue', Generated: 'chip chip-blue',
+    ReleasedAtAdminOffice: 'chip chip-blue', Preparing: 'chip chip-muted', Draft: 'chip chip-muted', None: 'chip chip-muted',
+    NotStarted: 'chip chip-muted', Locked: 'chip chip-muted', PromissoryNote: 'chip chip-blue',
+    Returned: 'chip chip-danger', OnHold: 'chip chip-danger', Declined: 'chip chip-danger', Terminated: 'chip chip-danger',
+    Cancelled: 'chip chip-muted'
+};
+
+export function StatusChip({ status, label, className }) {
+    return <span className={className || CHIP[status] || 'chip chip-muted'}>{label ?? statusLabel(status)}</span>;
+}
+
+export function Progress({ percent }) {
+    const p = Math.max(0, Math.min(100, Number(percent) || 0));
+    return (
+        <div className={`sx-progress${p >= 100 ? ' is-done' : ''}`} role="progressbar" aria-valuenow={p} aria-valuemin={0} aria-valuemax={100}>
+            <span style={{ width: `${p}%` }} />
+        </div>
+    );
+}
+
+/** A portaled modal (see academic/SetupModal for why it must be portaled). */
+export function Modal({ title, onClose, children, footer, wide }) {
+    const dialogRef = useModalFocus({ onEscape: onClose });
+    useEffect(() => {
+        document.body.style.overflow = 'hidden';
+        return () => { document.body.style.overflow = ''; };
+    }, []);
+    return createPortal(
+        <div className="modal-overlay" onClick={onClose} role="presentation">
+            <div ref={dialogRef} className={`modal${wide ? ' modal-lg' : ''}`} role="dialog" aria-modal="true" aria-label={title}
+                onClick={e => e.stopPropagation()}>
+                <header className="modal-head">
+                    <h2>{title}</h2>
+                    <button type="button" className="modal-close" onClick={onClose} aria-label="Close">×</button>
+                </header>
+                <div className="modal-body">{children}</div>
+                {footer && <footer className="modal-foot">{footer}</footer>}
+            </div>
+        </div>,
+        document.body
+    );
+}
+
+/** A portaled side panel. */
+export function Drawer({ title, subtitle, onClose, children }) {
+    const panelRef = useModalFocus({ onEscape: onClose });
+    return createPortal(
+        <div className="sx-drawer-backdrop" onClick={onClose} role="presentation">
+            <aside ref={panelRef} className="sx-drawer" role="dialog" aria-modal="true" aria-label={title} onClick={e => e.stopPropagation()}>
+                <header className="sx-drawer-head">
+                    <div>
+                        <h3>{title}</h3>
+                        {subtitle && <div className="sx-muted">{subtitle}</div>}
+                    </div>
+                    <button type="button" className="sx-drawer-close" onClick={onClose} aria-label="Close">×</button>
+                </header>
+                <div className="sx-drawer-body">{children}</div>
+            </aside>
+        </div>,
+        document.body
+    );
+}
+
+/** An image behind the bearer token, loaded through `loadUrl(fileId)` (which returns an object URL). */
+export function AuthImage({ fileId, loadUrl, alt }) {
+    const [url, setUrl] = useState(null);
+    useEffect(() => {
+        let created = null;
+        let active = true;
+        loadUrl(fileId).then(u => {
+            created = u;
+            if (active) setUrl(u); else URL.revokeObjectURL(u);
+        }).catch(() => {});
+        return () => {
+            active = false;
+            if (created) URL.revokeObjectURL(created);
+        };
+    }, [fileId, loadUrl]);
+    return url ? <img src={url} alt={alt || ''} /> : <div style={{ height: '6.5rem' }} aria-hidden="true" />;
+}

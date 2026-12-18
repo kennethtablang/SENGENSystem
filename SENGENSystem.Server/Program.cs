@@ -14,6 +14,8 @@ using SENGENSystem.Server.Common.Notifications;
 using SENGENSystem.Server.Common.Persistence;
 using SENGENSystem.Server.Domain;
 using SENGENSystem.Server.Features.AcademicRecords;
+using SENGENSystem.Server.Features.Clearance;
+using SENGENSystem.Server.Features.Ojt;
 using SENGENSystem.Server.Features.AcademicSetup.Buildings;
 using SENGENSystem.Server.Features.Analytics.RoomUtilization;
 using SENGENSystem.Server.Features.AcademicSetup.ClassSections;
@@ -36,6 +38,7 @@ using SENGENSystem.Server.Features.Enlistment.MyEnlistment;
 using SENGENSystem.Server.Features.Enlistment.RequestSlot;
 using SENGENSystem.Server.Features.FacultyLoad;
 using SENGENSystem.Server.Features.FacultyLoad.Preferences;
+using SENGENSystem.Server.Features.StudentApp;
 using SENGENSystem.Server.Features.Navigation;
 using SENGENSystem.Server.Features.Notifications;
 using SENGENSystem.Server.Features.Notifications.Outbox;
@@ -104,6 +107,14 @@ namespace SENGENSystem.Server
         /// </summary>
         internal const string PublicFormRateLimitPolicy = "public-form";
 
+        /// <summary>
+        /// The public clearance-certificate check behind the QR code (CLR-14). Its own allowance, so
+        /// a registrar's office scanning a stack of certificates never eats into the budget students
+        /// on the same network need for the registration forms — and the other way round. Reference
+        /// numbers carry 8 random characters, so 60 a minute is no help to anyone guessing them.
+        /// </summary>
+        internal const string ClearanceVerifyRateLimitPolicy = "clearance-verify";
+
         public static async Task Main(string[] args)
         {
             // QuestPDF is used for the Consolidated Faculty Loading Report (FR-RPT-02).
@@ -165,7 +176,16 @@ namespace SENGENSystem.Server
             // enrollment-sized sweep no longer runs inside the request that triggered it. Single
             // interactive mail (password reset, 2FA code) still goes out inline via IEmailSender.
             builder.Services.AddScoped<EmailOutbox>();
+            // NFR-11: medical certificates are encrypted before they are stored.
+            builder.Services.AddSingleton<SENGENSystem.Server.Common.Files.FileProtector>();
             builder.Services.AddHostedService<OutboxDispatcher>();
+            // OJT and clearance reminders (CLR-11, SH-04): an hourly sweep, each reminder sent once.
+            // Off in the test host, where the suite runs the sweep itself at chosen dates.
+            if (!builder.Environment.IsEnvironment("Testing"))
+            {
+                builder.Services.AddHostedService<SENGENSystem.Server.Common.Notifications.ReminderService>();
+            }
+            builder.Services.AddSingleton<SENGENSystem.Server.Features.StudentApp.StudentAppReleases>();
             builder.Services.AddSignalR();
             builder.Services.AddSingleton<ReportsBroadcaster>();
             builder.Services.AddSingleton<JwtTokenService>();
@@ -251,6 +271,15 @@ namespace SENGENSystem.Server
                         factory: _ => new FixedWindowRateLimiterOptions
                         {
                             PermitLimit = 30,
+                            Window = TimeSpan.FromMinutes(1),
+                            QueueLimit = 0
+                        }));
+                options.AddPolicy(ClearanceVerifyRateLimitPolicy, context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                        factory: _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 60,
                             Window = TimeSpan.FromMinutes(1),
                             QueueLimit = 0
                         }));
@@ -343,6 +372,9 @@ namespace SENGENSystem.Server
             app.MapTwoFactor();
             app.MapMe();
             app.MapForgotPassword();
+
+            // The installable student app: its releases and downloads
+            app.MapStudentApp();
 
             // Profile slice (self-service account editing)
             app.MapUpdateProfile();
@@ -466,6 +498,19 @@ namespace SENGENSystem.Server
             // Bug reports and feedback — any user reports; admins triage and the reporter is told
             app.MapFeedback();
             app.MapFeedbackAdmin();
+
+            // OJT Monitoring subsystem — the OJT student's resume, agency, MOA status, digital DTR and
+            // journal; the Academic Head's hours, MOA, reviews, completion and terminations (OJT-*)
+            app.MapOjtStudent();
+            app.MapOjtAdmin();
+
+            // Student Clearance subsystem — request, approval, ordered signing through each office's
+            // digital queue, holds and deficiencies, Fully Cleared, certificate and its QR check (CLR-*)
+            app.MapClearanceStudent();
+            app.MapClearanceStaff();
+            app.MapClearanceSetup();
+            app.MapClearanceOverview();
+            app.MapClearanceDeficiencyImport();
 
             // Audit trail slice (FR-AUD)
             app.MapGetAuditTrail();

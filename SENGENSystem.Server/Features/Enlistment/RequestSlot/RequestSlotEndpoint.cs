@@ -5,6 +5,7 @@ using SENGENSystem.Server.Common.Persistence;
 using SENGENSystem.Server.Domain;
 using SENGENSystem.Server.Features.AcademicRecords;
 using SENGENSystem.Server.Features.EnrollmentCycle;
+using SENGENSystem.Server.Features.Ojt;
 using SENGENSystem.Server.Features.Registration;
 
 namespace SENGENSystem.Server.Features.Enlistment.RequestSlot
@@ -13,7 +14,7 @@ namespace SENGENSystem.Server.Features.Enlistment.RequestSlot
     // request leg). Gates: pre-authorized + confirmed registration (FR-ENL-05), no duplicate
     // subject, seats still available (FR-ENL-03), and no time overlap with the student's other
     // requested/approved sections (FR-ENL-07).
-    public record RequestSlotRequest(Guid SectionId);
+    public record RequestSlotRequest(Guid SectionId, bool AcceptOjtOverlap = false);
 
     public static class RequestSlotEndpoint
     {
@@ -197,6 +198,23 @@ namespace SENGENSystem.Server.Features.Enlistment.RequestSlot
                 }
             }
 
+            // INT-03: a class during the student's OJT duty hours needs a yes first. It is a warning,
+            // not a rule — the agency may release them for it — so the student may send it again.
+            var overlaps = section.Subject?.IsInternship == true
+                ? []
+                : OjtDutySchedule.Overlaps(
+                    (await OjtDutySchedule.ForStudentsAsync(db, [registration.Id], semester.Id, cancellationToken))[registration.Id],
+                    sectionSlots.Select(s => s.Slot));
+            if (overlaps.Count > 0 && !request.AcceptOjtOverlap)
+            {
+                return Results.Conflict(new
+                {
+                    requiresConfirmation = true,
+                    message = $"{section.Subject?.Code} ({section.SectionCode}) overlaps your OJT duty schedule.",
+                    reasons = overlaps
+                });
+            }
+
             var slotRequest = new SlotRequest
             {
                 StudentRegistrationId = registration.Id,
@@ -204,7 +222,8 @@ namespace SENGENSystem.Server.Features.Enlistment.RequestSlot
             };
             db.SlotRequests.Add(slotRequest);
             audit.Record(AuditAction.SlotRequested,
-                $"{registration.StudentNumber} requested a seat in {section.Subject?.Code} ({section.SectionCode}).",
+                $"{registration.StudentNumber} requested a seat in {section.Subject?.Code} ({section.SectionCode})" +
+                $"{(overlaps.Count > 0 ? ", accepting that it overlaps their OJT duty" : string.Empty)}.",
                 "SlotRequest", slotRequest.Id.ToString());
 
             // Put the new request on every active Registrar's bell, in the same transaction.

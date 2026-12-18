@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SENGENSystem.Server.Common.Persistence;
 using SENGENSystem.Server.Domain;
+using SENGENSystem.Server.Features.Ojt;
 using SENGENSystem.Server.Features.Registration;
 
 namespace SENGENSystem.Server.Features.Enlistment.Browse
@@ -32,7 +33,9 @@ namespace SENGENSystem.Server.Features.Enlistment.Browse
         int Available,
         IReadOnlyList<SectionMeetingDto> Meetings,
         string? MyStatus,
-        Guid? MyRequestId);
+        Guid? MyRequestId,
+        // Meetings that fall in the student's own OJT duty hours (INT-03); a warning, not a block.
+        IReadOnlyList<string> OjtOverlaps);
 
     /// <summary>One line of "what you still have to take this term", with where it stands.</summary>
     public record PlannedSubjectDto(
@@ -97,6 +100,10 @@ namespace SENGENSystem.Server.Features.Enlistment.Browse
                     .ToListAsync(cancellationToken)
                 : [];
 
+            var duty = eligibility.Registration is { } me
+                ? (await OjtDutySchedule.ForStudentsAsync(db, [me.Id], semester.Id, cancellationToken))[me.Id].ToList()
+                : [];
+
             var sections = assignments
                 .Where(a => a.Section is not null && a.TimeSlot is not null)
                 .GroupBy(a => a.SectionId)
@@ -129,7 +136,8 @@ namespace SENGENSystem.Server.Features.Enlistment.Browse
                                     a.IsAmended))
                                 .ToList(),
                             mine?.Status.ToString(),
-                            mine?.Id)
+                            mine?.Id,
+                            section.Subject?.IsInternship == true ? [] : OjtDutySchedule.Overlaps(duty, group.Select(a => a.TimeSlot!)))
                     };
                 })
                 .OrderBy(s => s.Dto.SubjectCode).ThenBy(s => s.Dto.SectionCode)

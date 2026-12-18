@@ -6,6 +6,7 @@ using SENGENSystem.Server.Common.Notifications;
 using SENGENSystem.Server.Common.Persistence;
 using SENGENSystem.Server.Domain;
 using SENGENSystem.Server.Features.AcademicRecords;
+using SENGENSystem.Server.Features.Ojt;
 
 namespace SENGENSystem.Server.Features.Enlistment.Approvals
 {
@@ -29,6 +30,9 @@ namespace SENGENSystem.Server.Features.Enlistment.Approvals
         string? DecidedAtUtc,
         string? RejectionReason)
     {
+        /// <summary>Meetings that fall in the student's OJT duty hours (INT-03); a warning, not a block.</summary>
+        public IReadOnlyList<string> OjtOverlaps { get; init; } = [];
+
         public static ApprovalRowDto From(SlotRequest r) =>
             new(
                 r.Id,
@@ -176,11 +180,35 @@ namespace SENGENSystem.Server.Features.Enlistment.Approvals
             var pendingCount = await query
                 .CountAsync(r => r.Status == SlotRequestStatus.Requested, cancellationToken);
 
-            var body = result.Select(ApprovalRowDto.From).ToResponse("requests");
+            var overlaps = await OjtOverlapsAsync(db, result.Items, cancellationToken);
+            var body = result
+                .Select(r => ApprovalRowDto.From(r) with { OjtOverlaps = overlaps.GetValueOrDefault(r.Id) ?? [] })
+                .ToResponse("requests");
             body["pendingCount"] = pendingCount;
             // The cap editor warns, and asks for a reason, once a new cap passes this (FR-ENL-20).
             body["sectionCapacityCap"] = await db.GetSectionCapacityCapAsync(cancellationToken);
             return Results.Ok(body);
+        }
+
+        /// <summary>Per live request on this page, the class meetings that fall in the student's OJT duty hours.</summary>
+        private static async Task<Dictionary<Guid, List<string>>> OjtOverlapsAsync(
+            AppDbContext db, IEnumerable<SlotRequest> rows, CancellationToken ct)
+        {
+            var live = rows.Where(r => r.Status is SlotRequestStatus.Requested or SlotRequestStatus.Approved
+                && r.Section?.Subject?.IsInternship == false).ToList();
+            var found = new Dictionary<Guid, List<string>>();
+            foreach (var term in live.GroupBy(r => r.Section!.SemesterId))
+            {
+                var duty = await OjtDutySchedule.ForStudentsAsync(db, term.Select(r => r.StudentRegistrationId).Distinct().ToList(), term.Key, ct);
+                if (duty.Count == 0) continue;
+                var withDuty = term.Where(r => duty.Contains(r.StudentRegistrationId)).ToList();
+                var meetings = await OjtDutySchedule.MeetingsAsync(db, withDuty.Select(r => r.SectionId).Distinct().ToList(), ct);
+                foreach (var r in withDuty)
+                {
+                    if (OjtDutySchedule.Overlaps(duty[r.StudentRegistrationId], meetings[r.SectionId]) is { Count: > 0 } texts) found[r.Id] = texts;
+                }
+            }
+            return found;
         }
 
         private static async Task<IResult> ApproveAsync(

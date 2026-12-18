@@ -213,7 +213,15 @@ function AuditTrailPage() {
                                         <span className="audit-role">{e.actorRole}</span>
                                     </td>
                                     <td><span className={actionChip(e.action)}>{humanize(e.action)}</span></td>
-                                    <td className="audit-detail">{e.summary}</td>
+                                    <td className="audit-detail">
+                                        {e.summary}
+                                        {(e.oldValue || e.newValue) && (
+                                            <dl className="audit-values">
+                                                {e.oldValue && <><dt>Before</dt><dd>{e.oldValue}</dd></>}
+                                                {e.newValue && <><dt>After</dt><dd>{e.newValue}</dd></>}
+                                            </dl>
+                                        )}
+                                    </td>
                                     <td className="audit-mono">{e.ipAddress || '—'}</td>
                                 </tr>
                             ))}

@@ -37,6 +37,13 @@ namespace SENGENSystem.Server.Common
         public static DateTime ToLocal(DateTime utc) =>
             TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone);
 
+        /// <summary>Today's date in the institution's time zone.</summary>
+        public static DateOnly Today => DateOnly.FromDateTime(Now);
+
+        /// <summary>Converts an institution-local wall-clock time to UTC for storage.</summary>
+        public static DateTime ToUtc(DateTime local) =>
+            TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), Zone);
+
         /// <summary>
         /// Windows and Linux disagree on time-zone ids — .NET resolves both on modern runtimes, but
         /// a stripped container image may carry no time-zone database at all. Falling back to UTC is

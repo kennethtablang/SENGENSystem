@@ -62,8 +62,12 @@ namespace SENGENSystem.Server.Features.Audit.GetAuditTrail
                 _ => query.OrderByDescending(e => e.OccurredAtUtc)
             };
 
-            var result = await ordered.ThenBy(e => e.Id)
-                .ToPagedAsync(PageSpec.From(page, pageSize, DefaultPageSize), cancellationToken);
+            // Ties follow the same direction as the dates, so the index on the date gives the order
+            // without any sorting. The rows are wide, so only the page's own are read (ToPagedByIdAsync).
+            var newestFirst = desc || sort is null;
+            var result = await (newestFirst ? ordered.ThenByDescending(e => e.Id) : ordered.ThenBy(e => e.Id))
+                .ToPagedByIdAsync(e => e.Id, ids => db.AuditEntries.AsNoTracking().Where(e => ids.Contains(e.Id)),
+                    PageSpec.From(page, pageSize, DefaultPageSize), cancellationToken);
 
             // The action filter's options, taken from the whole trail rather than the page. The
             // client used to derive them from the rows it had, which paging would have reduced to

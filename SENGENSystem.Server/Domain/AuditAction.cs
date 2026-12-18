@@ -194,6 +194,45 @@ namespace SENGENSystem.Server.Domain
         // The Registrar rejected a registration (it leaves the queue), or restored a rejected one
         // to Submitted so it is reviewed again (FR-SIS-18).
         RegistrationRejected = 84,
-        RegistrationRestored = 85
+        RegistrationRestored = 85,
+
+        // OJT Monitoring subsystem (OJT-01..41) — setup, resume, establishment and MOA, start,
+        // DTR corrections, duty-day reviews, completion and terminations (SH-05)
+        OjtRequirementSaved = 86,
+        OjtSubjectFlagged = 87,
+        OjtResumeSaved = 88,
+        OjtEstablishmentSubmitted = 89,
+        OjtEstablishmentReviewed = 90,
+        OjtMoaGenerated = 91,
+        OjtMoaStatusChanged = 92,
+        OjtMarkedReady = 93,
+        OjtManualTimeEntered = 94,
+        OjtDutyDaySubmitted = 95,
+        OjtDutyDayReviewed = 96,
+        OjtDutyDayReopened = 97,
+        OjtCompleted = 98,
+        OjtPlacementTerminated = 99,
+        OjtTerminationRequested = 100,
+        OjtDocumentUploaded = 101,
+        SensitiveFileViewed = 102,
+
+        // Student Clearance subsystem (CLR-01..32) — setup, requests, sign-offs, holds, waivers,
+        // final approval, certificates and deficiencies (SH-05)
+        ClearanceSetupChanged = 103,
+        ClearanceRequested = 104,
+        ClearanceRequestDecided = 105,
+        ClearanceSigningRequested = 106,
+        ClearanceSigned = 107,
+        ClearanceHeld = 108,
+        ClearanceSignOffReversed = 109,
+        ClearanceItemWaived = 110,
+        ClearanceFullyCleared = 111,
+        ClearanceCertificateRevoked = 112,
+        DeficiencyPosted = 113,
+        DeficiencyUpdated = 114,
+        PromissoryNoteRecorded = 115,
+        OjtTemplateSaved = 116,
+        OjtTimeCorrected = 117,
+        OjtDutyScheduleSaved = 118
     }
 }

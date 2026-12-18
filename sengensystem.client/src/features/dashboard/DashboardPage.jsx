@@ -936,8 +936,39 @@ function FacultyDashboard() {
     );
 }
 
+/* The Cashier's only work in SEN-GEN is the clearance (first signatory), so their dashboard is the
+   way into it rather than enrollment metrics they cannot open. */
+function CashierDashboard() {
+    const { user } = useAuth();
+    return (
+        <>
+            <div className="dash-head">
+                <div>
+                    <h2 className="dash-title">Welcome back, <span className="text-brand">{user.firstName}</span></h2>
+                    <p className="dash-sub">
+                        You sign first on every student clearance: check balances, post deficiencies, and record promissory notes.
+                    </p>
+                </div>
+            </div>
+            <div className="dash-grid">
+                <Link className="card dash-tile" to="/clearance/queue">
+                    <div className="tile-head"><span className="tile-mark">SQ</span></div>
+                    <h3>Signing queue</h3>
+                    <p>Students waiting for the Cashier’s signature, in the order they asked.</p>
+                </Link>
+                <Link className="card dash-tile" to="/clearance/overview">
+                    <div className="tile-head"><span className="tile-mark">CS</span></div>
+                    <h3>Clearance status</h3>
+                    <p>Every clearance this term and the deficiencies still open.</p>
+                </Link>
+            </div>
+        </>
+    );
+}
+
 function DashboardPage() {
     const { user } = useAuth();
+    if (user.role === 'Cashier') return <CashierDashboard />;
     if (STAFF_ROLES.includes(user.role)) return <StaffDashboard />;
     return user.role === 'FacultyMember' ? <FacultyDashboard /> : <StudentDashboard />;
 }

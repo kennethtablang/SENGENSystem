@@ -1,0 +1,25 @@
+/* The student app's download and version page. */
+.sapp { display: grid; gap: 1rem; max-width: 44rem; }
+.sapp .card { padding: 1.2rem 1.3rem; }
+.sapp h3 { margin: 0 0 0.5rem; color: var(--sti-blue); font-size: 1.1rem; }
+.sapp p { margin: 0 0 0.9rem; color: var(--text-2); line-height: 1.55; }
+.sapp .sapp-fine { margin: 0.8rem 0 0; font-size: 0.83rem; }
+.sapp-main .btn { text-decoration: none; }
+
+.sapp-steps { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.5rem; color: var(--text-2); line-height: 1.5; }
+
+.sapp-releases { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
+.sapp-releases > li + li { border-top: 1px solid var(--line); padding-top: 1rem; }
+.sapp-releases ul { list-style: disc; margin: 0.35rem 0 0; padding-left: 1.2rem; color: var(--text-2); line-height: 1.5; }
+.sapp-release-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.sapp-release-head > span:not(.chip) { color: var(--text-3, var(--text-2)); font-size: 0.83rem; }
+
+/* The public page, reachable without signing in. */
+.sapp-public { min-height: 100vh; padding: 1.5rem 1rem 3rem; background: var(--bg-wash); }
+.sapp-public-inner { max-width: 44rem; margin: 0 auto; }
+.sapp-public h1 { margin: 1.4rem 0 1rem; color: var(--sti-blue); font-size: 1.6rem; }
+.sapp-home { display: inline-flex; align-items: center; gap: 0.6rem; font-weight: 600; text-decoration: none; color: var(--sti-blue); }
+.sapp-home img { width: 2rem; height: 2rem; }
+
+/* The line on the landing page that points here. */
+.landing-app { margin: 1.2rem 0 0; text-align: center; color: var(--text-2); }

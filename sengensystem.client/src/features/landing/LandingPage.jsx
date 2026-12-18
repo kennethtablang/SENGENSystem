@@ -2,7 +2,9 @@ import { Link } from 'react-router-dom';
 import logo from '../../assets/SENGENlogo.png';
 import SampleSchedule from './SampleSchedule';
 import SiteFooter from './SiteFooter';
+import { inStudentApp } from '../shell/studentApp';
 import './landing.css';
+import '../student-app/studentApp.css';
 
 /* The signed-out front door at "/". Students arrive here wanting one of three things: enroll for
    the first time, come back for a new term, or get into the account they already have. Login alone
@@ -166,6 +168,11 @@ function LandingPage() {
                             </Link>
                         ))}
                     </section>
+                    {!inStudentApp() && (
+                        <p className="landing-app">
+                            Using an Android phone? <Link to="/get-app">Get the student app</Link>
+                        </p>
+                    )}
 
                     <section className="landing-section" aria-labelledby="steps-title">
                         <h2 id="steps-title">How enrollment works</h2>

@@ -26,6 +26,7 @@ $placeholders = [ordered]@{
     'db_xxxxx'                = 'ConnectionStrings:DefaultConnection (database name / user)'
     'YOUR-DATABASE-PASSWORD'  = 'ConnectionStrings:DefaultConnection (database password)'
     'PASTE-A-LONG-RANDOM'     = 'Jwt:Key'
+    'PASTE-32-RANDOM-BYTES'   = 'Files:EncryptionKey'
     'your-school.edu.ph'      = 'Seed:SuperAdminEmail / Seed:AdminEmail'
     'A-STRONG-FIRST-PASSWORD' = 'Seed:SuperAdminPassword / Seed:AdminPassword'
     'GMAIL-APP-PASSWORD'      = 'Email:Password'
@@ -36,6 +37,16 @@ if ($unfilled.Count -gt 0) {
     throw ("appsettings.Production.json still has placeholders. Fill in:`n  - " + ($unfilled -join "`n  - "))
 }
 if ("$($settings.Jwt.Key)".Length -lt 32) { throw 'Jwt:Key must be at least 32 characters.' }
+
+# Encrypts medical certificates (OJT). Missing is allowed (the site refuses those uploads), but a
+# wrong value would make every OJT document fail, so check it here.
+$fileKey = "$($settings.Files.EncryptionKey)".Trim()
+if ($fileKey -eq '') {
+    Write-Warning 'Files:EncryptionKey is not set. Medical certificates cannot be uploaded until it is (see deploymentplan.md, section 5).'
+} else {
+    try { $fileKeyBytes = [Convert]::FromBase64String($fileKey) } catch { throw 'Files:EncryptionKey must be Base64 text (see deploymentplan.md, section 5).' }
+    if ($fileKeyBytes.Length -ne 32) { throw "Files:EncryptionKey must be exactly 32 bytes; this one is $($fileKeyBytes.Length)." }
+}
 
 # The two admin accounts are created once, on the first start, from these addresses. A typo here
 # leaves an account nobody can sign in to or receive mail at, so catch it before it ships.

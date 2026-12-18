@@ -10,6 +10,8 @@ namespace SENGENSystem.Server.Features.Audit
         string ActorName,
         string ActorRole,
         string Summary,
+        string? OldValue,
+        string? NewValue,
         string? EntityType,
         string? EntityId,
         string? IpAddress)
@@ -26,6 +28,8 @@ namespace SENGENSystem.Server.Features.Audit
                 e.ActorName,
                 e.ActorRole,
                 e.Summary,
+                e.OldValue,
+                e.NewValue,
                 e.EntityType,
                 e.EntityId,
                 e.IpAddress);

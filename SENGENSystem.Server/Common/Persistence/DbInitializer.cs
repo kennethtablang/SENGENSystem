@@ -41,6 +41,8 @@ namespace SENGENSystem.Server.Common.Persistence
                 await SeedFacultyLoadAsync(db);
                 await SeedRichDemoDataAsync(db, hasher);
             }
+            // OJT Monitoring + Student Clearance: default offices, signatories and ITP hours.
+            await OjtClearanceSeed.SeedAsync(db);
         }
 
         /// <summary>
@@ -738,7 +740,8 @@ namespace SENGENSystem.Server.Common.Persistence
             {
                 (UserRole.AcademicHead, "academichead@stialaminos.local"),
                 (UserRole.Registrar, "registrar@stialaminos.local"),
-                (UserRole.AdmissionOfficer, "admissionofficer@stialaminos.local")
+                (UserRole.AdmissionOfficer, "admissionofficer@stialaminos.local"),
+                (UserRole.Cashier, "cashier@stialaminos.local")
             };
 
             var added = false;

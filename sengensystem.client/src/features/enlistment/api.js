@@ -18,8 +18,9 @@ export function browseSections({ all } = {}) {
     return authRequest(`/api/enlistment/sections${all ? '?all=true' : ''}`);
 }
 
-export function requestSlot(sectionId) {
-    return authRequest('/api/enlistment/requests', { method: 'POST', body: { sectionId } });
+/** `acceptOjtOverlap` answers the server's question about a class during the student's OJT duty hours. */
+export function requestSlot(sectionId, acceptOjtOverlap = false) {
+    return authRequest('/api/enlistment/requests', { method: 'POST', body: { sectionId, acceptOjtOverlap } });
 }
 
 export function myEnlistment() {

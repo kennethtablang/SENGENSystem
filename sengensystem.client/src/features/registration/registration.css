@@ -610,6 +610,16 @@ td > .reg-when.reg-wrap {
   justify-content: flex-end;
 }
 
+/* On a table cell it must stay a table cell: as a flex box it is only as tall as its button, so the
+   row line and the hover colour broke off before the last column. */
+td.reg-actions {
+  display: table-cell;
+  text-align: right;
+  white-space: nowrap;
+}
+
+td.reg-actions > * + * { margin-left: 0.4rem; }
+
 .reg-empty {
   color: var(--text-3);
   font-size: 0.9rem;

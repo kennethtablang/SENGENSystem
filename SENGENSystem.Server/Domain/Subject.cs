@@ -64,6 +64,13 @@ namespace SENGENSystem.Server.Domain
         /// </summary>
         public bool IsArchived { get; set; }
 
+        /// <summary>
+        /// Marks the subject as the program's OJT / internship subject. Students enrolled in one in
+        /// the current term are the ones OJT Monitoring tracks (SH-03, OJT-05, INT-02); the
+        /// Academic Head sets it on the OJT setup page.
+        /// </summary>
+        public bool IsInternship { get; set; }
+
         public DateTime? ArchivedAtUtc { get; set; }
 
         /// <summary>Why it was retired, e.g. "Replaced by CS102 in the 2027 curriculum".</summary>

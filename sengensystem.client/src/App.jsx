@@ -65,6 +65,17 @@ const SettingsPage = lazy(() => import('./features/settings/SettingsPage'));
 const HelpPage = lazy(() => import('./features/help/HelpPage'));
 const FeedbackPage = lazy(() => import('./features/feedback/FeedbackPage'));
 const FeedbackAdminPage = lazy(() => import('./features/feedback/FeedbackAdminPage'));
+const MyOjtPage = lazy(() => import('./features/ojt/MyOjtPage'));
+const OjtMonitoringPage = lazy(() => import('./features/ojt/OjtMonitoringPage'));
+const OjtSetupPage = lazy(() => import('./features/ojt/OjtSetupPage'));
+const MyClearancePage = lazy(() => import('./features/clearance/MyClearancePage'));
+const ClearanceRequestsPage = lazy(() => import('./features/clearance/ClearanceRequestsPage'));
+const SigningQueuePage = lazy(() => import('./features/clearance/SigningQueuePage'));
+const ClearanceOverviewPage = lazy(() => import('./features/clearance/ClearanceOverviewPage'));
+const ClearanceSetupPage = lazy(() => import('./features/clearance/ClearanceSetupPage'));
+const StudentAppPage = lazy(() => import('./features/student-app/StudentAppPage'));
+const GetAppPage = lazy(() => import('./features/student-app/StudentAppPage').then(m => ({ default: m.GetAppPage })));
+const VerifyClearancePage = lazy(() => import('./features/clearance/VerifyClearancePage'));
 
 // Routes with a real page; everything else in the nav falls back to ComingSoon.
 const builtRoutes = new Set([
@@ -75,7 +86,9 @@ const builtRoutes = new Set([
     '/school-years', '/semesters', '/buildings', '/rooms', '/class-sections', '/subjects', '/faculty-load',
     '/publishing', '/documents', '/pre-authorization', '/enlistment', '/approvals', '/pre-enrollment', '/reports',
     '/settings', '/help', '/notifications', '/reports/faculty-load', '/analytics/room-utilization',
-    '/survey-admin', '/survey-recipients', '/survey', '/outbox', '/feedback', '/feedback-admin'
+    '/survey-admin', '/survey-recipients', '/survey', '/outbox', '/feedback', '/feedback-admin',
+    '/ojt', '/ojt/monitoring', '/ojt/setup',
+    '/student-app', '/clearance', '/clearance/requests', '/clearance/queue', '/clearance/overview', '/clearance/setup'
 ]);
 
 function RequireAuth({ children }) {
@@ -138,8 +151,13 @@ function App() {
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/confirm-email" element={<ConfirmEmailPage />} />
 
+            {/* Public download page for the student app */}
+            <Route path="/get-app" element={<GetAppPage />} />
+
             {/* Public token-gated ISO 25010 rating survey (emailed link lands here) */}
             <Route path="/survey/:token" element={<SurveyPage />} />
+            {/* Public check behind a clearance certificate's QR code (CLR-14). */}
+            <Route path="/verify-clearance/:referenceNo" element={<VerifyClearancePage />} />
 
             <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
                 <Route path="/" element={<DashboardPage />} />
@@ -194,6 +212,15 @@ function App() {
                 <Route path="/feedback" element={<FeedbackPage />} />
                 <Route path="/feedback-admin" element={<RequireNavAccess path="/feedback-admin"><FeedbackAdminPage /></RequireNavAccess>} />
                 <Route path="/notifications" element={<NotificationsPage />} />
+                <Route path="/student-app" element={<RequireNavAccess path="/student-app"><StudentAppPage /></RequireNavAccess>} />
+                <Route path="/ojt" element={<MyOjtPage />} />
+                <Route path="/ojt/monitoring" element={<RequireNavAccess path="/ojt/monitoring"><OjtMonitoringPage /></RequireNavAccess>} />
+                <Route path="/ojt/setup" element={<RequireNavAccess path="/ojt/setup"><OjtSetupPage /></RequireNavAccess>} />
+                <Route path="/clearance" element={<MyClearancePage />} />
+                <Route path="/clearance/requests" element={<RequireNavAccess path="/clearance/requests"><ClearanceRequestsPage /></RequireNavAccess>} />
+                <Route path="/clearance/queue" element={<RequireNavAccess path="/clearance/queue"><SigningQueuePage /></RequireNavAccess>} />
+                <Route path="/clearance/overview" element={<RequireNavAccess path="/clearance/overview"><ClearanceOverviewPage /></RequireNavAccess>} />
+                <Route path="/clearance/setup" element={<RequireNavAccess path="/clearance/setup"><ClearanceSetupPage /></RequireNavAccess>} />
                 {allNavItems()
                     .filter(item => !builtRoutes.has(item.to))
                     .map(item => (

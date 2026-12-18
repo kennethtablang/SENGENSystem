@@ -23,12 +23,17 @@ export function listMyFeedback() {
 
 /* Screenshots sit behind the bearer token, so an <img src> cannot fetch them directly; this pulls
    the bytes and hands back an object URL. The caller revokes it. */
-export async function fetchScreenshotUrl(id) {
+export async function fetchScreenshot(id) {
     const response = await fetch(`/api/feedback/${id}/screenshot`, {
         headers: { Authorization: `Bearer ${getToken()}` }
     });
     if (!response.ok) return null;
-    return URL.createObjectURL(await response.blob());
+    return response.blob();
+}
+
+export async function fetchScreenshotUrl(id) {
+    const blob = await fetchScreenshot(id);
+    return blob && URL.createObjectURL(blob);
 }
 
 export function listFeedback({ status, kind, ...page } = {}) {

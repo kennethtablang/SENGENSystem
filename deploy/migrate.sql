@@ -2807,3 +2807,1282 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128045250_AddDocumentSubmittedOn'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [RegistrationDocuments] ADD [SubmittedOn] date NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128045250_AddDocumentSubmittedOn'
+)
+BEGIN
+    EXEC(N'    UPDATE RegistrationDocuments
+    SET SubmittedOn = CAST(DATEADD(HOUR, 8, UpdatedAtUtc) AS date)
+    WHERE Status <> ''NotSubmitted'' AND UpdatedAtUtc IS NOT NULL AND SubmittedOn IS NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128045250_AddDocumentSubmittedOn'
+)
+BEGIN
+    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261128045250_AddDocumentSubmittedOn'', N''10.0.9'');');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128053355_AddUserAvatar'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [Users] ADD [AvatarUpdatedAtUtc] datetime2 NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128053355_AddUserAvatar'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [UserAvatars] (
+        [UserId] uniqueidentifier NOT NULL,
+        [Content] varbinary(max) NOT NULL,
+        [ContentType] nvarchar(20) NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_UserAvatars] PRIMARY KEY ([UserId]),
+        CONSTRAINT [FK_UserAvatars_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128053355_AddUserAvatar'
+)
+BEGIN
+    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261128053355_AddUserAvatar'', N''10.0.9'');');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203133832_AddUserSessionVersion'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [Users] ADD [SessionVersion] int NOT NULL DEFAULT 0;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203133832_AddUserSessionVersion'
+)
+BEGIN
+    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261203133832_AddUserSessionVersion'', N''10.0.9'');');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214073154_AddFeedbackReports'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [FeedbackReports] (
+        [Id] uniqueidentifier NOT NULL,
+        [Reference] nvarchar(12) NOT NULL,
+        [Kind] nvarchar(20) NOT NULL,
+        [Severity] nvarchar(20) NULL,
+        [Status] nvarchar(20) NOT NULL,
+        [Title] nvarchar(150) NOT NULL,
+        [Description] nvarchar(4000) NOT NULL,
+        [PagePath] nvarchar(200) NULL,
+        [BrowserInfo] nvarchar(300) NULL,
+        [ReporterUserId] uniqueidentifier NOT NULL,
+        [ReporterName] nvarchar(201) NOT NULL,
+        [ReporterEmail] nvarchar(256) NOT NULL,
+        [ReporterRole] nvarchar(30) NOT NULL,
+        [ResponseToReporter] nvarchar(2000) NULL,
+        [InternalNote] nvarchar(2000) NULL,
+        [HandledBy] nvarchar(201) NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        [ClosedAtUtc] datetime2 NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_FeedbackReports] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_FeedbackReports_Users_ReporterUserId] FOREIGN KEY ([ReporterUserId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214073154_AddFeedbackReports'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [FeedbackScreenshots] (
+        [FeedbackReportId] uniqueidentifier NOT NULL,
+        [Content] varbinary(max) NOT NULL,
+        [ContentType] nvarchar(30) NOT NULL,
+        CONSTRAINT [PK_FeedbackScreenshots] PRIMARY KEY ([FeedbackReportId]),
+        CONSTRAINT [FK_FeedbackScreenshots_FeedbackReports_FeedbackReportId] FOREIGN KEY ([FeedbackReportId]) REFERENCES [FeedbackReports] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214073154_AddFeedbackReports'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_FeedbackReports_Reference] ON [FeedbackReports] ([Reference]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214073154_AddFeedbackReports'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_FeedbackReports_ReporterUserId_CreatedAtUtc] ON [FeedbackReports] ([ReporterUserId], [CreatedAtUtc]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214073154_AddFeedbackReports'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_FeedbackReports_Status_CreatedAtUtc] ON [FeedbackReports] ([Status], [CreatedAtUtc]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214073154_AddFeedbackReports'
+)
+BEGIN
+    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261214073154_AddFeedbackReports'', N''10.0.9'');');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [Subjects] ADD [IsInternship] bit NOT NULL DEFAULT CAST(0 AS bit);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    UPDATE [Subjects] SET [IsInternship] = 1 WHERE [Title] LIKE ''%internship%'' OR [Title] LIKE ''%practicum%'' OR [Title] LIKE ''%on-the-job%'' OR [Title] LIKE ''%on the job%'' OR [Code] LIKE ''%OJT%'';');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [ClearanceNoteTemplates] (
+        [Id] uniqueidentifier NOT NULL,
+        [OfficeId] uniqueidentifier NOT NULL,
+        [Title] nvarchar(100) NOT NULL,
+        [Message] nvarchar(2000) NOT NULL,
+        [CreatedByUserId] uniqueidentifier NOT NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_ClearanceNoteTemplates] PRIMARY KEY ([Id])
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [ClearanceOffices] (
+        [Id] uniqueidentifier NOT NULL,
+        [Name] nvarchar(100) NOT NULL,
+        [Kind] nvarchar(20) NOT NULL,
+        [SignOrder] int NOT NULL,
+        [IsActive] bit NOT NULL,
+        CONSTRAINT [PK_ClearanceOffices] PRIMARY KEY ([Id])
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [ClearancePeriods] (
+        [Id] uniqueidentifier NOT NULL,
+        [SemesterId] uniqueidentifier NOT NULL,
+        [OpenDate] date NOT NULL,
+        [CloseDate] date NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_ClearancePeriods] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_ClearancePeriods_Dates] CHECK ([CloseDate] >= [OpenDate]),
+        CONSTRAINT [FK_ClearancePeriods_Semesters_SemesterId] FOREIGN KEY ([SemesterId]) REFERENCES [Semesters] ([Id]) ON DELETE NO ACTION
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [HostEstablishments] (
+        [Id] uniqueidentifier NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Address] nvarchar(300) NOT NULL,
+        [HeadName] nvarchar(150) NOT NULL,
+        [HeadTitle] nvarchar(100) NOT NULL,
+        [ContactNo] nvarchar(40) NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_HostEstablishments] PRIMARY KEY ([Id])
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [OjtRequirements] (
+        [Id] uniqueidentifier NOT NULL,
+        [Program] nvarchar(10) NOT NULL,
+        [SemesterId] uniqueidentifier NOT NULL,
+        [RequiredHours] int NOT NULL,
+        [MaxHoursPerDay] int NOT NULL,
+        [SetByUserId] uniqueidentifier NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_OjtRequirements] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_OjtRequirements_Hours] CHECK ([RequiredHours] > 0 AND [MaxHoursPerDay] > 0 AND [MaxHoursPerDay] <= 24),
+        CONSTRAINT [FK_OjtRequirements_Semesters_SemesterId] FOREIGN KEY ([SemesterId]) REFERENCES [Semesters] ([Id]) ON DELETE NO ACTION
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [ResumeProfiles] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentRegistrationId] uniqueidentifier NOT NULL,
+        [Objective] nvarchar(1000) NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_ResumeProfiles] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ResumeProfiles_StudentRegistrations_StudentRegistrationId] FOREIGN KEY ([StudentRegistrationId]) REFERENCES [StudentRegistrations] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [StoredFiles] (
+        [Id] uniqueidentifier NOT NULL,
+        [FileName] nvarchar(200) NOT NULL,
+        [ContentType] nvarchar(40) NOT NULL,
+        [SizeBytes] bigint NOT NULL,
+        [Content] varbinary(max) NOT NULL,
+        [UploadedByUserId] uniqueidentifier NOT NULL,
+        [UploadedAtUtc] datetime2 NOT NULL,
+        [IsSensitive] bit NOT NULL,
+        CONSTRAINT [PK_StoredFiles] PRIMARY KEY ([Id])
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [StudentOjts] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentRegistrationId] uniqueidentifier NOT NULL,
+        [SemesterId] uniqueidentifier NOT NULL,
+        [RequiredHours] int NOT NULL,
+        [Status] nvarchar(20) NOT NULL,
+        [CompletedAtUtc] datetime2 NULL,
+        [CompletedByUserId] uniqueidentifier NULL,
+        [FinalGrade] nvarchar(10) NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_StudentOjts] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_StudentOjts_Semesters_SemesterId] FOREIGN KEY ([SemesterId]) REFERENCES [Semesters] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_StudentOjts_StudentRegistrations_StudentRegistrationId] FOREIGN KEY ([StudentRegistrationId]) REFERENCES [StudentRegistrations] ([Id]) ON DELETE NO ACTION
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [ClearanceSignatories] (
+        [Id] uniqueidentifier NOT NULL,
+        [OfficeId] uniqueidentifier NOT NULL,
+        [UserId] uniqueidentifier NOT NULL,
+        [ValidFrom] date NULL,
+        [ValidTo] date NULL,
+        [IsSubstitute] bit NOT NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_ClearanceSignatories] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_ClearanceSignatories_Dates] CHECK ([ValidTo] IS NULL OR [ValidFrom] IS NULL OR [ValidTo] >= [ValidFrom]),
+        CONSTRAINT [FK_ClearanceSignatories_ClearanceOffices_OfficeId] FOREIGN KEY ([OfficeId]) REFERENCES [ClearanceOffices] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_ClearanceSignatories_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [Deficiencies] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentRegistrationId] uniqueidentifier NOT NULL,
+        [OfficeId] uniqueidentifier NOT NULL,
+        [SemesterId] uniqueidentifier NOT NULL,
+        [Category] nvarchar(100) NOT NULL,
+        [Details] nvarchar(2000) NOT NULL,
+        [Amount] decimal(12,2) NULL,
+        [DueDate] date NULL,
+        [HowToSettle] nvarchar(1000) NULL,
+        [Status] nvarchar(20) NOT NULL,
+        [Source] nvarchar(10) NOT NULL,
+        [ProofFileId] uniqueidentifier NULL,
+        [ProofNote] nvarchar(1000) NULL,
+        [ProofSubmittedAtUtc] datetime2 NULL,
+        [ReviewRemarks] nvarchar(1000) NULL,
+        [CreatedByUserId] uniqueidentifier NOT NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        [ResolvedByUserId] uniqueidentifier NULL,
+        [ResolvedAtUtc] datetime2 NULL,
+        CONSTRAINT [PK_Deficiencies] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_Deficiencies_Amount] CHECK ([Amount] IS NULL OR [Amount] >= 0),
+        CONSTRAINT [FK_Deficiencies_ClearanceOffices_OfficeId] FOREIGN KEY ([OfficeId]) REFERENCES [ClearanceOffices] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Deficiencies_StudentRegistrations_StudentRegistrationId] FOREIGN KEY ([StudentRegistrationId]) REFERENCES [StudentRegistrations] ([Id]) ON DELETE NO ACTION
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [Clearances] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentRegistrationId] uniqueidentifier NOT NULL,
+        [PeriodId] uniqueidentifier NOT NULL,
+        [Status] nvarchar(20) NOT NULL,
+        [RequestedAtUtc] datetime2 NOT NULL,
+        [DecidedByUserId] uniqueidentifier NULL,
+        [DecidedAtUtc] datetime2 NULL,
+        [DeclineReason] nvarchar(1000) NULL,
+        [CompletedAtUtc] datetime2 NULL,
+        [CompletedByUserId] uniqueidentifier NULL,
+        [IsLate] bit NOT NULL,
+        CONSTRAINT [PK_Clearances] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Clearances_ClearancePeriods_PeriodId] FOREIGN KEY ([PeriodId]) REFERENCES [ClearancePeriods] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Clearances_StudentRegistrations_StudentRegistrationId] FOREIGN KEY ([StudentRegistrationId]) REFERENCES [StudentRegistrations] ([Id]) ON DELETE NO ACTION
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [ResumeItems] (
+        [Id] uniqueidentifier NOT NULL,
+        [ResumeProfileId] uniqueidentifier NOT NULL,
+        [Section] nvarchar(20) NOT NULL,
+        [Title] nvarchar(200) NOT NULL,
+        [Details] nvarchar(1000) NOT NULL,
+        [DateFrom] date NULL,
+        [DateTo] date NULL,
+        [SortOrder] int NOT NULL,
+        CONSTRAINT [PK_ResumeItems] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_ResumeItems_Dates] CHECK ([DateTo] IS NULL OR [DateFrom] IS NULL OR [DateTo] >= [DateFrom]),
+        CONSTRAINT [FK_ResumeItems_ResumeProfiles_ResumeProfileId] FOREIGN KEY ([ResumeProfileId]) REFERENCES [ResumeProfiles] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [OjtPlacements] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentOjtId] uniqueidentifier NOT NULL,
+        [PlacementNo] int NOT NULL,
+        [HostEstablishmentId] uniqueidentifier NOT NULL,
+        [SupervisorName] nvarchar(150) NOT NULL,
+        [SupervisorContact] nvarchar(40) NOT NULL,
+        [EstablishmentStatus] nvarchar(20) NOT NULL,
+        [EstablishmentRemarks] nvarchar(1000) NULL,
+        [EstablishmentSubmittedAtUtc] datetime2 NULL,
+        [Status] nvarchar(20) NOT NULL,
+        [MarkedReadyByUserId] uniqueidentifier NULL,
+        [MarkedReadyAtUtc] datetime2 NULL,
+        [StartDate] date NULL,
+        [EndDate] date NULL,
+        [MoaStatus] nvarchar(30) NOT NULL,
+        [MoaNo] nvarchar(30) NULL,
+        [MoaHteName] nvarchar(200) NULL,
+        [MoaHteAddress] nvarchar(300) NULL,
+        [MoaHeadName] nvarchar(150) NULL,
+        [MoaHeadTitle] nvarchar(100) NULL,
+        [MoaGeneratedByUserId] uniqueidentifier NULL,
+        [MoaGeneratedAtUtc] datetime2 NULL,
+        [MoaReleasedAtUtc] datetime2 NULL,
+        [MoaSignedOn] date NULL,
+        [MoaSignedFileId] uniqueidentifier NULL,
+        [TerminationRequestReason] nvarchar(1000) NULL,
+        [TerminationRequestedAtUtc] datetime2 NULL,
+        [TerminationRequestRemarks] nvarchar(1000) NULL,
+        [TerminationReason] nvarchar(30) NULL,
+        [TerminationDetails] nvarchar(2000) NULL,
+        [LastDutyDate] date NULL,
+        [TerminatedByUserId] uniqueidentifier NULL,
+        [TerminatedAtUtc] datetime2 NULL,
+        [TerminationFileId] uniqueidentifier NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_OjtPlacements] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_OjtPlacements_LastDuty] CHECK ([LastDutyDate] IS NULL OR [StartDate] IS NULL OR [LastDutyDate] >= [StartDate]),
+        CONSTRAINT [FK_OjtPlacements_HostEstablishments_HostEstablishmentId] FOREIGN KEY ([HostEstablishmentId]) REFERENCES [HostEstablishments] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_OjtPlacements_StudentOjts_StudentOjtId] FOREIGN KEY ([StudentOjtId]) REFERENCES [StudentOjts] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [PromissoryNotes] (
+        [Id] uniqueidentifier NOT NULL,
+        [DeficiencyId] uniqueidentifier NOT NULL,
+        [Amount] decimal(12,2) NOT NULL,
+        [DueDate] date NOT NULL,
+        [ApprovedByUserId] uniqueidentifier NOT NULL,
+        [ApprovedByName] nvarchar(201) NOT NULL,
+        [FileId] uniqueidentifier NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_PromissoryNotes] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_PromissoryNotes_Deficiencies_DeficiencyId] FOREIGN KEY ([DeficiencyId]) REFERENCES [Deficiencies] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [ClearanceCertificates] (
+        [Id] uniqueidentifier NOT NULL,
+        [ClearanceId] uniqueidentifier NOT NULL,
+        [ReferenceNo] nvarchar(30) NOT NULL,
+        [IssuedAtUtc] datetime2 NOT NULL,
+        [RevokedAtUtc] datetime2 NULL,
+        [RevokeReason] nvarchar(1000) NULL,
+        [RevokedByUserId] uniqueidentifier NULL,
+        CONSTRAINT [PK_ClearanceCertificates] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ClearanceCertificates_Clearances_ClearanceId] FOREIGN KEY ([ClearanceId]) REFERENCES [Clearances] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [ClearanceItems] (
+        [Id] uniqueidentifier NOT NULL,
+        [ClearanceId] uniqueidentifier NOT NULL,
+        [OfficeId] uniqueidentifier NOT NULL,
+        [SignOrder] int NOT NULL,
+        [Status] nvarchar(20) NOT NULL,
+        [SignedByUserId] uniqueidentifier NULL,
+        [SignedByName] nvarchar(201) NULL,
+        [SignedAtUtc] datetime2 NULL,
+        [WaiveReason] nvarchar(1000) NULL,
+        [WaivedByUserId] uniqueidentifier NULL,
+        CONSTRAINT [PK_ClearanceItems] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ClearanceItems_ClearanceOffices_OfficeId] FOREIGN KEY ([OfficeId]) REFERENCES [ClearanceOffices] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ClearanceItems_Clearances_ClearanceId] FOREIGN KEY ([ClearanceId]) REFERENCES [Clearances] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [DutyDays] (
+        [Id] uniqueidentifier NOT NULL,
+        [PlacementId] uniqueidentifier NOT NULL,
+        [WorkDate] date NOT NULL,
+        [Status] nvarchar(20) NOT NULL,
+        [SubmittedAtUtc] datetime2 NULL,
+        [ApprovedMinutes] int NOT NULL,
+        [ReviewedByUserId] uniqueidentifier NULL,
+        [ReviewedAtUtc] datetime2 NULL,
+        [Remarks] nvarchar(1000) NULL,
+        [Activities] nvarchar(4000) NULL,
+        [Reflection] nvarchar(4000) NULL,
+        [JournalUpdatedAtUtc] datetime2 NULL,
+        CONSTRAINT [PK_DutyDays] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_DutyDays_OjtPlacements_PlacementId] FOREIGN KEY ([PlacementId]) REFERENCES [OjtPlacements] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [OjtDocuments] (
+        [Id] uniqueidentifier NOT NULL,
+        [PlacementId] uniqueidentifier NOT NULL,
+        [Type] nvarchar(30) NOT NULL,
+        [CoverMonth] nvarchar(7) NULL,
+        [FileId] uniqueidentifier NOT NULL,
+        [UploadedByUserId] uniqueidentifier NOT NULL,
+        [UploadedAtUtc] datetime2 NOT NULL,
+        [Remarks] nvarchar(500) NULL,
+        CONSTRAINT [PK_OjtDocuments] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_OjtDocuments_OjtPlacements_PlacementId] FOREIGN KEY ([PlacementId]) REFERENCES [OjtPlacements] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [SigningRequests] (
+        [Id] uniqueidentifier NOT NULL,
+        [ItemId] uniqueidentifier NOT NULL,
+        [OfficeId] uniqueidentifier NOT NULL,
+        [PeriodId] uniqueidentifier NOT NULL,
+        [QueueNo] int NOT NULL,
+        [Status] nvarchar(20) NOT NULL,
+        [RequestedAtUtc] datetime2 NOT NULL,
+        [OpenedByUserId] uniqueidentifier NULL,
+        [OpenedByName] nvarchar(201) NULL,
+        [OpenedAtUtc] datetime2 NULL,
+        [ClosedAtUtc] datetime2 NULL,
+        [HoldMessage] nvarchar(2000) NULL,
+        [HoldDueDate] date NULL,
+        [HoldWrittenByUserId] uniqueidentifier NULL,
+        [HoldEmailId] uniqueidentifier NULL,
+        CONSTRAINT [PK_SigningRequests] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_SigningRequests_ClearanceItems_ItemId] FOREIGN KEY ([ItemId]) REFERENCES [ClearanceItems] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [DtrPunches] (
+        [Id] uniqueidentifier NOT NULL,
+        [DutyDayId] uniqueidentifier NOT NULL,
+        [TimeInUtc] datetime2 NOT NULL,
+        [TimeOutUtc] datetime2 NULL,
+        [IsManual] bit NOT NULL,
+        [ManualReason] nvarchar(300) NULL,
+        CONSTRAINT [PK_DtrPunches] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_DtrPunches_ManualReason] CHECK ([IsManual] = 0 OR [ManualReason] IS NOT NULL),
+        CONSTRAINT [CK_DtrPunches_Order] CHECK ([TimeOutUtc] IS NULL OR [TimeOutUtc] > [TimeInUtc]),
+        CONSTRAINT [FK_DtrPunches_DutyDays_DutyDayId] FOREIGN KEY ([DutyDayId]) REFERENCES [DutyDays] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [JournalImages] (
+        [Id] uniqueidentifier NOT NULL,
+        [DutyDayId] uniqueidentifier NOT NULL,
+        [FileId] uniqueidentifier NOT NULL,
+        [Caption] nvarchar(300) NOT NULL,
+        [SortOrder] int NOT NULL,
+        CONSTRAINT [PK_JournalImages] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_JournalImages_DutyDays_DutyDayId] FOREIGN KEY ([DutyDayId]) REFERENCES [DutyDays] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_ClearanceCertificates_ClearanceId] ON [ClearanceCertificates] ([ClearanceId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_ClearanceCertificates_ReferenceNo] ON [ClearanceCertificates] ([ReferenceNo]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_ClearanceItems_ClearanceId_OfficeId] ON [ClearanceItems] ([ClearanceId], [OfficeId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_ClearanceItems_OfficeId] ON [ClearanceItems] ([OfficeId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_ClearanceNoteTemplates_OfficeId] ON [ClearanceNoteTemplates] ([OfficeId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_ClearanceOffices_Name] ON [ClearanceOffices] ([Name]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_ClearancePeriods_SemesterId] ON [ClearancePeriods] ([SemesterId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_Clearances_PeriodId] ON [Clearances] ([PeriodId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_Clearances_Status] ON [Clearances] ([Status]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_Clearances_StudentRegistrationId_PeriodId] ON [Clearances] ([StudentRegistrationId], [PeriodId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_ClearanceSignatories_OfficeId] ON [ClearanceSignatories] ([OfficeId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_ClearanceSignatories_UserId] ON [ClearanceSignatories] ([UserId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_Deficiencies_OfficeId] ON [Deficiencies] ([OfficeId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_Deficiencies_StudentRegistrationId_SemesterId_OfficeId] ON [Deficiencies] ([StudentRegistrationId], [SemesterId], [OfficeId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_DtrPunches_DutyDayId] ON [DtrPunches] ([DutyDayId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_DutyDays_PlacementId_WorkDate] ON [DutyDays] ([PlacementId], [WorkDate]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_DutyDays_Status] ON [DutyDays] ([Status]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_HostEstablishments_Name_Address] ON [HostEstablishments] ([Name], [Address]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_JournalImages_DutyDayId] ON [JournalImages] ([DutyDayId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_OjtDocuments_PlacementId_Type] ON [OjtDocuments] ([PlacementId], [Type]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_OjtPlacements_HostEstablishmentId] ON [OjtPlacements] ([HostEstablishmentId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_OjtPlacements_MoaNo] ON [OjtPlacements] ([MoaNo]) WHERE [MoaNo] IS NOT NULL'');');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_OjtPlacements_OneLive] ON [OjtPlacements] ([StudentOjtId]) WHERE [Status] IN (''''Preparing'''',''''Ready'''')'');');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_OjtPlacements_StudentOjtId_PlacementNo] ON [OjtPlacements] ([StudentOjtId], [PlacementNo]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_OjtRequirements_Program_SemesterId] ON [OjtRequirements] ([Program], [SemesterId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_OjtRequirements_SemesterId] ON [OjtRequirements] ([SemesterId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_PromissoryNotes_DeficiencyId] ON [PromissoryNotes] ([DeficiencyId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_ResumeItems_ResumeProfileId] ON [ResumeItems] ([ResumeProfileId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_ResumeProfiles_StudentRegistrationId] ON [ResumeProfiles] ([StudentRegistrationId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_SigningRequests_OfficeId_PeriodId_QueueNo] ON [SigningRequests] ([OfficeId], [PeriodId], [QueueNo]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_SigningRequests_OneOpen] ON [SigningRequests] ([ItemId]) WHERE [Status] IN (''''Waiting'''',''''BeingChecked'''')'');');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_StudentOjts_SemesterId] ON [StudentOjts] ([SemesterId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_StudentOjts_StudentRegistrationId_SemesterId] ON [StudentOjts] ([StudentRegistrationId], [SemesterId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
+)
+BEGIN
+    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261217034033_AddOjtAndClearance'', N''10.0.9'');');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217035813_OjtPlacementAgencyDetails'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [HteContactNo] nvarchar(40) NOT NULL DEFAULT N'''';');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217035813_OjtPlacementAgencyDetails'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [HteHeadName] nvarchar(150) NOT NULL DEFAULT N'''';');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217035813_OjtPlacementAgencyDetails'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [HteHeadTitle] nvarchar(100) NOT NULL DEFAULT N'''';');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217035813_OjtPlacementAgencyDetails'
+)
+BEGIN
+    EXEC(N'    UPDATE p SET p.[HteHeadName] = h.[HeadName], p.[HteHeadTitle] = h.[HeadTitle], p.[HteContactNo] = h.[ContactNo] FROM [OjtPlacements] p JOIN [HostEstablishments] h ON h.[Id] = p.[HostEstablishmentId];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217035813_OjtPlacementAgencyDetails'
+)
+BEGIN
+    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261217035813_OjtPlacementAgencyDetails'', N''10.0.9'');');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217043039_OjtMoaTemplate'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaTemplateText] nvarchar(max) NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217043039_OjtMoaTemplate'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [OjtTemplates] (
+        [Id] uniqueidentifier NOT NULL,
+        [Kind] nvarchar(20) NOT NULL,
+        [Text] nvarchar(max) NOT NULL,
+        [UpdatedByUserId] uniqueidentifier NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_OjtTemplates] PRIMARY KEY ([Id])
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217043039_OjtMoaTemplate'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_OjtTemplates_Kind] ON [OjtTemplates] ([Kind]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217043039_OjtMoaTemplate'
+)
+BEGIN
+    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261217043039_OjtMoaTemplate'', N''10.0.9'');');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218014904_OjtTimeLog'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [DtrLogEntries] (
+        [Id] uniqueidentifier NOT NULL,
+        [PlacementId] uniqueidentifier NOT NULL,
+        [WorkDate] date NOT NULL,
+        [PunchId] uniqueidentifier NOT NULL,
+        [Action] nvarchar(30) NOT NULL,
+        [AtUtc] datetime2 NOT NULL,
+        [BeforeInUtc] datetime2 NULL,
+        [BeforeOutUtc] datetime2 NULL,
+        [AfterInUtc] datetime2 NULL,
+        [AfterOutUtc] datetime2 NULL,
+        [Reason] nvarchar(300) NULL,
+        [ByUserId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_DtrLogEntries] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_DtrLogEntries_OjtPlacements_PlacementId] FOREIGN KEY ([PlacementId]) REFERENCES [OjtPlacements] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218014904_OjtTimeLog'
+)
+BEGIN
+    EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_DtrPunches_OneOpen] ON [DtrPunches] ([DutyDayId]) WHERE [TimeOutUtc] IS NULL'');');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218014904_OjtTimeLog'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_DtrLogEntries_PlacementId_WorkDate] ON [DtrLogEntries] ([PlacementId], [WorkDate]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218014904_OjtTimeLog'
+)
+BEGIN
+    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261218014904_OjtTimeLog'', N''10.0.9'');');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218064549_OjtDutySchedule'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [OjtDutyHours] (
+        [Id] uniqueidentifier NOT NULL,
+        [PlacementId] uniqueidentifier NOT NULL,
+        [Day] nvarchar(10) NOT NULL,
+        [StartMinutes] int NOT NULL,
+        [EndMinutes] int NOT NULL,
+        CONSTRAINT [PK_OjtDutyHours] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_OjtDutyHours_Minutes] CHECK ([StartMinutes] BETWEEN 0 AND 1439 AND [EndMinutes] BETWEEN 0 AND 1439),
+        CONSTRAINT [FK_OjtDutyHours_OjtPlacements_PlacementId] FOREIGN KEY ([PlacementId]) REFERENCES [OjtPlacements] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218064549_OjtDutySchedule'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_OjtDutyHours_PlacementId_Day] ON [OjtDutyHours] ([PlacementId], [Day]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218064549_OjtDutySchedule'
+)
+BEGIN
+    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261218064549_OjtDutySchedule'', N''10.0.9'');');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218082846_OjtPapers'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [Height] nvarchar(30) NOT NULL DEFAULT N'''';');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218082846_OjtPapers'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [JuniorHighAddress] nvarchar(300) NOT NULL DEFAULT N'''';');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218082846_OjtPapers'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [JuniorHighSchool] nvarchar(200) NOT NULL DEFAULT N'''';');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218082846_OjtPapers'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [JuniorHighYears] nvarchar(40) NOT NULL DEFAULT N'''';');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218082846_OjtPapers'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [PhotoFileId] uniqueidentifier NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218082846_OjtPapers'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [Religion] nvarchar(80) NOT NULL DEFAULT N'''';');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218082846_OjtPapers'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [SeniorHighAddress] nvarchar(300) NOT NULL DEFAULT N'''';');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218082846_OjtPapers'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [SeniorHighSchool] nvarchar(200) NOT NULL DEFAULT N'''';');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218082846_OjtPapers'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [SeniorHighStrand] nvarchar(150) NOT NULL DEFAULT N'''';');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218082846_OjtPapers'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [SeniorHighYears] nvarchar(40) NOT NULL DEFAULT N'''';');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218082846_OjtPapers'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [TertiaryYears] nvarchar(40) NOT NULL DEFAULT N'''';');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218082846_OjtPapers'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [Weight] nvarchar(30) NOT NULL DEFAULT N'''';');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218082846_OjtPapers'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaAcademicHead] nvarchar(150) NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218082846_OjtPapers'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaSchoolAddress] nvarchar(300) NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218082846_OjtPapers'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaSchoolAdministrator] nvarchar(150) NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218082846_OjtPapers'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaSigningPlace] nvarchar(150) NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218082846_OjtPapers'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [OjtPaperDetails] (
+        [Id] int NOT NULL,
+        [SchoolAddress] nvarchar(300) NOT NULL,
+        [SigningPlace] nvarchar(150) NOT NULL,
+        [SchoolAdministrator] nvarchar(150) NOT NULL,
+        [AcademicHead] nvarchar(150) NOT NULL,
+        [ProgramHeadItp] nvarchar(150) NOT NULL,
+        [ProgramHeadHrs] nvarchar(150) NOT NULL,
+        [ProgramHeadHra] nvarchar(150) NOT NULL,
+        [ContactNumber] nvarchar(60) NOT NULL,
+        [Email] nvarchar(150) NOT NULL,
+        [UsesLetterheadPaper] bit NOT NULL,
+        [UpdatedByUserId] uniqueidentifier NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_OjtPaperDetails] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_OjtPaperDetails_Singleton] CHECK ([Id] = 1)
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218082846_OjtPapers'
+)
+BEGIN
+    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261218082846_OjtPapers'', N''10.0.9'');');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218122728_AuditOldAndNewValues'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [AuditEntries] ADD [NewValue] nvarchar(1000) NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218122728_AuditOldAndNewValues'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [AuditEntries] ADD [OldValue] nvarchar(1000) NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218122728_AuditOldAndNewValues'
+)
+BEGIN
+    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261218122728_AuditOldAndNewValues'', N''10.0.9'');');
+END;
+
+COMMIT;
+GO
+

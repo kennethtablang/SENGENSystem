@@ -36,21 +36,23 @@
   </PropertyGroup>
 
   <ItemGroup Condition="Exists('$(ProductionSettingsFile)')">
-    <Content Include="$(ProductionSettingsFile)" Link="appsettings.Production.json"
-             CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="Never" />
+    <Content Include="$(ProductionSettingsFile)" Link="appsettings.Production.json" CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="Never" />
+  </ItemGroup>
+
+  <!-- The student app's releases (student-app\release.ps1 fills this folder). They go to the live
+       site with every publish; in development the server reads the folder where it is. -->
+  <ItemGroup>
+    <Content Include="..\app-releases\*.apk;..\app-releases\releases.json" Link="app-releases\%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="Never" />
   </ItemGroup>
 
   <!-- Refuse a Web Deploy publish that would leave the site unable to start. The deploy\ scripts
        check more (JWT key length, admin emails); this is the floor for the Visual Studio button. -->
-  <Target Name="RequireProductionSettings" BeforeTargets="Publish;MSDeployPublish"
-          Condition="'$(WebPublishMethod)' == 'MSDeploy'">
-    <Error Condition="!Exists('$(ProductionSettingsFile)')"
-           Text="deploy\appsettings.Production.json is missing. Copy deploy\appsettings.Production.example.json to it and fill it in before publishing." />
+  <Target Name="RequireProductionSettings" BeforeTargets="Publish;MSDeployPublish" Condition="'$(WebPublishMethod)' == 'MSDeploy'">
+    <Error Condition="!Exists('$(ProductionSettingsFile)')" Text="deploy\appsettings.Production.json is missing. Copy deploy\appsettings.Production.example.json to it and fill it in before publishing." />
     <PropertyGroup Condition="Exists('$(ProductionSettingsFile)')">
       <_ProductionSettingsText>$([System.IO.File]::ReadAllText('$(ProductionSettingsFile)'))</_ProductionSettingsText>
     </PropertyGroup>
-    <Error Condition="Exists('$(ProductionSettingsFile)') And ($(_ProductionSettingsText.Contains('SQLxxxx')) Or $(_ProductionSettingsText.Contains('db_xxxxx')) Or $(_ProductionSettingsText.Contains('YOUR-DATABASE-PASSWORD')) Or $(_ProductionSettingsText.Contains('PASTE-A-LONG-RANDOM')) Or $(_ProductionSettingsText.Contains('GMAIL-APP-PASSWORD')))"
-           Text="deploy\appsettings.Production.json still has placeholders from the example file. Fill them in before publishing." />
+    <Error Condition="Exists('$(ProductionSettingsFile)') And ($(_ProductionSettingsText.Contains('SQLxxxx')) Or $(_ProductionSettingsText.Contains('db_xxxxx')) Or $(_ProductionSettingsText.Contains('YOUR-DATABASE-PASSWORD')) Or $(_ProductionSettingsText.Contains('PASTE-A-LONG-RANDOM')) Or $(_ProductionSettingsText.Contains('PASTE-32-RANDOM-BYTES')) Or $(_ProductionSettingsText.Contains('GMAIL-APP-PASSWORD')))" Text="deploy\appsettings.Production.json still has placeholders from the example file. Fill them in before publishing." />
   </Target>
 
   <ItemGroup>
@@ -66,6 +68,7 @@
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.9" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.9" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
     <PackageReference Include="QuestPDF" Version="2026.7.1" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.2.3" />
     <!-- Not used directly: pins the transitive copy Microsoft.Data.SqlClient 6.1.1 pulls in (9.0.4),
@@ -83,8 +86,7 @@
          `-p:BuildClient=false` to skip it; the CI workflow does exactly that, and builds the client
          in its own job where npm actually belongs. The default is unchanged, so nothing about the
          local F5 experience moves. -->
-    <ProjectReference Include="..\sengensystem.client\sengensystem.client.esproj"
-                      Condition="'$(BuildClient)' != 'false'">
+    <ProjectReference Include="..\sengensystem.client\sengensystem.client.esproj" Condition="'$(BuildClient)' != 'false'">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
   </ItemGroup>

@@ -16,6 +16,7 @@ const roleLabels = {
     Student: 'Student',
     FacultyMember: 'Faculty Member',
     AdmissionOfficer: 'Admission Officer',
+    Cashier: 'Cashier',
     Registrar: 'Registrar',
     AcademicHead: 'Academic Head',
     SchoolAdmin: 'School Admin',

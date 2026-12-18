@@ -5,6 +5,7 @@ using SENGENSystem.Server.Common.Auth;
 using SENGENSystem.Server.Common.Notifications;
 using SENGENSystem.Server.Common.Persistence;
 using SENGENSystem.Server.Domain;
+using SENGENSystem.Server.Features.StudentApp;
 
 namespace SENGENSystem.Server.Features.Auth.Login
 {
@@ -27,6 +28,7 @@ namespace SENGENSystem.Server.Features.Auth.Login
 
         private static async Task<IResult> HandleAsync(
             LoginRequest request,
+            HttpRequest http,
             AppDbContext db,
             IPasswordHasher<User> passwordHasher,
             JwtTokenService tokenService,
@@ -102,6 +104,16 @@ namespace SENGENSystem.Server.Features.Auth.Login
             if (result == PasswordVerificationResult.SuccessRehashNeeded)
             {
                 user.PasswordHash = passwordHasher.HashPassword(user, request.Password);
+            }
+
+            // The installed student app is for students only. Said after the password is verified, so
+            // it tells a guesser nothing about whose account this is.
+            if (StudentAppEndpoints.Refuses(http, user))
+            {
+                audit.RecordFor(user, AuditAction.LoginFailed,
+                    "Sign-in refused — a staff account was used in the student app.", "User", user.Id.ToString());
+                await db.SaveChangesAsync(cancellationToken);
+                return Results.Json(new { message = StudentAppEndpoints.StudentsOnly }, statusCode: StatusCodes.Status403Forbidden);
             }
 
             // Password is correct. If the account uses two-factor auth, do NOT issue the JWT yet —

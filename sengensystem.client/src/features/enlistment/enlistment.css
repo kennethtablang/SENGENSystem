@@ -386,3 +386,6 @@
   white-space: normal;
 }
 
+
+/* A class that meets during the student's OJT duty hours: a warning, not a refusal. */
+.enl-ojt-overlap { display: block; margin: 0.3rem 0 0; max-width: 26rem; font-size: 0.78rem; line-height: 1.4; color: var(--down); white-space: normal; }

@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The SEN-GEN student app for Android. Build releases with release.ps1, not by hand: it numbers,
+       signs and checks the APK and adds it to app-releases\. See README.md. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>29</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>SenGen.StudentApp</RootNamespace>
+    <AssemblyName>SENGEN.StudentApp</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The manifest targets Android 16 (36), the version the app is tested on. -->
+    <NoWarn>$(NoWarn);XA4211</NoWarn>
+
+    <!-- Never change the id: Android would treat the result as a different app. -->
+    <ApplicationId>ph.sengen.student</ApplicationId>
+    <ApplicationTitle>SEN-GEN</ApplicationTitle>
+    <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <RuntimeIdentifiers Condition="'$(RuntimeIdentifiers)' == ''">android-arm64;android-arm</RuntimeIdentifiers>
+
+    <!-- The SEN-GEN site the app opens and gets its updates from. When the school's own address is
+         ready, change it here and make a release while the old address still works: installed apps
+         get the new address from that update. -->
+    <ServerUrl Condition="'$(ServerUrl)' == ''">https://kenneth3224-002-site1.ktempurl.com</ServerUrl>
+    <!-- Plain http is only for trying the app against a server on this computer. -->
+    <AllowHttp>false</AllowHttp>
+    <AllowHttp Condition="$(ServerUrl.StartsWith('http://'))">true</AllowHttp>
+    <AndroidManifestPlaceholders>allowHttp=$(AllowHttp)</AndroidManifestPlaceholders>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="ServerUrl" Value="$(ServerUrl)" />
+    <ProguardConfiguration Include="proguard.cfg" />
+  </ItemGroup>
+
+</Project>

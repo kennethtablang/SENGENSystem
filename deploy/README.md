@@ -40,6 +40,7 @@ password from a server, so:
 |---|---|
 | `DefaultConnection` | The **server, database, user, password** from Step 1 |
 | `Jwt:Key` | Any long random text, 40+ characters (a password manager can generate one). Keep it secret |
+| `Files:EncryptionKey` | 32 random bytes in Base64 (command in `deploymentplan.md` §5). Encrypts uploaded medical certificates. **Back it up with the database** — without it, restored certificates cannot be opened. Without it set, medical certificates cannot be uploaded |
 | `SuperAdminEmail` / `SuperAdminPassword` | The Super Admin's real email, and a strong password |
 | `AdminEmail` / `AdminPassword` | The School Admin's real email, and a strong password |
 | `Email:Password` | The Gmail app password from Step 2 |
@@ -172,6 +173,15 @@ If all five work, the system is live.
 Database changes apply automatically on the next start.
 
 ---
+
+## The student app
+
+The Android app students install is published together with the site: every method above also sends the
+`app-releases\` folder. Students download the app at `https://<your-site>/get-app`, and installed copies
+update themselves from the same folder.
+
+To release a new version, run `.\student-app\release.ps1` first (see
+[app-releases/README.md](../app-releases/README.md)), then publish the site.
 
 ## If something goes wrong
 
