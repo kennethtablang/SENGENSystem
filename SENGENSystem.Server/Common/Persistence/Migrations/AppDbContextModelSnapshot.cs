@@ -413,10 +413,51 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                     b.ToTable("ClearanceOffices");
                 });
 
+            modelBuilder.Entity("SENGENSystem.Server.Domain.ClearanceOverride", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("GrantedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("GrantedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("GrantedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("SemesterId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("StudentRegistrationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentRegistrationId");
+
+                    b.HasIndex("SemesterId", "StudentRegistrationId")
+                        .IsUnique();
+
+                    b.ToTable("ClearanceOverrides");
+                });
+
             modelBuilder.Entity("SENGENSystem.Server.Domain.ClearancePeriod", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClearanceTypeId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateOnly>("CloseDate")
@@ -433,7 +474,9 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SemesterId")
+                    b.HasIndex("ClearanceTypeId");
+
+                    b.HasIndex("SemesterId", "ClearanceTypeId")
                         .IsUnique();
 
                     b.ToTable("ClearancePeriods", t =>
@@ -476,6 +519,51 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_ClearanceSignatories_Dates", "[ValidTo] IS NULL OR [ValidFrom] IS NULL OR [ValidTo] >= [ValidFrom]");
                         });
+                });
+
+            modelBuilder.Entity("SENGENSystem.Server.Domain.ClearanceType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("ClearanceTypes");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("c1ea0000-0000-4000-8000-000000000001"),
+                            IsActive = true,
+                            Name = "Semester clearance"
+                        });
+                });
+
+            modelBuilder.Entity("SENGENSystem.Server.Domain.ClearanceTypeOffice", b =>
+                {
+                    b.Property<Guid>("ClearanceTypeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OfficeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("ClearanceTypeId", "OfficeId");
+
+                    b.HasIndex("OfficeId");
+
+                    b.ToTable("ClearanceTypeOffices");
                 });
 
             modelBuilder.Entity("SENGENSystem.Server.Domain.Curriculum", b =>
@@ -969,6 +1057,131 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                     b.ToTable("FeedbackScreenshots");
                 });
 
+            modelBuilder.Entity("SENGENSystem.Server.Domain.FileBackup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ClearedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("DownloadStartedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DownloadedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DownloadedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("FileCount")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("HasMedical")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsAutomatic")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<DateTime?>("RemoveAfterUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("nvarchar(15)");
+
+                    b.Property<int>("StudentCount")
+                        .HasColumnType("int");
+
+                    b.Property<long>("TotalBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("ZipBytes")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("FileBackups");
+                });
+
+            modelBuilder.Entity("SENGENSystem.Server.Domain.FileBackupItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BackupId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Program")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Section")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StudentName")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("StudentNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Term")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BackupId");
+
+                    b.HasIndex("FileId")
+                        .IsUnique();
+
+                    b.ToTable("FileBackupItems");
+                });
+
             modelBuilder.Entity("SENGENSystem.Server.Domain.HostEstablishment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1272,6 +1485,9 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<bool>("MoaFromAgency")
+                        .HasColumnType("bit");
+
                     b.Property<DateTime?>("MoaGeneratedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -1301,6 +1517,10 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                     b.Property<DateTime?>("MoaReleasedAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("MoaRemarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("MoaSchoolAddress")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
@@ -1326,6 +1546,19 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
 
                     b.Property<string>("MoaTemplateText")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("MoaTermsAcceptedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("MoaTermsAcceptedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("MoaTermsAcceptedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("MoaTermsFileId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("PlacementNo")
                         .HasColumnType("int");
@@ -2094,6 +2327,9 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("ArchivedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<byte[]>("Content")
                         .IsRequired()
                         .HasColumnType("varbinary(max)");
@@ -2719,6 +2955,29 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("int");
 
+                    b.Property<bool>("BackupClearanceProofs")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("BackupFrequency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("Weekly");
+
+                    b.Property<DateOnly?>("BackupLastRunOn")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("BackupMedicalCertificates")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("BackupRemoveAfterDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(7);
+
                     b.Property<int>("ClassDayStartMinutes")
                         .HasColumnType("int");
 
@@ -2765,6 +3024,12 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                         .HasDefaultValue(20);
 
                     b.Property<int>("SectionCapacityCap")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StaffIdleMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudentIdleMinutes")
                         .HasColumnType("int");
 
                     b.Property<bool>("TermActivationOpen")
@@ -3161,13 +3426,38 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                     b.Navigation("Office");
                 });
 
+            modelBuilder.Entity("SENGENSystem.Server.Domain.ClearanceOverride", b =>
+                {
+                    b.HasOne("SENGENSystem.Server.Domain.Semester", null)
+                        .WithMany()
+                        .HasForeignKey("SemesterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SENGENSystem.Server.Domain.StudentRegistration", "StudentRegistration")
+                        .WithMany()
+                        .HasForeignKey("StudentRegistrationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("StudentRegistration");
+                });
+
             modelBuilder.Entity("SENGENSystem.Server.Domain.ClearancePeriod", b =>
                 {
+                    b.HasOne("SENGENSystem.Server.Domain.ClearanceType", "ClearanceType")
+                        .WithMany()
+                        .HasForeignKey("ClearanceTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("SENGENSystem.Server.Domain.Semester", "Semester")
                         .WithMany()
                         .HasForeignKey("SemesterId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("ClearanceType");
 
                     b.Navigation("Semester");
                 });
@@ -3189,6 +3479,25 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                     b.Navigation("Office");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SENGENSystem.Server.Domain.ClearanceTypeOffice", b =>
+                {
+                    b.HasOne("SENGENSystem.Server.Domain.ClearanceType", "ClearanceType")
+                        .WithMany("Offices")
+                        .HasForeignKey("ClearanceTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SENGENSystem.Server.Domain.ClearanceOffice", "Office")
+                        .WithMany()
+                        .HasForeignKey("OfficeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ClearanceType");
+
+                    b.Navigation("Office");
                 });
 
             modelBuilder.Entity("SENGENSystem.Server.Domain.CurriculumSchoolYear", b =>
@@ -3339,6 +3648,17 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("FeedbackReport");
+                });
+
+            modelBuilder.Entity("SENGENSystem.Server.Domain.FileBackupItem", b =>
+                {
+                    b.HasOne("SENGENSystem.Server.Domain.FileBackup", "Backup")
+                        .WithMany("Items")
+                        .HasForeignKey("BackupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Backup");
                 });
 
             modelBuilder.Entity("SENGENSystem.Server.Domain.JournalImage", b =>
@@ -3765,6 +4085,11 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                     b.Navigation("Requests");
                 });
 
+            modelBuilder.Entity("SENGENSystem.Server.Domain.ClearanceType", b =>
+                {
+                    b.Navigation("Offices");
+                });
+
             modelBuilder.Entity("SENGENSystem.Server.Domain.Curriculum", b =>
                 {
                     b.Navigation("SchoolYears");
@@ -3782,6 +4107,11 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
             modelBuilder.Entity("SENGENSystem.Server.Domain.FeedbackReport", b =>
                 {
                     b.Navigation("Screenshot");
+                });
+
+            modelBuilder.Entity("SENGENSystem.Server.Domain.FileBackup", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("SENGENSystem.Server.Domain.OjtPlacement", b =>

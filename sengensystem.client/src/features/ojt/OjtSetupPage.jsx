@@ -59,6 +59,13 @@ export default function OjtSetupPage() {
                 </div>
             </header>
 
+            {(data.todo ?? []).length > 0 && (
+                <div className="sx-note is-danger" role="status">
+                    <strong>Still to set up:</strong>
+                    <ul className="sx-todo">{data.todo.map(x => <li key={x}>{x}</li>)}</ul>
+                </div>
+            )}
+
             <div className="sx-grid2 is-even">
                 {data.programs.map(p => (
                     <RequirementCard key={p.program} program={p} bsitMinimum={data.bsitMinimumHours} onSaved={() => setReload(v => v + 1)} />

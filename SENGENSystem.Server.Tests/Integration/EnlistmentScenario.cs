@@ -17,6 +17,8 @@ namespace SENGENSystem.Server.Tests.Integration
         public const string StaffPassword = "Staff@Sengen2026";
         public const string StudentPassword = "Gate@Test2026";
 
+        private static int _pastTerms;
+
         private static string Tag() => Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
 
         /// <summary>The active term, opened for enlistment.</summary>
@@ -33,12 +35,16 @@ namespace SENGENSystem.Server.Tests.Integration
         /// <summary>A past, inactive term — for the cross-term (F-09) case.</summary>
         public async Task<Semester> PastTermAsync()
         {
+            // Each in a school year of its own: a year holds one first semester, and starting the server
+            // files a term that has no year under the active one.
+            var year = 2026 - Interlocked.Increment(ref _pastTerms);
             await using var scope = app.Scope(out var db);
             var term = new Semester
             {
                 Name = $"Past term {Tag()}",
-                StartDate = new DateOnly(2025, 8, 1),
-                EndDate = new DateOnly(2025, 12, 15)
+                SchoolYear = new SchoolYear { Name = $"AY {year} {Tag()}", StartDate = new DateOnly(year, 8, 1), EndDate = new DateOnly(year + 1, 6, 30) },
+                StartDate = new DateOnly(year, 8, 1),
+                EndDate = new DateOnly(year, 12, 15)
             };
             db.Semesters.Add(term);
             await db.SaveChangesAsync();

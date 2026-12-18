@@ -51,6 +51,13 @@ namespace SENGENSystem.Server.Features.Registration.TermActivation
                 return Results.Conflict(new { message = $"This request has already been {activation.Status.ToString().ToLowerInvariant()}." });
             }
 
+            if (request.Approve && activation.Semester is { } entering
+                && (await Clearance.ClearanceHolds.BlockedAsync(db, entering, [activation.StudentRegistrationId], cancellationToken))
+                    .TryGetValue(activation.StudentRegistrationId, out var clearanceBlock))
+            {
+                return Results.Conflict(new { message = clearanceBlock });
+            }
+
             if (request.YearLevel is { } requestedYear && !YearLevelPolicy.IsValid(requestedYear))
             {
                 return Results.ValidationProblem(new Dictionary<string, string[]>

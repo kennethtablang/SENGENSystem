@@ -77,12 +77,12 @@ namespace SENGENSystem.Server.Features.Ojt
             return (before, Describe(hours));
         }
 
-        /// <summary>The duty schedule of each student who has a current agency this term.</summary>
+        /// <summary>The duty schedule of each student who is at an agency, including one carried over from an earlier term.</summary>
         public static async Task<ILookup<Guid, OjtDutyHour>> ForStudentsAsync(
             AppDbContext db, IReadOnlyCollection<Guid> registrationIds, Guid semesterId, CancellationToken ct) =>
             (await db.OjtDutyHours.AsNoTracking()
                 .Where(h => (h.Placement!.Status == PlacementStatus.Preparing || h.Placement.Status == PlacementStatus.Ready)
-                    && h.Placement.StudentOjt!.SemesterId == semesterId
+                    && (h.Placement.StudentOjt!.SemesterId == semesterId || h.Placement.StudentOjt.Status != OjtStatus.Completed)
                     && registrationIds.Contains(h.Placement.StudentOjt.StudentRegistrationId))
                 .Select(h => new { h.Placement!.StudentOjt!.StudentRegistrationId, Hour = h })
                 .ToListAsync(ct))

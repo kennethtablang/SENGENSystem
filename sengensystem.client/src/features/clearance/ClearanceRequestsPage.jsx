@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import ClearanceHolds from './ClearanceHolds';
 import { listClearanceRequests, decideClearances } from './api';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { StatusChip, Modal } from '../ojt/shared';
@@ -12,11 +14,13 @@ import '../ojt/ojt.css';
 const TABS = [
     { value: 'Requested', label: 'Waiting' },
     { value: 'Open', label: 'Approved' },
-    { value: 'Declined', label: 'Declined' }
+    { value: 'Declined', label: 'Declined' },
+    { value: 'Holds', label: 'Cannot enroll yet' }
 ];
 
 export default function ClearanceRequestsPage() {
-    const [status, setStatus] = useState('Requested');
+    const [params] = useSearchParams();
+    const [status, setStatus] = useState(params.get('tab') === 'holds' ? 'Holds' : 'Requested');
     const [data, setData] = useState(null);
     const [selected, setSelected] = useState([]);
     const [declining, setDeclining] = useState(false);
@@ -28,7 +32,7 @@ export default function ClearanceRequestsPage() {
         let active = true;
         (async () => {
             try {
-                const result = await listClearanceRequests(status);
+                const result = await listClearanceRequests(status === 'Holds' ? 'Requested' : status);
                 if (active) { setData(result); setSelected([]); }
             } catch (err) {
                 notifyError(err.message);
@@ -66,11 +70,19 @@ export default function ClearanceRequestsPage() {
 
             {data && data.periodSet === false && <div className="sx-note">The clearance period for this term has not been set. Ask the School Admin to set it under Clearance setup.</div>}
 
+            {(data?.unstaffedOffices ?? []).length > 0 && (
+                <div className="sx-note is-danger">
+                    No one can sign today at: {data.unstaffedOffices.join(', ')}. Students will stop there. Ask the School Admin to assign a signatory under Clearance setup.
+                </div>
+            )}
+
             <div className="sx-tabs" role="tablist">
                 {TABS.map(t => (
                     <button key={t.value} type="button" role="tab" className="sx-tab" aria-selected={status === t.value} onClick={() => setStatus(t.value)}>{t.label}</button>
                 ))}
             </div>
+
+            {status === 'Holds' && <ClearanceHolds />}
 
             {status === 'Requested' && rows.length > 0 && (
                 <div className="sx-bulkbar">
@@ -86,7 +98,7 @@ export default function ClearanceRequestsPage() {
                 </div>
             )}
 
-            <div className="card reg-table-wrap">
+            {status !== 'Holds' && <div className="card reg-table-wrap">
                 <table className="reg-table">
                     <thead>
                         <tr>
@@ -103,7 +115,7 @@ export default function ClearanceRequestsPage() {
                                     <td><input type="checkbox" aria-label={`Select ${r.name}`} checked={selected.includes(r.id)} onChange={() => toggle(r.id)} /></td>
                                 )}
                                 <td><strong>{r.name}</strong><span className="reg-when">{r.studentNumber}</span></td>
-                                <td>{r.program} · Year {r.yearLevel}{r.hasOjt && <span className="reg-when">on OJT this term</span>}</td>
+                                <td>{r.program} · Year {r.yearLevel}{r.type && <span className="reg-when">{r.type}</span>}{r.hasOjt && <span className="reg-when">on OJT this term</span>}</td>
                                 <td>{fmtWhen(r.requestedAtUtc)}</td>
                                 <td>{r.openDeficiencies > 0 ? <span className="chip chip-danger">{r.openDeficiencies}</span> : '—'}</td>
                                 <td>
@@ -114,7 +126,7 @@ export default function ClearanceRequestsPage() {
                         ))}
                     </tbody>
                 </table>
-            </div>
+            </div>}
 
             {declining && (
                 <Modal title={`Decline ${selected.length} request(s)`} onClose={() => setDeclining(false)} footer={<>

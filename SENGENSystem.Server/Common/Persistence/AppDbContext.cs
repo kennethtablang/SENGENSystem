@@ -80,6 +80,8 @@ namespace SENGENSystem.Server.Common.Persistence
 
         // ---- Shared files (OJT + Clearance) ----
         public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
+        public DbSet<FileBackup> FileBackups => Set<FileBackup>();
+        public DbSet<FileBackupItem> FileBackupItems => Set<FileBackupItem>();
 
         // ---- OJT Monitoring subsystem ----
         public DbSet<OjtRequirement> OjtRequirements => Set<OjtRequirement>();
@@ -101,12 +103,17 @@ namespace SENGENSystem.Server.Common.Persistence
         // ---- Student Clearance subsystem ----
         public DbSet<ClearanceOffice> ClearanceOffices => Set<ClearanceOffice>();
         public DbSet<ClearanceSignatory> ClearanceSignatories => Set<ClearanceSignatory>();
+        public DbSet<ClearanceType> ClearanceTypes => Set<ClearanceType>();
+
+        public DbSet<ClearanceTypeOffice> ClearanceTypeOffices => Set<ClearanceTypeOffice>();
+
         public DbSet<ClearancePeriod> ClearancePeriods => Set<ClearancePeriod>();
         public DbSet<Clearance> Clearances => Set<Clearance>();
         public DbSet<ClearanceItem> ClearanceItems => Set<ClearanceItem>();
         public DbSet<SigningRequest> SigningRequests => Set<SigningRequest>();
         public DbSet<Deficiency> Deficiencies => Set<Deficiency>();
         public DbSet<PromissoryNote> PromissoryNotes => Set<PromissoryNote>();
+        public DbSet<ClearanceOverride> ClearanceOverrides => Set<ClearanceOverride>();
         public DbSet<ClearanceCertificate> ClearanceCertificates => Set<ClearanceCertificate>();
         public DbSet<ClearanceNoteTemplate> ClearanceNoteTemplates => Set<ClearanceNoteTemplate>();
 
@@ -283,6 +290,9 @@ namespace SENGENSystem.Server.Common.Persistence
                 settings.Property(s => s.InstitutionName)
                     .HasMaxLength(SENGENSystem.Server.Domain.SystemSettings.InstitutionNameMaxLength)
                     .HasDefaultValue(SENGENSystem.Server.Domain.SystemSettings.DefaultInstitutionName);
+                settings.Property(s => s.BackupFrequency).HasConversion<string>().HasMaxLength(10).HasDefaultValue(FileBackupFrequency.Weekly).HasSentinel(FileBackupFrequency.Weekly);
+                settings.Property(s => s.BackupRemoveAfterDays).HasDefaultValue(7).HasSentinel(7);
+                settings.Property(s => s.BackupClearanceProofs).HasDefaultValue(true);
                 // Enrollment/enlistment + engine-budget parameters default to the previous behaviour.
                 settings.Property(s => s.EnlistmentOpen).HasDefaultValue(true);
                 settings.Property(s => s.TermActivationOpen).HasDefaultValue(true);

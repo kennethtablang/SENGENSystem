@@ -14,8 +14,9 @@ Tuition payment is outside the system and stays with the Cashier's office.
 | **Enlistment** | Seat requests with live slot counts, conflict and prerequisite checks, Registrar approval |
 | **Scheduling** | Constraint-based schedule generator, drag-and-drop board with live conflict checks, overrides, faculty load, publishing |
 | **Academic setup** | School years, semesters, buildings and rooms, class sections, subjects and curricula |
-| **OJT monitoring** | Required hours per program, the school's own papers filled in (resume, parent consent form, endorsement letter, MOA), agency details, time in/out with a daily limit, a weekly duty schedule checked against classes, night shifts, undo and corrections with a kept history, reminders, daily attendance, daily journal, automatic photo compression, review, completion, transfer to a new agency |
-| **Student clearance** | Clearance requests, a signing queue for each office, deficiencies (with Excel import), automatic photo compression for proofs, deadline reminders, and a certificate anyone can verify by QR code |
+| **OJT monitoring** | Required hours per program, the school's own papers filled in (resume, parent consent form, endorsement letter, MOA), an agency's own terms and signed MOA in place of the school's, agency details, time in/out with a daily limit, a weekly duty schedule checked against classes, night shifts, undo and corrections with a kept history, reminders, daily attendance, daily journal, automatic photo compression, review, completion, transfer to a new agency |
+| **Student clearance** | Clearance requests, a signing queue for each office, deficiencies (with Excel import), automatic photo compression for proofs, deadline reminders, a block on enrolling next term until it is finished (with an Academic Head override), and a certificate anyone can verify by QR code |
+| **File backups** | Finished OJT and clearance files gathered daily, weekly or monthly into a ZIP with named folders. They are removed from the system only after it is downloaded |
 | **Student app** | An Android app for students only, with automatic updates, camera photos for the OJT journal and saved PDFs. Students download it at `/get-app` |
 | **Administration** | Reports (PDF and Excel), user management, system parameters, email outbox, audit trail, bug reports, ISO/IEC 25010 rating survey |
 
@@ -27,7 +28,7 @@ Tuition payment is outside the system and stays with the Cashier's office.
 | Faculty Member | Teaching schedule |
 | Admission Officer | Document requirements, term activations, student numbers, transferee evaluation |
 | Registrar | Registrations, enlistment approvals, academic records, schedule publishing |
-| Academic Head | Scheduling, faculty load, curricula, OJT monitoring, clearance requests |
+| Academic Head | Scheduling, faculty load, curricula, OJT monitoring, clearance requests, file backups |
 | Cashier | First clearance signatory |
 | School Admin | Every staff function except the Super Admin's; final clearance approval |
 | Super Admin | Everything, including user management and the rating survey |

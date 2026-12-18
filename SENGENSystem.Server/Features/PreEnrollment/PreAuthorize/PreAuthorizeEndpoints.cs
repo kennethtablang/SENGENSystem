@@ -203,7 +203,7 @@ namespace SENGENSystem.Server.Features.PreEnrollment.PreAuthorize
                 return Results.Ok(PreAuthorizationRowDto.From(registration, catalog));
             }
 
-            var blockers = Blockers(registration, catalog);
+            var blockers = Blockers(registration, catalog, await ClearanceBlocksAsync(db, [registration.Id], cancellationToken));
             if (blockers.Count > 0)
             {
                 return Results.BadRequest(new
@@ -263,6 +263,7 @@ namespace SENGENSystem.Server.Features.PreEnrollment.PreAuthorize
             var byId = registrations.ToDictionary(r => r.Id);
 
             var catalog = await DocumentChecklist.LoadCatalogAsync(db, cancellationToken);
+            var clearanceBlocks = await ClearanceBlocksAsync(db, ids, cancellationToken);
             var actorId = CurrentUserId(principal);
             var outcomes = new List<BulkPreAuthorizeOutcome>();
             var authorizedCount = 0;
@@ -281,7 +282,7 @@ namespace SENGENSystem.Server.Features.PreEnrollment.PreAuthorize
                     continue;
                 }
 
-                var blockers = Blockers(registration, catalog);
+                var blockers = Blockers(registration, catalog, clearanceBlocks);
                 if (blockers.Count > 0)
                 {
                     outcomes.Add(new(id, registration.StudentNumber, registration.FullName, false, blockers));
@@ -309,9 +310,10 @@ namespace SENGENSystem.Server.Features.PreEnrollment.PreAuthorize
         /// be arriving (a student can submit those even after enlistment opens), so it is followed
         /// up on rather than blocked on.
         /// </summary>
-        private static List<string> Blockers(StudentRegistration registration, RequirementCatalog catalog)
+        private static List<string> Blockers(StudentRegistration registration, RequirementCatalog catalog, Dictionary<Guid, string> clearanceBlocks)
         {
             var blockers = new List<string>();
+            if (clearanceBlocks.TryGetValue(registration.Id, out var clearanceBlock)) blockers.Add(clearanceBlock);
             if (registration.Status != RegistrationStatus.Confirmed)
             {
                 blockers.Add($"The SIS registration is {registration.Status} — the Registrar must confirm it first.");
@@ -323,6 +325,11 @@ namespace SENGENSystem.Server.Features.PreEnrollment.PreAuthorize
                 $"{name} has not been submitted — it is required before this student can be authorized."));
             return blockers;
         }
+
+        /// <summary>The students an unfinished clearance keeps out of the active term.</summary>
+        private static async Task<Dictionary<Guid, string>> ClearanceBlocksAsync(AppDbContext db, IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+            await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.IsActive, ct) is { } term
+                ? await Clearance.ClearanceHolds.BlockedAsync(db, term, ids, ct) : [];
 
         private static void Authorize(StudentRegistration registration, Guid? actorId, AuditLog audit)
         {

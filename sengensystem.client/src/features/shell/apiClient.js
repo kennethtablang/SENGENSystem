@@ -147,9 +147,10 @@ export const DOWNLOAD_TIMEOUT_MS = 120_000;
  * @param {object} [options]
  * @param {AbortSignal} [options.signal]   Pass an AbortController's signal to offer a Cancel button.
  * @param {number} [options.timeoutMs]
+ * @param {(bytes: number) => void} [options.onReceived]  Told the size once the whole file has arrived.
  * @returns {Promise<string>} The name the file was saved under.
  */
-export async function apiDownload(url, fallbackName, { signal, timeoutMs = DOWNLOAD_TIMEOUT_MS } = {}) {
+export async function apiDownload(url, fallbackName, { signal, timeoutMs = DOWNLOAD_TIMEOUT_MS, onReceived } = {}) {
     const controller = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
@@ -162,6 +163,7 @@ export async function apiDownload(url, fallbackName, { signal, timeoutMs = DOWNL
         const blob = await response.blob();
         const name = filenameFromDisposition(response.headers.get('Content-Disposition'), fallbackName);
         saveBlob(blob, name);
+        onReceived?.(blob.size);
         return name;
     } catch (err) {
         if (err?.name !== 'AbortError') throw err;

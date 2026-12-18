@@ -53,7 +53,16 @@ namespace SENGENSystem.Server.Domain
         Cancelled = 4,
 
         /// <summary>The placement it covered was terminated (BR-O15).</summary>
-        Terminated = 5
+        Terminated = 5,
+
+        /// <summary>The student uploaded the agency's own signed MOA; the Academic Head has not checked it yet.</summary>
+        AgencySubmitted = 6,
+
+        /// <summary>The agency's own terms (its MOA, before signing) wait for the school to accept them.</summary>
+        AgencyTermsSubmitted = 7,
+
+        /// <summary>The school accepted the agency's terms. Both partners now sign the agency's MOA on paper.</summary>
+        AgencyTermsAccepted = 8
     }
 
     /// <summary>A duty day's review state. Only Approved days count toward the required hours (BR-O8).</summary>
@@ -80,7 +89,13 @@ namespace SENGENSystem.Server.Domain
         SignedDtr = 3,
         HteEvaluation = 4,
         CertificateOfCompletion = 5,
-        TerminationSupport = 6
+        TerminationSupport = 6,
+
+        /// <summary>The agency's own MOA, used instead of the school's template.</summary>
+        AgencyMoa = 7,
+
+        /// <summary>The agency's terms or MOA as the agency gave it, for the school to read before signing.</summary>
+        AgencyTerms = 8
     }
 
     public enum TerminationReason

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { clearToken, fetchCurrentUser, setToken } from './api';
 import { AuthContext } from './auth-context';
+import { removeItem } from '../shell/storage';
+import { LAST_ACTIVE } from './idle';
 
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
@@ -16,6 +18,7 @@ export function AuthProvider({ children }) {
     }, []);
 
     const login = (token, loggedInUser) => {
+        removeItem(LAST_ACTIVE); // a new sign-in starts a new idle clock
         setToken(token);
         setUser(loggedInUser);
     };

@@ -83,6 +83,8 @@ namespace SENGENSystem.Server.Features.Ojt
         /// <summary>
         /// Creates the term's <see cref="StudentOjt"/> rows for every enrolled student who lacks one,
         /// and copies the program's required hours onto rows still at zero. Idempotent.
+        /// OJT is taken once: a student enrolled in the subject again keeps their unfinished OJT, with its
+        /// agency and hours, now filed under this term; one who already completed it gets no second.
         /// </summary>
         public static async Task EnsureStudentOjtsAsync(AppDbContext db, Guid semesterId, CancellationToken ct)
         {
@@ -97,10 +99,24 @@ namespace SENGENSystem.Server.Features.Ojt
                 .Where(r => enrolled.Contains(r.Id))
                 .ToDictionaryAsync(r => r.Id, r => r.Program, ct);
 
+            var elsewhere = (await db.StudentOjts.Include(o => o.Semester)
+                    .Where(o => enrolled.Contains(o.StudentRegistrationId) && o.SemesterId != semesterId && o.Placements.Any()).ToListAsync(ct))
+                .ToLookup(o => o.StudentRegistrationId);
+            var started = elsewhere.Count == 0 ? []
+                : (await db.OjtPlacements.AsNoTracking().Where(p => p.StudentOjt!.SemesterId == semesterId).Select(p => p.StudentOjtId).ToListAsync(ct)).ToHashSet();
+
             var changed = false;
             foreach (var registrationId in enrolled)
             {
                 var row = existing.FirstOrDefault(o => o.StudentRegistrationId == registrationId);
+                if (elsewhere[registrationId].OrderByDescending(o => o.Status == OjtStatus.Completed).ThenByDescending(o => o.Semester!.StartDate).FirstOrDefault() is { } theirs
+                    && (row is null || !started.Contains(row.Id)))
+                {
+                    if (row is not null) db.StudentOjts.Remove(row); // never used
+                    if (theirs.Status != OjtStatus.Completed) theirs.SemesterId = semesterId;
+                    changed |= row is not null || theirs.Status != OjtStatus.Completed;
+                    continue;
+                }
                 var required = programs.TryGetValue(registrationId, out var program)
                     && requirements.TryGetValue(program, out var hours) ? hours : 0;
                 if (row is null)
@@ -130,7 +146,7 @@ namespace SENGENSystem.Server.Features.Ojt
                 {
                     // Two requests raced to create the same row; the unique index kept one. Drop
                     // what this request staged and carry on with what is in the database.
-                    foreach (var entry in db.ChangeTracker.Entries<StudentOjt>().Where(e => e.State == EntityState.Added).ToList())
+                    foreach (var entry in db.ChangeTracker.Entries<StudentOjt>().Where(e => e.State != EntityState.Unchanged).ToList())
                     {
                         entry.State = EntityState.Detached;
                     }
@@ -155,6 +171,11 @@ namespace SENGENSystem.Server.Features.Ojt
             return ojt;
         }
 
+        /// <summary>The one OJT of each of these students, whichever term it is filed under; read-only, as <see cref="SummariesAsync"/>.</summary>
+        public static async Task<Dictionary<Guid, StudentOjt>> OneEachAsync(AppDbContext db, IReadOnlyCollection<Guid> registrationIds, CancellationToken ct) =>
+            (await SummariesAsync(db, o => registrationIds.Contains(o.StudentRegistrationId), ct)).GroupBy(o => o.StudentRegistrationId)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(o => o.Status == OjtStatus.Completed).ThenByDescending(o => o.Placements.Count).First());
+
         /// <summary>
         /// Many students at once, read-only, with only what their hours, status and flags need. Journals,
         /// photos, documents and MOA wording are left out (null or empty): a class's journals run to
@@ -178,6 +199,7 @@ namespace SENGENSystem.Server.Features.Ojt
                     EndDate = p.EndDate,
                     MoaStatus = p.MoaStatus,
                     MoaNo = p.MoaNo,
+                    MoaFromAgency = p.MoaFromAgency,
                     TerminationRequestedAtUtc = p.TerminationRequestedAtUtc,
                     TerminationRequestRemarks = p.TerminationRequestRemarks,
                     TerminationReason = p.TerminationReason,
@@ -362,7 +384,12 @@ namespace SENGENSystem.Server.Features.Ojt
                 generatedAtUtc = Utc(p.MoaGeneratedAtUtc),
                 releasedAtUtc = Utc(p.MoaReleasedAtUtc),
                 signedOn = p.MoaSignedOn?.ToString("yyyy-MM-dd"),
-                signedFileId = p.MoaSignedFileId
+                signedFileId = p.MoaSignedFileId,
+                fromAgency = p.MoaFromAgency,
+                termsFileId = p.MoaTermsFileId,
+                termsAcceptedAtUtc = Utc(p.MoaTermsAcceptedAtUtc),
+                termsAcceptedBy = p.MoaTermsAcceptedByName,
+                remarks = p.MoaRemarks
             },
             markedReadyAtUtc = Utc(p.MarkedReadyAtUtc),
             startDate = p.StartDate?.ToString("yyyy-MM-dd"),

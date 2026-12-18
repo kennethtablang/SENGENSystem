@@ -93,12 +93,16 @@ namespace SENGENSystem.Server.Features.Ojt
         private static async Task<Semester?> ActiveSemesterAsync(AppDbContext db, CancellationToken ct) =>
             await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.IsActive, ct);
 
-        private static async Task<Dictionary<ProgramTrack, int>> CapsAsync(AppDbContext db, Guid semesterId, CancellationToken ct) =>
-            await db.OjtRequirements.AsNoTracking().Where(r => r.SemesterId == semesterId)
-                .ToDictionaryAsync(r => r.Program, r => r.MaxHoursPerDay, ct);
+        /// <summary>The term asked for, or the active one.</summary>
+        private static Task<Semester?> TermAsync(AppDbContext db, Guid? semesterId, CancellationToken ct) =>
+            semesterId is { } id ? db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct) : ActiveSemesterAsync(db, ct);
 
-        private static int Cap(Dictionary<ProgramTrack, int> caps, ProgramTrack program) =>
-            caps.TryGetValue(program, out var cap) ? cap : OjtCommon.FallbackMaxHoursPerDay;
+        /// <summary>Each term's daily limit per program: a carried-over OJT keeps its own term's.</summary>
+        private static async Task<Dictionary<(Guid, ProgramTrack), int>> CapsAsync(AppDbContext db, CancellationToken ct) =>
+            await db.OjtRequirements.AsNoTracking().ToDictionaryAsync(r => (r.SemesterId, r.Program), r => r.MaxHoursPerDay, ct);
+
+        private static int Cap(Dictionary<(Guid, ProgramTrack), int> caps, Guid semesterId, ProgramTrack program) =>
+            caps.TryGetValue((semesterId, program), out var cap) ? cap : OjtCommon.FallbackMaxHoursPerDay;
 
         // ------------------------------------------------------------------ setup
 
@@ -144,8 +148,25 @@ namespace SENGENSystem.Server.Features.Ojt
                 })
                 .ToListAsync(ct);
 
+            // What still stops students, or leaves gaps on their papers, in plain words.
+            var todo = new List<string>();
+            if (!subjects.Any(s => s.isInternship && s.offeredThisTerm))
+            {
+                todo.Add("No subject offered this term is marked as an OJT subject, so no student sees My OJT. Tick it under OJT subjects.");
+            }
+            var enrolled = OjtCommon.EnrolledRegistrationIds(db, semester.Id);
+            var onOjt = await db.StudentRegistrations.Where(r => enrolled.Contains(r.Id)).Select(r => r.Program).Distinct().ToListAsync(ct);
+            todo.AddRange(onOjt.Where(p => requirements.All(r => r.Program != p)).OrderBy(p => p)
+                .Select(p => $"{p}: set the required hours for this term. Its students cannot start until then."));
+            var paper = await db.OjtPaperDetails.AsNoTracking().FirstOrDefaultAsync(ct);
+            if (string.IsNullOrWhiteSpace(paper?.SchoolAdministrator) || string.IsNullOrWhiteSpace(paper?.AcademicHead))
+            {
+                todo.Add("Enter the School Administrator's and Academic Head's names under Names on the papers. Until then the MOA prints blank lines.");
+            }
+
             return Results.Ok(new
             {
+                todo,
                 semester = new { id = semester.Id, name = semester.Name },
                 bsitMinimumHours = BsitMinimumHours,
                 programs,
@@ -213,33 +234,40 @@ namespace SENGENSystem.Server.Features.Ojt
 
         // ------------------------------------------------------------------ monitoring
 
-        // GET /api/ojt/admin/students?program=&block=&status= — OJT-05/28/30.
-        private static async Task<IResult> ListStudentsAsync(string? program, string? block, string? status, AppDbContext db, CancellationToken ct)
+        // GET /api/ojt/admin/students?program=&block=&status=&semesterId= — OJT-05/28/30. The active term
+        // also lists earlier terms' OJTs that are not finished: their hours and reviews go on.
+        private static async Task<IResult> ListStudentsAsync(string? program, string? block, string? status, Guid? semesterId, AppDbContext db, CancellationToken ct)
         {
-            var semester = await ActiveSemesterAsync(db, ct);
+            var semester = await TermAsync(db, semesterId, ct);
             if (semester is null) return Results.Ok(new { semester = (object?)null, students = Array.Empty<object>() });
 
-            await OjtCommon.EnsureStudentOjtsAsync(db, semester.Id, ct);
-            var caps = await CapsAsync(db, semester.Id, ct);
+            if (semester.IsActive) await OjtCommon.EnsureStudentOjtsAsync(db, semester.Id, ct);
+            var caps = await CapsAsync(db, ct);
             var blocks = await OjtCommon.OjtBlocksAsync(db, semester.Id, ct);
-            var requirementPrograms = caps.Keys.ToHashSet();
             // Students still enrolled in an OJT subject, plus anyone who already has OJT activity (a
             // dropped subject or a changed flag must not hide recorded hours from the Academic Head).
             var enrolled = await OjtCommon.EnrolledRegistrationIds(db, semester.Id).ToListAsync(ct);
+            var active = semester.IsActive;
             var ojts = await OjtCommon.SummariesAsync(db,
-                o => o.SemesterId == semester.Id && (enrolled.Contains(o.StudentRegistrationId) || o.Placements.Any()), ct);
+                o => (o.SemesterId == semester.Id && (enrolled.Contains(o.StudentRegistrationId) || o.Placements.Any()))
+                    || (active && o.SemesterId != semester.Id && o.Status != OjtStatus.Completed
+                        && o.Placements.Any(p => p.Status == PlacementStatus.Preparing || p.Status == PlacementStatus.Ready
+                            || p.DutyDays.Any(d => d.Status == DutyDayStatus.Submitted))), ct);
+            var terms = await db.Semesters.AsNoTracking()
+                .Where(s => s.IsActive || s.Id == semester.Id || db.StudentOjts.Any(o => o.SemesterId == s.Id && o.Placements.Any()))
+                .OrderByDescending(s => s.StartDate).Select(s => new { id = s.Id, name = s.Name, isActive = s.IsActive }).ToListAsync(ct);
             var overlaps = await OjtDutySchedule.ClassOverlapsAsync(db, ojts.Select(o => o.StudentRegistrationId).ToList(), semester.Id, ct);
             var today = OjtCommon.Today;
 
             var rows = ojts.Select(o =>
             {
                 var reg = o.StudentRegistration!;
-                var cap = Cap(caps, reg.Program);
+                var cap = Cap(caps, o.SemesterId, reg.Program);
                 var hours = OjtCommon.Hours(o, cap);
                 var live = OjtCommon.Live(o);
                 var current = live ?? o.Placements.OrderByDescending(p => p.PlacementNo).FirstOrDefault();
                 var flags = OjtCommon.Flags(o, live, hours, cap, today, semester.EndDate);
-                if (!requirementPrograms.Contains(reg.Program)) flags.Insert(0, "Required hours not set");
+                if (!caps.ContainsKey((o.SemesterId, reg.Program))) flags.Insert(0, "Required hours not set");
                 if (overlaps.ContainsKey(reg.Id)) flags.Add("Duty overlaps a class");
                 return new
                 {
@@ -258,13 +286,15 @@ namespace SENGENSystem.Server.Features.Ojt
                     startDate = current?.StartDate?.ToString("yyyy-MM-dd"),
                     pendingDays = o.Placements.SelectMany(p => p.DutyDays).Count(d => d.Status == DutyDayStatus.Submitted),
                     terminationRequested = live?.TerminationRequestedAtUtc is not null && live.TerminationRequestRemarks is null,
+                    // Not a flag: nothing is wrong, the OJT is only from an earlier term.
+                    carriedOverFrom = o.SemesterId == semester.Id ? null : terms.First(t => t.id == o.SemesterId).name,
                     flags
                 };
             })
             .Where(r => string.IsNullOrEmpty(program) || program == "All" || r.program == program)
             .Where(r => string.IsNullOrEmpty(block) || block == "All" || r.block == block)
             .Where(r => string.IsNullOrEmpty(status) || status == "All" || r.status == status
-                || (status == "NeedsAction" && (r.pendingDays > 0 || r.establishmentStatus == nameof(EstablishmentReview.Submitted) || r.terminationRequested))
+                || (status == "NeedsAction" && (r.pendingDays > 0 || r.moaStatus is nameof(MoaStatus.AgencySubmitted) or nameof(MoaStatus.AgencyTermsSubmitted) || r.establishmentStatus == nameof(EstablishmentReview.Submitted) || r.terminationRequested))
                 || (status == "Flagged" && r.flags.Count > 0))
             .OrderBy(r => r.name)
             .ToList();
@@ -272,6 +302,7 @@ namespace SENGENSystem.Server.Features.Ojt
             return Results.Ok(new
             {
                 semester = new { id = semester.Id, name = semester.Name },
+                terms,
                 blocks = blocks.Values.Distinct().OrderBy(b => b).ToList(),
                 students = rows
             });
@@ -289,7 +320,7 @@ namespace SENGENSystem.Server.Features.Ojt
 
             var documents = ojt.Placements.SelectMany(p => p.Documents).ToList();
             var changes = await OjtTimeLog.ChangesAsync(db, ojt.Placements.Select(p => p.Id).ToList(), null, ct);
-            var overlaps = await OjtDutySchedule.ClassOverlapsAsync(db, [reg.Id], ojt.SemesterId, ct);
+            var overlaps = await OjtDutySchedule.ClassOverlapsAsync(db, [reg.Id], (await ActiveSemesterAsync(db, ct))?.Id ?? ojt.SemesterId, ct);
             var paper = await OjtPapers.DetailsAsync(db, ct);
             var hasMedical = documents.Any(d => d.Type == OjtDocumentType.MedicalCertificate);
             var hasConsent = documents.Any(d => d.Type == OjtDocumentType.ParentalConsent);
@@ -343,20 +374,18 @@ namespace SENGENSystem.Server.Features.Ojt
                 return Bad("Choose a date.");
             }
             if (on > today) return Bad("Choose today or an earlier date.");
-            var semester = await ActiveSemesterAsync(db, ct);
-            if (semester is null) return Results.Ok(new { date = on.ToString("yyyy-MM-dd"), isToday = on == today, rows = Array.Empty<object>() });
 
-            var caps = await CapsAsync(db, semester.Id, ct);
+            // By date, not by term: an OJT may run past the end of its term.
+            var caps = await CapsAsync(db, ct);
             var dayByPlacement = (await OjtCommon.DayTimesAsync(db,
-                    db.DutyDays.Where(d => d.WorkDate == on && d.Placement!.StudentOjt!.SemesterId == semester.Id), ct))
+                    db.DutyDays.Where(d => d.WorkDate == on), ct))
                 .ToDictionary(d => d.PlacementId);
             var withRecord = dayByPlacement.Keys.ToList();
             // Started at an agency by that day and not yet ended, or with a record on it anyway.
             var placements = await db.OjtPlacements.AsNoTracking()
                 .Include(p => p.HostEstablishment)
                 .Include(p => p.StudentOjt).ThenInclude(o => o!.StudentRegistration)
-                .Where(p => p.StudentOjt!.SemesterId == semester.Id
-                    && ((p.StartDate != null && p.StartDate <= on && (p.EndDate == null || p.EndDate >= on)) || withRecord.Contains(p.Id)))
+                .Where(p => (p.StartDate != null && p.StartDate <= on && (p.EndDate == null || p.EndDate >= on)) || withRecord.Contains(p.Id))
                 .ToListAsync(ct);
             var changes = await OjtTimeLog.ChangesAsync(db, placements.Select(p => p.Id).ToList(), on, ct);
 
@@ -377,7 +406,7 @@ namespace SENGENSystem.Server.Features.Ojt
                     agency = p.HostEstablishment?.Name,
                     state = punches.Count == 0 ? "NotTimedIn" : !open ? "TimedOut" : missed ? "NoTimeOut" : "OnDuty",
                     punches = punches.Select(OjtCommon.PunchDto).ToList(),
-                    workedHours = day is null ? 0 : OjtCommon.Round(OjtCommon.WorkedMinutes(day, Cap(caps, reg.Program)) / 60.0),
+                    workedHours = day is null ? 0 : OjtCommon.Round(OjtCommon.WorkedMinutes(day, Cap(caps, p.StudentOjt!.SemesterId, reg.Program)) / 60.0),
                     dayStatus = day?.Status.ToString(),
                     alerts = day is null ? [] : OjtTimeLog.Alerts(day),
                     changes = changes.GetValueOrDefault((p.Id, on))
@@ -589,6 +618,8 @@ namespace SENGENSystem.Server.Features.Ojt
             if (p is null) return Results.NotFound(new { message = "Placement not found." });
             if (!p.IsLive) return Conflict("This placement has ended.");
             if (p.EstablishmentStatus != EstablishmentReview.Confirmed) return Conflict("Confirm the establishment details before generating the MOA.");
+            if (p.MoaStatus is MoaStatus.AgencySubmitted or MoaStatus.AgencyTermsSubmitted) return Conflict("The agency's own MOA is waiting for you. Accept or return it first.");
+            if (p.MoaStatus == MoaStatus.AgencyTermsAccepted) return Conflict("The school accepted the agency's terms. Withdraw that first to use the school's MOA.");
             if (p.MoaStatus is MoaStatus.Generated or MoaStatus.ReleasedAtAdminOffice or MoaStatus.Signed)
             {
                 return Conflict("An MOA already exists for this placement. Download it again, or cancel it to issue a new one.");
@@ -620,6 +651,9 @@ namespace SENGENSystem.Server.Features.Ojt
             p.MoaGeneratedAtUtc = DateTime.UtcNow;
             p.MoaReleasedAtUtc = null;
             p.MoaSignedOn = null;
+            p.MoaSignedFileId = null;
+            p.MoaFromAgency = false;
+            p.MoaRemarks = null;
 
             var reg = p.StudentOjt!.StudentRegistration!;
             audit.Record(AuditAction.OjtMoaGenerated, $"Generated {p.MoaNo} for {reg.FullName} at {hte.Name}.", nameof(OjtPlacement), p.Id.ToString());
@@ -857,6 +891,7 @@ namespace SENGENSystem.Server.Features.Ojt
             p.MoaStatus = MoaStatus.Signed;
             p.MoaReleasedAtUtc ??= DateTime.UtcNow;
             p.MoaSignedOn = signedOn;
+            p.MoaRemarks = null;
             audit.Record(AuditAction.OjtMoaStatusChanged, $"{p.MoaNo} for {p.StudentOjt!.StudentRegistration!.FullName}: {before} → Signed on {signedOn:yyyy-MM-dd}.",
                 nameof(OjtPlacement), p.Id.ToString());
             Tell(notifier, p, "MOA signed", $"Your MOA ({p.MoaNo}) is recorded as signed. The Academic Head will mark you ready for OJT.");
@@ -865,17 +900,17 @@ namespace SENGENSystem.Server.Features.Ojt
         }
 
         // POST .../moa/scan — upload the scan of the signed MOA (OJT-13).
-        private static async Task<IResult> MoaScanAsync(Guid id, IFormFile? file, ClaimsPrincipal principal, AppDbContext db, AuditLog audit, CancellationToken ct)
+        private static async Task<IResult> MoaScanAsync(Guid id, IFormFileCollection files, ClaimsPrincipal principal, AppDbContext db, AuditLog audit, CancellationToken ct)
         {
             var p = await PlacementAsync(db, id, ct);
             if (p is null) return Results.NotFound(new { message = "Placement not found." });
             if (p.MoaStatus is not (MoaStatus.Signed or MoaStatus.Terminated)) return Conflict("Record the MOA as signed before uploading its scan.");
-            var (stored, refusal) = await FileUploads.ReadAsync(file, OjtCommon.UserId(principal)!.Value, ct);
+            var (stored, refusal) = await PagedUpload.ReadAsync(files, OjtCommon.UserId(principal)!.Value, "signed-moa", ct);
             if (refusal is not null) return Bad(refusal);
             db.StoredFiles.Add(stored!);
             p.MoaSignedFileId = stored!.Id;
             db.OjtDocuments.Add(new OjtDocument { PlacementId = p.Id, Type = OjtDocumentType.SignedMoa, FileId = stored.Id, UploadedByUserId = stored.UploadedByUserId });
-            audit.Record(AuditAction.OjtDocumentUploaded, $"Uploaded the signed scan of {p.MoaNo}.", nameof(OjtPlacement), p.Id.ToString());
+            audit.Record(AuditAction.OjtDocumentUploaded, $"Uploaded the signed scan of {OjtAgencyMoa.NameOf(p)}.", nameof(OjtPlacement), p.Id.ToString());
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { message = "Signed MOA scan uploaded." });
         }
@@ -889,8 +924,12 @@ namespace SENGENSystem.Server.Features.Ojt
             if (p.MoaStatus is not (MoaStatus.Generated or MoaStatus.ReleasedAtAdminOffice or MoaStatus.Signed)) return Conflict("There is no MOA to cancel.");
             var remarks = (request.Remarks ?? string.Empty).Trim();
             if (remarks.Length < 3) return Bad("Say what must be corrected.");
-            var moaNo = p.MoaNo;
+            var moaNo = OjtAgencyMoa.NameOf(p);
             p.MoaStatus = MoaStatus.Cancelled;
+            p.MoaFromAgency = false;
+            OjtAgencyMoa.ClearTerms(p);
+            p.MoaSignedFileId = null; // the scan stays among the placement's documents
+            p.MoaSignedOn = null;
             p.EstablishmentStatus = EstablishmentReview.Returned;
             p.EstablishmentRemarks = remarks;
             audit.Record(AuditAction.OjtMoaStatusChanged, $"Cancelled {moaNo} for {p.StudentOjt!.StudentRegistration!.FullName} to correct the details: {remarks}",
@@ -922,7 +961,7 @@ namespace SENGENSystem.Server.Features.Ojt
                 Tell(notifier, p, "Your duty schedule was changed", $"The Academic Head set it to: {after}.");
             }
             await db.SaveChangesAsync(ct);
-            var overlaps = await OjtDutySchedule.ClassOverlapsAsync(db, [reg.Id], p.StudentOjt.SemesterId, ct);
+            var overlaps = await OjtDutySchedule.ClassOverlapsAsync(db, [reg.Id], (await ActiveSemesterAsync(db, ct))?.Id ?? p.StudentOjt.SemesterId, ct);
             return Results.Ok(OjtDutySchedule.Saved(overlaps.GetValueOrDefault(reg.Id)));
         }
 
@@ -986,7 +1025,7 @@ namespace SENGENSystem.Server.Features.Ojt
                 p.EndDate = OjtCommon.Today;
             }
 
-            var resolved = await ClearanceOjtLink.ResolveOjtDeficienciesAsync(db, reg.Id, ojt.SemesterId, ojt.CompletedByUserId, ct);
+            var resolved = await ClearanceOjtLink.ResolveOjtDeficienciesAsync(db, reg.Id, ojt.CompletedByUserId, ct);
             var posted = await PostToAcademicRecordAsync(db, ojt, reg, ct);
             audit.Record(AuditAction.OjtCompleted,
                 $"Marked {reg.FullName}'s OJT Completed with {hours.ApprovedHours} of {ojt.RequiredHours} h approved"
@@ -1134,11 +1173,11 @@ namespace SENGENSystem.Server.Features.Ojt
 
         // GET /api/ojt/admin/report — Excel: students with MOA status, hours and completion (OJT-33),
         // and terminations by agency, program and reason (OJT-41).
-        private static async Task<IResult> ReportAsync(AppDbContext db, CancellationToken ct)
+        private static async Task<IResult> ReportAsync(Guid? semesterId, AppDbContext db, CancellationToken ct)
         {
-            var semester = await ActiveSemesterAsync(db, ct);
+            var semester = await TermAsync(db, semesterId, ct);
             if (semester is null) return Conflict("There is no active term.");
-            var caps = await CapsAsync(db, semester.Id, ct);
+            var caps = await CapsAsync(db, ct);
             var enrolled = await OjtCommon.EnrolledRegistrationIds(db, semester.Id).ToListAsync(ct);
             var ojts = await OjtCommon.SummariesAsync(db,
                 o => o.SemesterId == semester.Id && (enrolled.Contains(o.StudentRegistrationId) || o.Placements.Any()), ct);
@@ -1151,14 +1190,14 @@ namespace SENGENSystem.Server.Features.Ojt
             foreach (var o in ojts.OrderBy(o => o.StudentRegistration!.Program).ThenBy(o => o.StudentRegistration!.LastName))
             {
                 var reg = o.StudentRegistration!;
-                var hours = OjtCommon.Hours(o, Cap(caps, reg.Program));
+                var hours = OjtCommon.Hours(o, Cap(caps, o.SemesterId, reg.Program));
                 var cur = OjtCommon.Live(o) ?? o.Placements.OrderByDescending(p => p.PlacementNo).FirstOrDefault();
                 sheet.Cell(row, 1).Value = reg.OfficialStudentNumber ?? reg.StudentNumber;
                 sheet.Cell(row, 2).Value = $"{reg.LastName}, {reg.FirstName}";
                 sheet.Cell(row, 3).Value = reg.Program.ToString();
                 sheet.Cell(row, 4).Value = cur?.HostEstablishment?.Name ?? string.Empty;
                 sheet.Cell(row, 5).Value = cur?.PlacementNo ?? 0;
-                sheet.Cell(row, 6).Value = cur?.MoaNo ?? string.Empty;
+                sheet.Cell(row, 6).Value = cur is { MoaFromAgency: true } ? "Agency's own" : cur?.MoaNo ?? string.Empty;
                 sheet.Cell(row, 7).Value = cur?.MoaStatus.ToString() ?? "None";
                 sheet.Cell(row, 8).Value = cur?.StartDate?.ToString("yyyy-MM-dd") ?? string.Empty;
                 sheet.Cell(row, 9).Value = hours.RequiredHours;
@@ -1213,7 +1252,7 @@ namespace SENGENSystem.Server.Features.Ojt
             var ojt = await OjtCommon.LoadAsync(db, o => o.Id == ojtId, ct);
             if (ojt is null) return Results.NotFound(new { message = "Student OJT not found." });
             var fileIds = ojt.Placements.SelectMany(p => p.DutyDays).SelectMany(d => d.Images).Select(i => i.FileId).ToList();
-            var images = await db.StoredFiles.AsNoTracking().Where(f => fileIds.Contains(f.Id))
+            var images = await db.StoredFiles.AsNoTracking().Where(f => fileIds.Contains(f.Id) && f.ArchivedAtUtc == null)
                 .ToDictionaryAsync(f => f.Id, f => f.Content, ct);
             var settings = await db.GetSettingsAsync(ct);
             var bytes = new JournalPdfDocument(ojt, images, settings.InstitutionName).GeneratePdf();

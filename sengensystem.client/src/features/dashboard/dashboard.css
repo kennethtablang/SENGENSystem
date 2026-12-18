@@ -1146,3 +1146,24 @@ a.dash-tile {
   font-size: 0.82rem;
   line-height: 1.5;
 }
+
+/* ---------- OJT and clearance row ---------- */
+
+.dash-subsystems {
+  margin-block: 1.2rem;
+}
+
+.dash-subsystems > h3 {
+  font-size: 0.95rem;
+  color: var(--sti-blue);
+  margin-bottom: 0.6rem;
+}
+
+.dash-tile-value {
+  font-size: 1.15rem;
+  color: var(--text-1);
+}
+
+.dash-tile.needs-you {
+  border-left: 3px solid var(--sti-yellow);
+}

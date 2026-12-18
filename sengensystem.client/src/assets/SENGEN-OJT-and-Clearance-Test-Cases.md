@@ -7,7 +7,7 @@ hand from the steps alone.
 **B** = clicked through in a real browser (Chrome, driven by a script with real mouse and keyboard input) on a copy of
 the development database, signed in as that role.
 
-_Last run: December 18, 2026. 66 cases: 65 passed, 1 partly. 396 automated tests pass. A person has not yet repeated them by hand._
+_Last run: December 19, 2026. 76 cases, all passed. 429 automated tests pass. A person has not yet repeated them by hand._
 
 ## Shared
 
@@ -35,6 +35,8 @@ _Last run: December 18, 2026. 66 cases: 65 passed, 1 partly. 396 automated tests
 | OJT-10 | Academic Head: return the details with a remark, then confirm them when sent again. | The student sees the remark; then "Confirmed". | A, B | Passed |
 | OJT-11 | Academic Head: generate the MOA. Look for it as the student. | A filled-in PDF for the Academic Head; the student cannot generate or download it. | A, B | Passed |
 | OJT-12 | Record the MOA as released, then signed. | The student sees each status. | A, B | Passed |
+| OJT-13 (a) | Student: My OJT → Agency & MOA → Upload the agency's MOA, with two photos. Academic Head: return it with a remark; accept it when sent again. | One PDF of two pages. The student sees the remark; then "MOA accepted". The school's MOA number is gone. | A, B | Passed |
+| OJT-13 (b) | Academic Head: Use the agency's MOA… on a confirmed agency. | Recorded as signed at once. | A | Passed |
 | OJT-15 | Mark a student ready before and after the MOA is signed. | Possible only after signing, with a start date. | A, B | Passed |
 | OJT-16 | Student: time in before being marked ready. | Refused. | A | Passed |
 | OJT-17 | Time in, time out. Time in twice. Undo a wrong click. | Server time is used; one session only; undo works for 5 minutes. | A, B | Passed |
@@ -53,14 +55,14 @@ _Last run: December 18, 2026. 66 cases: 65 passed, 1 partly. 396 automated tests
 | OJT-37 | After a termination, open the DTR. | No time in; earlier days can still be reviewed. | A, B | Passed |
 | OJT-38 | Check the hours after a termination. | Approved hours from the first agency still count. | A, B | Passed |
 | OJT-39 | Student: enter the next agency. | The same steps start again before time in opens. | A, B | Passed |
-| OJT-40 | Open the student's agencies as both users. | Every agency with dates, hours, MOA status and the reason it ended. | A, B | Passed |
+| OJT-40 | Open a student who changed agencies, as the Academic Head and as the student. | The Academic Head sees every agency with dates, hours, MOA status and the reason it ended. The student sees one card with the current agency. | A, B | Passed |
 
 ## Student Clearance
 
 | ID | Steps | Expected result | Checked | Result |
 | --- | --- | --- | --- | --- |
 | CLR-01 | School Admin: set a closing date after the term ends, then one inside it. | The first is refused; the second is saved. | B | Passed |
-| CLR-02 | Add an office before the School Admin, assign a signatory, remove them, rename the office. | The School Admin still signs last. _Clearance types are not built._ | A, B | Partly |
+| CLR-02 | Add an office before the School Admin, assign a signatory, remove them, rename the office. Add a clearance type with fewer offices and its own dates; request both. | The School Admin still signs last. Each clearance lists only its own offices and has its own certificate. | A, B | Passed |
 | CLR-03 | Request a clearance before, during and after the period. | Possible only while it is open. | A, B | Passed |
 | CLR-04 | Cashier: post a deficiency with type, amount, due date and how to settle it. | The student sees all of it. | A, B | Passed |
 | CLR-05 | Student uploads proof; the office returns it, then accepts a new one. | The student sees why it was returned; then "Settled". | A, B | Passed |
@@ -93,4 +95,17 @@ _Last run: December 18, 2026. 66 cases: 65 passed, 1 partly. 396 automated tests
 | INT-02 | Approve a student's place in an OJT subject. | The student appears in OJT monitoring. | A, B | Passed |
 | INT-05 | Ask the Academic Head to sign with the OJT unfinished; then complete it. | Blocked, with the hours missing; settled by completion. | A, B | Passed |
 | INT-06 | Enrollment staff: open Clearance status and choose a term. | Status and open deficiencies for that term. | A, B | Passed |
+| INT-06 (a) | Activate the next term while a student's OJT and clearance are unfinished. | Both stay open to the student and the offices, with the name of their term. | A, B | Passed |
 | INT-07 | Clear a student with no OJT subject. | No OJT deficiency. | A | Passed |
+
+## Added by the school's request (Dec 19, 2026)
+
+| ID | Steps | Expected result | Checked | Result |
+| --- | --- | --- | --- | --- |
+| ADD-01 | Leave a clearance unfinished, make the next term active, then try to activate, pre-authorize and enlist that student. | Each is refused and names the unfinished clearance. | A, B | Passed |
+| ADD-02 | As the Academic Head, open Clearance requests → Cannot enroll yet, choose Allow… and give a reason. Then withdraw it. | The student can enroll for that term only; after the withdrawal the block is back. Other roles are refused. | A, B | Passed |
+| ADD-03 | As a student, upload the agency's terms, then try to upload the signed MOA before the school accepts them. | The signed MOA is refused until the Academic Head accepts the terms. | A, B | Passed |
+| ADD-04 | As the Academic Head, choose File backups → Back up now, then Download ZIP. | One folder per term, program, section and student; files carry the student's name; `Index.xlsx` lists them. | A, B | Passed |
+| ADD-05 | Try to remove files before the ZIP is downloaded, or after an incomplete download. | Refused; every file is still in the system. | A | Passed |
+| ADD-06 | Remove the files after a download, then open the student's journal and one of the files. | The record opens and says the photo is in the school's backup. The Academic Head sees which ZIP holds it. | A, B | Passed |
+| ADD-07 | Enroll a student with an unfinished OJT in the OJT subject again next term. | The same OJT continues, with its agency and hours. After completion, enrolling again opens no second OJT. | A | Passed |

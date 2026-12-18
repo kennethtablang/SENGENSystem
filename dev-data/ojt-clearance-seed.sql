@@ -12,7 +12,7 @@ GO
 GO
 SET NOCOUNT ON; SET XACT_ABORT ON; SET QUOTED_IDENTIFIER ON;
 DECLARE @term uniqueidentifier = (SELECT Id FROM Semesters WHERE IsActive = 1);
-DECLARE @period uniqueidentifier = (SELECT Id FROM ClearancePeriods WHERE SemesterId = @term);
+DECLARE @period uniqueidentifier = (SELECT Id FROM ClearancePeriods WHERE SemesterId = @term AND ClearanceTypeId = 'C1EA0000-0000-4000-8000-000000000001');
 DECLARE @subject uniqueidentifier = (SELECT Id FROM Subjects WHERE Code = 'IT103');
 DECLARE @section uniqueidentifier = (SELECT TOP 1 Id FROM Sections WHERE SubjectId = @subject AND SemesterId = @term ORDER BY EnrolledCount DESC, SectionCode);
 

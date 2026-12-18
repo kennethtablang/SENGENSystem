@@ -43,21 +43,68 @@ namespace SENGENSystem.Server.Features.Clearance
             return (registration, semester, null);
         }
 
-        // GET /api/clearance/me
-        private static async Task<IResult> GetAsync(ClaimsPrincipal principal, AppDbContext db, CancellationToken ct)
+        /// <summary>
+        /// The period the student is looking at: the type they chose, or else the one they are in the
+        /// middle of, or else the first that is open.
+        /// </summary>
+        internal static ClearancePeriod? Choose(List<ClearancePeriod> periods, List<ClearanceEntity> mine, Guid? type, Guid? period = null)
+        {
+            if (period is { } chosen) return periods.FirstOrDefault(p => p.Id == chosen);
+            if (type is { } wanted) return periods.FirstOrDefault(p => p.ClearanceTypeId == wanted && p.Semester!.IsActive);
+            return periods.FirstOrDefault(p => mine.Any(c => c.PeriodId == p.Id && c.Status is ClearanceStatus.Open or ClearanceStatus.Requested))
+                ?? periods.FirstOrDefault(p => p.IsOpenOn(ClearanceCommon.Today) && mine.All(c => c.PeriodId != p.Id))
+                ?? periods.FirstOrDefault();
+        }
+
+        /// <summary>
+        /// The periods this student can use: the term's active types, any type they already have a
+        /// clearance of, and earlier terms' clearances that are unfinished or have a certificate.
+        /// </summary>
+        internal static async Task<(List<ClearancePeriod> Periods, List<ClearanceEntity> Mine)> PeriodsForAsync(
+            AppDbContext db, Guid registrationId, Guid semesterId, CancellationToken ct)
+        {
+            var periods = await ClearanceCommon.PeriodsAsync(db, semesterId, ct);
+            var mine = await db.Clearances.AsNoTracking().Where(c => c.StudentRegistrationId == registrationId).ToListAsync(ct);
+            periods.RemoveAll(p => !p.ClearanceType!.IsActive && mine.All(c => c.PeriodId != p.Id));
+            var earlier = mine.Where(c => c.Status is ClearanceStatus.Open or ClearanceStatus.Requested or ClearanceStatus.FullyCleared)
+                .Select(c => c.PeriodId).ToList();
+            // One never requested, or declined, keeps the student out of this term: let them ask late.
+            earlier.AddRange((await LateAsync(db, registrationId, ct)).Except(earlier));
+            periods.AddRange(await db.ClearancePeriods.AsNoTracking().Include(p => p.ClearanceType).Include(p => p.Semester)
+                .Where(p => p.SemesterId != semesterId && earlier.Contains(p.Id)).OrderByDescending(p => p.CloseDate).ToListAsync(ct));
+            return (periods, mine);
+        }
+
+        /// <summary>Earlier terms' periods whose clearance this student must still request, after the period closed.</summary>
+        private static async Task<List<Guid>> LateAsync(AppDbContext db, Guid registrationId, CancellationToken ct)
+        {
+            var term = await db.Semesters.AsNoTracking().FirstAsync(s => s.IsActive, ct);
+            return (await ClearanceHolds.FindAsync(db, term, [registrationId], ct))
+                .Where(u => u.Status is null or ClearanceStatus.Declined).Select(u => u.PeriodId).ToList();
+        }
+
+        // GET /api/clearance/me?period=&type= - `period` also reaches an earlier term's clearance.
+        private static async Task<IResult> GetAsync(Guid? type, Guid? period, ClaimsPrincipal principal, AppDbContext db, CancellationToken ct)
         {
             var (registration, semester, error) = await ResolveAsync(principal, db, ct);
             if (error is not null) return error;
-            var period = await ClearanceCommon.PeriodAsync(db, semester!.Id, ct);
+            var (periods, mine) = await PeriodsForAsync(db, registration!.Id, semester!.Id, ct);
+            // Nothing in progress: the one that keeps the student out of this term comes first.
+            if (type is null && period is null && !mine.Any(c => c.Status is ClearanceStatus.Open or ClearanceStatus.Requested))
+            {
+                period = (await LateAsync(db, registration.Id, ct)).Cast<Guid?>().FirstOrDefault();
+            }
+            var chosen = Choose(periods, mine, type, period);
             var today = ClearanceCommon.Today;
+            var term = chosen?.Semester ?? semester;
 
-            var clearance = period is null ? null : await db.Clearances.AsNoTracking()
+            var clearance = chosen is null ? null : await db.Clearances.AsNoTracking()
                 .Include(c => c.Items).ThenInclude(i => i.Office)
                 .Include(c => c.Items).ThenInclude(i => i.Requests)
-                .FirstOrDefaultAsync(c => c.StudentRegistrationId == registration!.Id && c.PeriodId == period.Id, ct);
+                .FirstOrDefaultAsync(c => c.StudentRegistrationId == registration!.Id && c.PeriodId == chosen.Id, ct);
 
             var deficiencies = await db.Deficiencies.AsNoTracking().Include(d => d.Office)
-                .Where(d => d.StudentRegistrationId == registration!.Id && d.SemesterId == semester.Id)
+                .Where(d => d.StudentRegistrationId == registration!.Id && d.SemesterId == term.Id)
                 .OrderBy(d => d.Office!.SignOrder).ThenByDescending(d => d.CreatedAtUtc)
                 .ToListAsync(ct);
 
@@ -70,8 +117,8 @@ namespace SENGENSystem.Server.Features.Clearance
                 var aheadCounts = new Dictionary<Guid, int>();
                 foreach (var r in openRequests)
                 {
-                    aheadCounts[r.Id] = await db.SigningRequests.CountAsync(x => x.OfficeId == r.OfficeId && x.PeriodId == r.PeriodId
-                        && x.QueueNo < r.QueueNo && (x.Status == SigningRequestStatus.Waiting || x.Status == SigningRequestStatus.BeingChecked), ct);
+                    aheadCounts[r.Id] = await db.SigningRequests.CountAsync(x => x.OfficeId == r.OfficeId
+                        && (x.RequestedAtUtc < r.RequestedAtUtc || (x.RequestedAtUtc == r.RequestedAtUtc && x.QueueNo < r.QueueNo)) && (x.Status == SigningRequestStatus.Waiting || x.Status == SigningRequestStatus.BeingChecked), ct);
                 }
                 var holds = clearance.Items.Select(i => i.Requests.Where(r => r.Status == SigningRequestStatus.OnHold)
                     .OrderByDescending(r => r.ClosedAtUtc).FirstOrDefault()).Where(r => r is not null).ToList();
@@ -101,21 +148,35 @@ namespace SENGENSystem.Server.Features.Clearance
                 }
             }
 
-            var isOpen = period?.IsOpenOn(today) ?? false;
+            var isLate = term.Id != semester.Id && chosen is not null && (await LateAsync(db, registration!.Id, ct)).Contains(chosen.Id);
+            var isOpen = isLate || (term.Id == semester.Id && (chosen?.IsOpenOn(today) ?? false));
             return Results.Ok(new
             {
-                semester = new { id = semester.Id, name = semester.Name },
-                period = period is null ? null : new
+                semester = new { id = term.Id, name = term.Name },
+                isEarlierTerm = term.Id != semester.Id,
+                isLateRequest = isLate,
+                enrollmentBlock = await ClearanceHolds.BlockerForStudentAsync(db, semester, registration!.Id, ct),
+                periodId = chosen?.Id,
+                typeId = chosen?.ClearanceTypeId,
+                types = periods.Select(p => new
                 {
-                    openDate = period.OpenDate.ToString("yyyy-MM-dd"),
-                    closeDate = period.CloseDate.ToString("yyyy-MM-dd"),
+                    id = p.ClearanceTypeId,
+                    periodId = p.Id,
+                    name = p.ClearanceType!.Name,
+                    term = p.SemesterId == semester.Id ? null : p.Semester!.Name,
+                    status = mine.FirstOrDefault(c => c.PeriodId == p.Id)?.Status.ToString()
+                }).ToList(),
+                period = chosen is null ? null : new
+                {
+                    openDate = chosen.OpenDate.ToString("yyyy-MM-dd"),
+                    closeDate = chosen.CloseDate.ToString("yyyy-MM-dd"),
                     isOpen,
-                    hasClosed = today > period.CloseDate
+                    hasClosed = today > chosen.CloseDate
                 },
                 canRequest = isOpen && registration!.Status == RegistrationStatus.Confirmed
                     && (clearance is null || clearance.Status == ClearanceStatus.Declined),
-                requestBlocker = period is null ? "The clearance period for this term has not been set yet."
-                    : !isOpen ? (today < period.OpenDate ? $"Clearance opens on {period.OpenDate:MMMM d, yyyy}." : "The clearance period has closed.")
+                requestBlocker = chosen is null ? "The clearance period for this term has not been set yet."
+                    : !isOpen ? (today < chosen.OpenDate ? $"Clearance opens on {chosen.OpenDate:MMMM d, yyyy}." : "The clearance period has closed.")
                     : registration!.Status != RegistrationStatus.Confirmed ? "Your registration for this term is not confirmed yet."
                     : null,
                 clearance = clearance is null ? null : new
@@ -126,7 +187,7 @@ namespace SENGENSystem.Server.Features.Clearance
                     decidedAtUtc = ClearanceCommon.Utc(clearance.DecidedAtUtc),
                     declineReason = clearance.DeclineReason,
                     completedAtUtc = ClearanceCommon.Utc(clearance.CompletedAtUtc),
-                    isLate = clearance.Status != ClearanceStatus.FullyCleared && period is not null && today > period.CloseDate,
+                    isLate = clearance.Status != ClearanceStatus.FullyCleared && chosen is not null && today > chosen.CloseDate,
                     items
                 },
                 certificate,
@@ -151,17 +212,22 @@ namespace SENGENSystem.Server.Features.Clearance
             });
         }
 
-        // POST /api/clearance/me/request — CLR-03, BR-C10.
-        private static async Task<IResult> RequestAsync(ClaimsPrincipal principal, AppDbContext db, AuditLog audit, Notifier notifier, CancellationToken ct)
+        // POST /api/clearance/me/request?type=&period= — CLR-03, BR-C10. `period` is for an earlier term's.
+        private static async Task<IResult> RequestAsync(Guid? type, Guid? earlierPeriod, ClaimsPrincipal principal, AppDbContext db, AuditLog audit, Notifier notifier, CancellationToken ct)
         {
             var (registration, semester, error) = await ResolveAsync(principal, db, ct);
             if (error is not null) return error;
-            var period = await ClearanceCommon.PeriodAsync(db, semester!.Id, ct);
-            if (period is null || !period.IsOpenOn(ClearanceCommon.Today)) return Conflict("The clearance period is not open.");
-            if (registration!.Status != RegistrationStatus.Confirmed) return Conflict("Your registration for this term is not confirmed yet.");
+            var (periods, mine) = await PeriodsForAsync(db, registration!.Id, semester!.Id, ct);
+            var period = Choose(periods, mine, type, earlierPeriod);
+            var isLate = period is not null && period.SemesterId != semester.Id && (await LateAsync(db, registration.Id, ct)).Contains(period.Id);
+            if (period is null || !(isLate || (period.SemesterId == semester.Id && period.IsOpenOn(ClearanceCommon.Today)))) return Conflict("The clearance period is not open.");
+            if (registration.Status != RegistrationStatus.Confirmed) return Conflict("Your registration for this term is not confirmed yet.");
+            if (!period.ClearanceType!.IsActive) return Conflict("This clearance is no longer offered.");
+            var what = ClearanceCommon.TypeLabel(periods, period.Id) is { } label ? $"a clearance ({label})" : "a clearance";
 
             var clearance = await db.Clearances.FirstOrDefaultAsync(c => c.StudentRegistrationId == registration.Id && c.PeriodId == period.Id, ct);
             if (clearance is not null && clearance.Status != ClearanceStatus.Declined) return Conflict("You have already requested your clearance.");
+            var termName = period.Semester?.Name ?? semester.Name;
             if (clearance is null)
             {
                 clearance = new ClearanceEntity { StudentRegistrationId = registration.Id, PeriodId = period.Id };
@@ -175,8 +241,8 @@ namespace SENGENSystem.Server.Features.Clearance
 
             var heads = await db.Users.AsNoTracking().Where(u => u.IsActive && u.Role == UserRole.AcademicHead).Select(u => u.Id).ToListAsync(ct);
             notifier.NotifyMany(heads, NotificationKind.Clearance, "Clearance request to approve",
-                $"{registration.FullName} requested a clearance for {semester.Name}.", "/clearance/requests");
-            audit.Record(AuditAction.ClearanceRequested, $"{registration.FullName} ({registration.StudentNumber}) requested a clearance for {semester.Name}.",
+                $"{registration.FullName} requested {(isLate ? "late: clearance" : what)} for {termName}.", "/clearance/requests");
+            audit.Record(AuditAction.ClearanceRequested, $"{registration.FullName} ({registration.StudentNumber}) requested {(isLate ? "late: clearance" : what)} for {termName}.",
                 nameof(ClearanceEntity), clearance.Id.ToString());
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { message = "Clearance requested. The Academic Head will review your request." });
@@ -204,7 +270,7 @@ namespace SENGENSystem.Server.Features.Clearance
                 });
             }
 
-            await using var queueLock = await SqlAppLock.AcquireAsync(db, $"clearance-queue:{item.OfficeId}:{clearance.PeriodId}",
+            await using var queueLock = await SqlAppLock.AcquireAsync(db, $"clearance-queue:{item.OfficeId}:{clearance.Period!.SemesterId}",
                 "The queue is busy. Try again in a moment.", ct);
             var queueNo = await ClearanceCommon.NextQueueNoAsync(db, item.OfficeId, clearance.PeriodId, ct);
             db.SigningRequests.Add(new SigningRequest
@@ -238,6 +304,7 @@ namespace SENGENSystem.Server.Features.Clearance
             var (stored, refusal) = await FileUploads.ReadAsync(file, ClearanceCommon.UserId(principal)!.Value, ct);
             if (refusal is not null) return Results.BadRequest(new { message = refusal });
             db.StoredFiles.Add(stored!);
+            var replaced = deficiency.ProofFileId;
             deficiency.ProofFileId = stored!.Id;
             var text = (note ?? string.Empty).Trim();
             deficiency.ProofNote = text.Length == 0 ? null : (text.Length > 1000 ? text[..1000] : text);
@@ -248,6 +315,8 @@ namespace SENGENSystem.Server.Features.Clearance
                 $"{registration!.FullName} uploaded proof of settlement for \"{deficiency.Category}\" at the {deficiency.Office!.Name}: Open → ProofSubmitted.",
                 nameof(Deficiency), deficiency.Id.ToString());
             await db.SaveChangesAsync(ct);
+            // The returned proof it replaces can no longer be opened by anyone, so it only takes space.
+            if (replaced is { } old) await db.StoredFiles.Where(f => f.Id == old).ExecuteDeleteAsync(ct);
             return Results.Ok(new { message = "Proof uploaded. The office will check it." });
         }
     }

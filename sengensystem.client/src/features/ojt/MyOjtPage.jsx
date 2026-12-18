@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import {
     getMyOjt, timeIn, timeOut, undoTime, correctPunch, removePunch, manualTime, getMyDay, saveJournal, submitDay, addJournalImage,
     deleteJournalImage, saveEstablishment, saveMyDutySchedule, requestTermination, getResume, saveResume, downloadResume, downloadDtr,
-    uploadOjtDocument, ojtFileUrl, ojtFile, saveResumePhoto, deleteResumePhoto, downloadMyConsent
+    uploadOjtDocument, ojtFileUrl, ojtFile, saveResumePhoto, deleteResumePhoto, downloadMyConsent, uploadMyAgencyMoa, uploadMyAgencyTerms
 } from './api';
 import { notifyError, notifyInfo, notifySuccess } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 import { StatusChip, Progress, Modal, Drawer, AuthImage } from './shared';
+import AgencyMoaModal from './AgencyMoaModal';
 import TimeHistory from './TimeHistory';
 import { DutyHours, DutyOverlaps, DutyScheduleModal } from './DutySchedule';
 import { timeValue, fmtDuration, fmtSpan, endsNextDay, fmtTime, fmtDate, fmtDay, fmtWhen, fmtHours, humanize, todayPHT, openFile } from './format';
@@ -72,6 +73,12 @@ export default function MyOjtPage() {
                     </p>
                 </div>
             </header>
+
+            {data.isEarlierTerm && (
+                <div className="sx-note">
+                    This is your OJT of {data.semester.name}.{data.ojt.status === 'Completed' ? ' It is finished; you can still read and print it.' : ' It stays open until you finish your hours.'}
+                </div>
+            )}
 
             <div className="sx-tabs" role="tablist">
                 {TABS.map(t => (
@@ -194,13 +201,18 @@ function MoaSteps({ placement }) {
     if (!placement) return null;
     const est = placement.establishmentStatus;
     const moa = placement.moa.status;
-    const moaRank = { None: 0, Cancelled: 0, Generated: 1, ReleasedAtAdminOffice: 2, Signed: 3, Terminated: 3 }[moa] ?? 0;
+    const moaRank = { None: 0, Cancelled: 0, Generated: 1, ReleasedAtAdminOffice: 2, AgencyTermsSubmitted: 1, AgencyTermsAccepted: 2, AgencySubmitted: 2.5, Signed: 3, Terminated: 3 }[moa] ?? 0;
     const steps = [
         { label: 'Details sent', done: est !== 'Draft', hold: est === 'Returned', sub: est === 'Returned' ? 'Returned — correct them' : fmtWhen(placement.establishmentSubmittedAtUtc) },
         { label: 'Details confirmed', done: est === 'Confirmed', sub: 'by the Academic Head' },
-        { label: 'MOA generated', done: moaRank >= 1, sub: placement.moa.moaNo || 'by the Academic Head' },
-        { label: 'Released', done: moaRank >= 2, sub: moaRank >= 3 ? 'from the admin office' : 'pick it up at the admin office' },
-        { label: 'MOA signed', done: moaRank >= 3, sub: placement.moa.signedOn ? fmtDate(placement.moa.signedOn) : 'by the agency head' },
+        ...(placement.moa.fromAgency ? [
+            { label: 'Agency’s terms sent', done: moaRank >= 1, sub: 'instead of the school’s MOA' },
+            { label: 'Terms accepted', done: moaRank >= 2, sub: moaRank >= 2 ? 'by the school' : 'the school is reading them' }
+        ] : [
+            { label: 'MOA generated', done: moaRank >= 1, sub: placement.moa.moaNo || 'by the Academic Head' },
+            { label: 'Released', done: moaRank >= 2, sub: moaRank >= 3 ? 'from the admin office' : 'pick it up at the admin office' }
+        ]),
+        { label: 'MOA signed', done: moaRank >= 3, sub: placement.moa.fromAgency && moaRank < 3 ? (moaRank > 2 ? 'the Academic Head is checking it' : 'by the agency and the school') : placement.moa.signedOn ? `signed ${fmtDate(placement.moa.signedOn)}` : 'by the agency head' },
         { label: 'Ready for OJT', done: ['Ready', 'Completed'].includes(placement.status), sub: placement.startDate ? `starts ${fmtDate(placement.startDate)}` : 'Academic Head sets the start date' }
     ];
     const currentIndex = steps.findIndex(s => !s.done);
@@ -217,7 +229,7 @@ function MoaSteps({ placement }) {
 }
 
 function Overview({ data, onChanged }) {
-    const { hours, live } = data;
+    const { hours } = data;
     return (
         <>
             {data.ojt.status !== 'Completed' && <TimeCard data={data} onChanged={onChanged} />}
@@ -242,64 +254,67 @@ function Overview({ data, onChanged }) {
                     </div>
                     <Progress percent={hours.progressPercent} />
                     <p className="sx-muted" style={{ marginTop: '0.5rem' }}>
-                        Only days the Academic Head approves count, up to {data.maxHoursPerDay} h a day. Hours from earlier agencies carry over.
+                        Only days the Academic Head approves count, up to {data.maxHoursPerDay} h a day.{data.placements.length > 1 && ' Hours from your earlier agency are included.'}
                     </p>
                 </section>
 
-                <section className="card sx-card">
-                    <div className="sx-card-head">
-                        <h3>{live ? live.establishment.name || 'Your agency' : 'No active agency'}</h3>
-                        {live && <StatusChip status={live.status} />}
-                    </div>
-                    {live ? (
-                        <>
-                            <p className="sx-muted">{live.establishment.address}</p>
-                            <MoaSteps placement={live} />
-                            {live.establishmentRemarks && live.establishmentStatus === 'Returned' && (
-                                <div className="sx-note is-danger">{live.establishmentRemarks}</div>
-                            )}
-                        </>
-                    ) : (
-                        <p className="sx-muted">
-                            {data.placements.length > 0
-                                ? 'Your last placement ended. Enter your new agency under Agency & MOA to continue your remaining hours.'
-                                : 'Enter your agency’s details under Agency & MOA to start.'}
-                        </p>
-                    )}
-                </section>
+                <CurrentAgency data={data} />
             </div>
-
-            {data.placements.length > 0 && <AgencyHistory placements={data.placements} />}
         </>
     );
 }
 
-function AgencyHistory({ placements }) {
+/* The one agency where the student takes the OJT. An agency that ended is not listed here; its
+   approved hours stay in the total, and the Academic Head keeps the full history. */
+function CurrentAgency({ data }) {
+    const { live } = data;
+    const current = live ?? data.placements.findLast(p => p.status === 'Completed');
+    if (!current) {
+        const ended = data.placements.at(-1)?.termination;
+        return (
+            <section className="card sx-card">
+                <h3>Your agency</h3>
+                {ended && (
+                    <div className="sx-note">
+                        <strong>Your last placement ended: {humanize(ended.reason)}</strong>
+                        <div>{ended.details}</div>
+                        <div>Your approved hours are kept.</div>
+                    </div>
+                )}
+                <p className="sx-muted">
+                    {ended ? 'Enter your new agency under Agency & MOA to continue your remaining hours.' : 'Enter your agency’s details under Agency & MOA to start.'}
+                </p>
+            </section>
+        );
+    }
+
+    const e = current.establishment;
+    const started = current.status !== 'Preparing';
     return (
         <section className="card sx-card">
-            <h3>Agencies</h3>
-            <div className="reg-table-wrap">
-                <table className="reg-table sx-stack">
-                    <thead>
-                        <tr><th>#</th><th>Agency</th><th>Dates</th><th>Approved</th><th>MOA</th><th>Status</th></tr>
-                    </thead>
-                    <tbody>
-                        {placements.map(p => (
-                            <tr key={p.id}>
-                                <td data-label="No.">{p.placementNo}</td>
-                                <td data-label="Agency">{p.establishment.name}</td>
-                                <td data-label="Dates">{p.startDate ? `${fmtDate(p.startDate)} – ${p.endDate ? fmtDate(p.endDate) : 'present'}` : '—'}</td>
-                                <td data-label="Approved">{fmtHours(p.approvedHours)}</td>
-                                <td data-label="MOA"><StatusChip status={p.moa.status} /></td>
-                                <td data-label="Status">
-                                    <StatusChip status={p.status} />
-                                    {p.termination && <span className="reg-when sx-wrap">{humanize(p.termination.reason)}: {p.termination.details}</span>}
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
+            <p className="sx-muted">{!live ? 'You took your OJT at' : started ? 'You are taking your OJT at' : 'You will take your OJT at'}</p>
+            <div className="sx-card-head">
+                <h3>{e.name || 'Your agency'}</h3>
+                <StatusChip status={current.status} />
             </div>
+            {started ? (
+                <dl className="sx-dl">
+                    <dt>Address</dt><dd>{e.address}</dd>
+                    {e.headName && <><dt>Head</dt><dd>{e.headName}{e.headTitle ? `, ${e.headTitle}` : ''}</dd></>}
+                    {e.contactNo && <><dt>Contact</dt><dd>{e.contactNo}</dd></>}
+                    {e.supervisorName && <><dt>Coordinator</dt><dd>{e.supervisorName}{e.supervisorContact ? ` · ${e.supervisorContact}` : ''}</dd></>}
+                    {current.startDate && <><dt>Dates</dt><dd>{fmtDate(current.startDate)} – {current.endDate ? fmtDate(current.endDate) : 'present'}</dd></>}
+                    {current.dutySchedule.length > 0 && <><dt>Duty hours</dt><dd><DutyHours schedule={current.dutySchedule} /></dd></>}
+                </dl>
+            ) : (
+                <>
+                    <p className="sx-muted">{e.address}</p>
+                    <MoaSteps placement={current} />
+                    {current.establishmentRemarks && current.establishmentStatus === 'Returned' && (
+                        <div className="sx-note is-danger">{current.establishmentRemarks}</div>
+                    )}
+                </>
+            )}
         </section>
     );
 }
@@ -341,11 +356,10 @@ function Days({ data, onChanged }) {
                             <tr><th>Date</th><th>Hours</th><th>Journal</th><th>Status</th><th /></tr>
                         </thead>
                         <tbody>
-                            {data.days.map(({ day, canEdit, placementNo }) => (
+                            {data.days.map(({ day, canEdit }) => (
                                 <tr key={day.id}>
                                     <td>
                                         <strong>{fmtDay(day.workDate)}</strong>
-                                        {data.placements.length > 1 && <span className="reg-when">Agency {placementNo}</span>}
                                     </td>
                                     <td data-label="Hours">
                                         {fmtHours(day.status === 'Approved' ? day.approvedHours : day.workedHours)}
@@ -635,6 +649,9 @@ function Agency({ data, onChanged }) {
     const [busy, setBusy] = useState(false);
     const [reason, setReason] = useState('');
     const [scheduling, setScheduling] = useState(false);
+    const [uploadingMoa, setUploadingMoa] = useState(false);
+    const canSendMoa = live?.status === 'Preparing' && live.establishmentStatus === 'Confirmed' && live.moa.status !== 'Signed';
+    const termsAccepted = ['AgencyTermsAccepted', 'AgencySubmitted'].includes(live?.moa.status);
     const editable = data.canEditEstablishment;
     const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
 
@@ -677,11 +694,47 @@ function Agency({ data, onChanged }) {
         ['contactNo', 'Contact number'], ['supervisorName', 'Coordinator (optional)'], ['supervisorContact', 'Coordinator’s phone number (optional)']
     ];
 
+    const moaCard = live && (
+        <section className="card sx-card">
+            <h3>MOA status</h3>
+            <MoaSteps placement={live} />
+            {live.moa.remarks && <div className="sx-note is-danger">The Academic Head returned {live.moa.fromAgency ? 'the signed MOA' : 'your agency’s terms'}: {live.moa.remarks}</div>}
+            {canSendMoa && (
+                <p className="sx-muted" style={{ marginTop: '0.8rem' }}>
+                    {termsAccepted
+                        ? live.moa.status === 'AgencySubmitted'
+                            ? 'You sent the signed MOA. You can replace it until the Academic Head accepts it.'
+                            : 'The school accepted your agency’s terms. Have the agency’s MOA signed by both the agency and the school, then scan it and upload it here.'
+                        : live.moa.status === 'AgencyTermsSubmitted'
+                            ? 'The school is reading your agency’s terms. Do not have the MOA signed until they are accepted.'
+                            : 'Does your agency use its own MOA and terms instead of the school’s? Upload them first. The school must accept the terms before anyone signs.'}
+                </p>
+            )}
+            <div className="sx-actions">
+                {canSendMoa && (
+                    <button type="button" className="btn btn-sm" onClick={() => setUploadingMoa(true)}>
+                        {live.moa.status === 'AgencySubmitted' ? 'Replace the signed MOA' : termsAccepted ? 'Upload the signed MOA'
+                            : live.moa.status === 'AgencyTermsSubmitted' ? 'Replace the agency’s terms' : 'Upload the agency’s terms'}
+                    </button>
+                )}
+                {live.moa.termsFileId && (
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => openFile(ojtFile, live.moa.termsFileId)}>View the agency’s terms</button>
+                )}
+                {live.moa.signedFileId && (
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => openFile(ojtFile, live.moa.signedFileId)}>View the uploaded MOA</button>
+                )}
+            </div>
+        </section>
+    );
+    // Once the details are confirmed the MOA is what is left to do, so it comes before the locked form.
+    const moaFirst = live?.establishmentStatus === 'Confirmed';
+
     return (
         <>
+            {moaFirst && moaCard}
             <section className="card sx-card">
                 <div className="sx-card-head">
-                    <h3>{live ? `Agency ${live.placementNo}` : data.placements.length ? 'Your next agency' : 'Your agency'}</h3>
+                    <h3>{!live && data.placements.length ? 'Your new agency' : 'Your agency'}</h3>
                     {live && <StatusChip status={live.establishmentStatus} />}
                 </div>
                 {live?.establishmentStatus === 'Returned' && live.establishmentRemarks && (
@@ -691,6 +744,8 @@ function Agency({ data, onChanged }) {
                     <div className="sx-note">
                         {live.establishmentStatus === 'Confirmed' && ['None', 'Cancelled'].includes(live.moa.status)
                             ? 'Confirmed. The Academic Head will generate your MOA next.'
+                            : live.moa.fromAgency
+                            ? 'These details are locked because your agency’s terms or MOA are on record. Ask the Academic Head if something must be corrected.'
                             : 'These details are locked because your MOA has been generated. Ask the Academic Head if something must be corrected.'}
                     </div>
                 )}
@@ -739,7 +794,17 @@ function Agency({ data, onChanged }) {
                     onClose={() => setScheduling(false)} onSaved={() => { setScheduling(false); onChanged(); }} />
             )}
 
-            {live && <section className="card sx-card"><h3>MOA status</h3><MoaSteps placement={live} /></section>}
+            {!moaFirst && moaCard}
+            {uploadingMoa && (
+                <AgencyMoaModal onClose={() => setUploadingMoa(false)} {...(termsAccepted ? {
+                    title: 'Upload the signed MOA', upload: uploadMyAgencyMoa,
+                    hint: 'Every page must be readable, with the signatures of both the agency and the school. The Academic Head checks it before you can start.'
+                } : {
+                    title: 'Upload the agency’s terms', upload: uploadMyAgencyTerms, askDate: false, filesLabel: 'Agency’s MOA or terms',
+                    hint: 'Only for an agency with its own MOA. Upload every page as the agency gave it to you. The school reads the terms first; both sides sign after they are accepted.'
+                })}
+                    onDone={() => { setUploadingMoa(false); onChanged(); }} />
+            )}
 
             {live?.status === 'Ready' && (
                 <section className="card sx-card">
@@ -997,7 +1062,7 @@ function Documents({ data, onChanged }) {
     const [file, setFile] = useState(null);
     const [uploads, setUploads] = useState(0); // remounts the file field, so it never shows a file already sent
     const [busy, setBusy] = useState(false);
-    const docs = data.placements.flatMap(p => p.documents.map(d => ({ ...d, agency: p.establishment.name, placementNo: p.placementNo })));
+    const docs = data.placements.flatMap(p => p.documents);
     const has = (t) => docs.some(d => d.type === t);
 
     async function upload() {
@@ -1067,7 +1132,7 @@ function Documents({ data, onChanged }) {
                                 <span>
                                     <strong>{DOC_TYPES.find(t => t.value === d.type)?.label || humanize(d.type)}</strong>
                                     {d.coverMonth && ` · ${d.coverMonth}`}
-                                    <span className="sx-muted"> · {d.agency} · {fmtWhen(d.uploadedAtUtc)}</span>
+                                    <span className="sx-muted"> · {fmtWhen(d.uploadedAtUtc)}</span>
                                 </span>
                                 <button type="button" className="link-btn" onClick={() => openFile(ojtFile, d.fileId)}>View</button>
                             </li>

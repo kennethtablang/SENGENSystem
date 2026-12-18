@@ -80,6 +80,7 @@ namespace SENGENSystem.Server.Features.Registration.TermActivation
                 semesterName = semester.Name,
                 termLabel = TermActivationIdentity.TermLabel(semester.Term),
                 schoolYearName = semester.SchoolYear?.Name,
+                clearanceBlock = await Clearance.ClearanceHolds.BlockerForStudentAsync(db, semester, registration.Id, cancellationToken),
                 alreadyFiled,
                 existingStatus = alreadyFiled ? existing.ToString() : null
             });

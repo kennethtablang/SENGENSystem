@@ -33,6 +33,7 @@ namespace SENGENSystem.Server.Common.Persistence
                 {
                     var office = new ClearanceOffice { Name = name, Kind = kind, SignOrder = ++order };
                     db.ClearanceOffices.Add(office);
+                    db.ClearanceTypeOffices.Add(new ClearanceTypeOffice { ClearanceTypeId = ClearanceType.DefaultId, OfficeId = office.Id });
                     var signatory = await db.Users.AsNoTracking()
                         .Where(u => u.IsActive && u.Role == role)
                         .OrderBy(u => u.CreatedAtUtc)

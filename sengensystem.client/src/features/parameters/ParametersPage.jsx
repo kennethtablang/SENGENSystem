@@ -340,6 +340,63 @@ function InstitutionCard({ data, onChanged }) {
     );
 }
 
+// ---------------- Idle sign-out ----------------
+
+// Minutes without activity before a signed-in page signs out. Zero turns it off.
+function IdleSignOutCard({ data, onChanged }) {
+    const [staff, setStaff] = useState(String(data.staffMinutes));
+    const [student, setStudent] = useState(String(data.studentMinutes));
+    const [saving, setSaving] = useState(false);
+    const [fieldErrors, setFieldErrors] = useState({});
+
+    const dirty = staff !== String(data.staffMinutes) || student !== String(data.studentMinutes);
+
+    async function save(e) {
+        e.preventDefault();
+        setFieldErrors({}); setSaving(true);
+        try {
+            await updateSettings({ staffIdleMinutes: Number(staff || 0), studentIdleMinutes: Number(student || 0) });
+            notifySuccess('Idle sign-out saved.');
+            onChanged();
+        } catch (ex) {
+            notifyError(ex.message);
+            setFieldErrors(ex.fieldErrors || {});
+        } finally { setSaving(false); }
+    }
+
+    return (
+        <section className="card param-card">
+            <header className="param-card-head">
+                <div>
+                    <h3>Idle sign-out</h3>
+                    <p className="setup-sub">
+                        Signs people out of every SEN-GEN page after this many minutes without activity, and asks one
+                        minute before. 15 minutes suits shared office computers.
+                    </p>
+                </div>
+            </header>
+
+            <form className="param-cap-form" onSubmit={save} noValidate>
+                <div className="field">
+                    <label htmlFor="idle-staff">Staff (minutes)</label>
+                    <input id="idle-staff" type="number" min={0} max={data.maxMinutes} value={staff} onChange={e => setStaff(e.target.value)} />
+                    {fieldErrors.staffIdleMinutes && <p className="field-error">{fieldErrors.staffIdleMinutes[0]}</p>}
+                </div>
+                <div className="field">
+                    <label htmlFor="idle-student">Students (minutes)</label>
+                    <input id="idle-student" type="number" min={0} max={data.maxMinutes} value={student} onChange={e => setStudent(e.target.value)} />
+                    {fieldErrors.studentIdleMinutes && <p className="field-error">{fieldErrors.studentIdleMinutes[0]}</p>}
+                </div>
+                <button className="btn btn-primary" type="submit" disabled={saving || !dirty}>
+                    {saving && <span className="spinner" aria-hidden="true" />}
+                    {saving ? 'Saving…' : 'Save'}
+                </button>
+                <p className="param-hint">0 means never. It applies the next time a page is opened or refreshed.</p>
+            </form>
+        </section>
+    );
+}
+
 // ---------------- Faculty-loading memo ----------------
 
 // How laboratory hours are credited on the Confirmation of Faculty Loading ("Teaching hrs"),
@@ -654,6 +711,8 @@ export default function ParametersPage() {
             </header>
 
             <InstitutionCard key={`inst-${data.institution.name}`} data={data.institution} onChanged={refresh} />
+
+            <IdleSignOutCard key={`idle-${data.idle.staffMinutes}-${data.idle.studentMinutes}`} data={data.idle} onChanged={refresh} />
 
             <FacultyLoadingCard key={`fl-${data.facultyLoading.labTeachingCreditFactor}`}
                 data={data.facultyLoading} programHeads={data.programHeads} onChanged={refresh} />

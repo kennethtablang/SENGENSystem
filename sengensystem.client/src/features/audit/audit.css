@@ -40,6 +40,15 @@
   color: var(--text-3);
 }
 
+.audit-filter input[type='date'] {
+  padding: 0.5rem 0.6rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text-1);
+  font: 500 0.8rem/1 var(--sans);
+}
+
 /* ---------- Table ---------- */
 
 .audit-table-wrap {

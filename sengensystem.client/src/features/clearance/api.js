@@ -1,11 +1,15 @@
 import { apiFetch, apiDownload } from '../shell/apiClient';
+import { pageParams } from '../shell/useServerTable';
 import { compressImage, DOCUMENT } from '../shell/compressImage';
 
 // Student Clearance subsystem.
 
 // ---- student
-export const getMyClearance = () => apiFetch('/api/clearance/me');
-export const requestClearance = () => apiFetch('/api/clearance/me/request', { method: 'POST' });
+const withType = (url, type) => (type ? `${url}?type=${type}` : url);
+export const getMyClearance = (period) => apiFetch(`/api/clearance/me${period ? `?period=${period}` : ''}`);
+/** `earlierPeriod` is for a clearance of a past term, requested late. */
+export const requestClearance = (type, earlierPeriod) => apiFetch(
+    earlierPeriod ? `/api/clearance/me/request?earlierPeriod=${earlierPeriod}` : withType('/api/clearance/me/request', type), { method: 'POST' });
 export const requestSigning = (itemId) => apiFetch(`/api/clearance/me/items/${itemId}/request-signing`, { method: 'POST' });
 export async function uploadProof(deficiencyId, file, note) {
     const form = new FormData();
@@ -20,6 +24,15 @@ export const listClearanceRequests = (status) =>
     apiFetch(`/api/clearance/requests${status ? `?status=${encodeURIComponent(status)}` : ''}`);
 export const decideClearances = (clearanceIds, action, remark) =>
     apiFetch('/api/clearance/requests/decide', { method: 'POST', body: { clearanceIds, action, remark } });
+
+export const listClearanceHolds = ({ view, ...page }) => {
+    const params = pageParams(page);
+    params.set('view', view);
+    return apiFetch(`/api/clearance/holds?${params}`);
+};
+export const allowEnrollment = (registrationIds, reason) =>
+    apiFetch('/api/clearance/holds/allow', { method: 'POST', body: { registrationIds, reason } });
+export const withdrawEnrollment = (id) => apiFetch(`/api/clearance/holds/${id}/withdraw`, { method: 'POST' });
 
 // ---- signatories
 export const myOffices = () => apiFetch('/api/clearance/staff/offices');
@@ -79,6 +92,8 @@ export const createOffice = (body) => apiFetch('/api/clearance/setup/offices', {
 export const updateOffice = (id, body) => apiFetch(`/api/clearance/setup/offices/${id}`, { method: 'PUT', body });
 export const addSignatory = (body) => apiFetch('/api/clearance/setup/signatories', { method: 'POST', body });
 export const removeSignatory = (id) => apiFetch(`/api/clearance/setup/signatories/${id}`, { method: 'DELETE' });
+export const createClearanceType = (body) => apiFetch('/api/clearance/setup/types', { method: 'POST', body });
+export const updateClearanceType = (id, body) => apiFetch(`/api/clearance/setup/types/${id}`, { method: 'PUT', body });
 export const savePeriod = (body) => apiFetch('/api/clearance/setup/period', { method: 'PUT', body });
 
 // ---- public

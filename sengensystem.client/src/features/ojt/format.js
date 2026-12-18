@@ -79,6 +79,7 @@ export function todayPHT() {
 const LABEL = {
     ReleasedAtAdminOffice: 'Released at admin office', BeingChecked: 'Being checked', OnHold: 'On hold',
     FullyCleared: 'Fully Cleared', ProofSubmitted: 'Proof to check', PromissoryNote: 'Promissory note',
+    AgencyTermsSubmitted: 'Agency terms sent', AgencyTermsAccepted: 'Agency terms accepted', AgencySubmitted: 'Signed agency MOA sent',
     NotStarted: 'Not started', InProgress: 'In progress', Open: 'Open'
 };
 

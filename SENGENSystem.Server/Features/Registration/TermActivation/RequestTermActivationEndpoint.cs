@@ -96,6 +96,12 @@ namespace SENGENSystem.Server.Features.Registration.TermActivation
                 return Results.ValidationProblem(errors);
             }
 
+            // An unfinished clearance from an earlier term stops here, unless the Academic Head allowed it.
+            if (await Clearance.ClearanceHolds.BlockerForStudentAsync(db, semester, registration.Id, cancellationToken) is { } clearanceBlock)
+            {
+                return Results.Conflict(new { message = clearanceBlock });
+            }
+
             var alreadyActive = await db.TermActivations.AnyAsync(
                 a => a.StudentRegistrationId == registration.Id
                      && a.SemesterId == semester.Id

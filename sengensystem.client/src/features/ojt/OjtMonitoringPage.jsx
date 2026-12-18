@@ -3,12 +3,13 @@ import {
     listOjtStudents, getOjtStudent, getOjtDay, reviewDays, reopenDay, decideEstablishment, generateMoa, downloadMoa,
     moaReleased, moaSigned, moaScan, moaCancel, markReady, terminatePlacement, declineTermination, completeOjt,
     saveDutySchedule, downloadOjtReport, downloadJournal, ojtFileUrl, ojtFile, downloadConsent, downloadStudentResume,
-    downloadEndorsement
+    downloadEndorsement, recordAgencyMoa, acceptAgencyMoa, returnAgencyMoa, recordAgencyTerms, acceptAgencyTerms
 } from './api';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 import { StatusChip, Progress, Modal, Drawer, AuthImage } from './shared';
 import AttendanceView from './AttendanceView';
+import AgencyMoaModal from './AgencyMoaModal';
 import TimeHistory from './TimeHistory';
 import { DutyHours, DutyOverlaps, DutyScheduleModal } from './DutySchedule';
 import { fmtSpan, fmtDate, fmtDay, fmtWhen, fmtHours, humanize, todayPHT, openFile } from './format';
@@ -31,7 +32,7 @@ const STATUS_FILTERS = [
 const PROGRAMS = ['All', 'ITP', 'HRS', 'HRA'];
 
 export default function OjtMonitoringPage() {
-    const [filters, setFilters] = useState({ program: 'All', block: 'All', status: 'NeedsAction' });
+    const [filters, setFilters] = useState({ program: 'All', block: 'All', status: 'NeedsAction', semesterId: '' });
     const [data, setData] = useState(null);
     const [query, setQuery] = useState('');
     const [openId, setOpenId] = useState(null);
@@ -61,7 +62,7 @@ export default function OjtMonitoringPage() {
 
     async function report() {
         try {
-            await downloadOjtReport();
+            await downloadOjtReport(filters.semesterId);
         } catch (err) {
             notifyError(err.message);
         }
@@ -92,6 +93,15 @@ export default function OjtMonitoringPage() {
             </div>
 
             <div className="sx-toolbar">
+                {(data?.terms?.length ?? 0) > 1 && (
+                    <label className="reg-filter">
+                        <span>Term</span>
+                        <select value={filters.semesterId || data.semester.id}
+                            onChange={e => setFilters(f => ({ ...f, semesterId: e.target.value, block: 'All', status: 'All' }))}>
+                            {data.terms.map(t => <option key={t.id} value={t.id}>{t.name}{t.isActive ? ' (active)' : ''}</option>)}
+                        </select>
+                    </label>
+                )}
                 <label className="reg-filter">
                     <span>Program</span>
                     <select value={filters.program} onChange={set('program')}>{PROGRAMS.map(p => <option key={p}>{p}</option>)}</select>
@@ -122,6 +132,7 @@ export default function OjtMonitoringPage() {
                                 <td>
                                     <strong>{r.name}</strong>
                                     <span className="reg-when">{r.studentNumber} · {r.program}</span>
+                                    {r.carriedOverFrom && <span className="reg-when">Carried over from {r.carriedOverFrom}</span>}
                                     <div>{r.flags.map(f => <span key={f} className="sx-flag">{f}</span>)}</div>
                                 </td>
                                 <td>{r.block || '—'}</td>
@@ -136,9 +147,11 @@ export default function OjtMonitoringPage() {
                                 <td>
                                     {r.pendingDays > 0 && <span className="chip chip-yellow">{r.pendingDays} day{r.pendingDays > 1 ? 's' : ''}</span>}
                                     {r.establishmentStatus === 'Submitted' && <span className="chip chip-yellow">Agency details</span>}
+                                    {r.moaStatus === 'AgencyTermsSubmitted' && <span className="chip chip-yellow">Agency terms</span>}
+                                    {r.moaStatus === 'AgencySubmitted' && <span className="chip chip-yellow">Agency MOA</span>}
                                     {r.terminationRequested && <span className="chip chip-danger">End request</span>}
                                 </td>
-                                <td><StatusChip status={r.status} /></td>
+                                <td style={{ whiteSpace: 'nowrap' }}><StatusChip status={r.status} /></td>
                             </tr>
                         ))}
                     </tbody>
@@ -280,7 +293,25 @@ function StudentDrawer({ ojtId, onClose, onChanged }) {
                 <DutyScheduleModal schedule={modal.placement.dutySchedule} save={days => saveDutySchedule(modal.placement.id, days)}
                     onClose={() => setModal(null)} onSaved={() => { setModal(null); changed(); }} />
             )}
-            {modal && modal.kind !== 'schedule' && <ActionModal modal={modal} data={data} onClose={() => setModal(null)} run={run} busy={busy} />}
+            {modal?.kind === 'agencyMoa' && (
+                <AgencyMoaModal title="Upload the signed agency MOA" onClose={() => setModal(null)}
+                    upload={(files, signedOn) => recordAgencyMoa(modal.placementId, files, signedOn, true)}
+                    confirmText={modal.termsAccepted ? null : 'The school has read and accepts the agency’s terms.'}
+                    hint="Check that every page is readable and both the agency and the school have signed. It is recorded as signed."
+                    onDone={() => { setModal(null); run(async () => null); }} />
+            )}
+            {modal?.kind === 'agencyTerms' && (
+                <AgencyMoaModal title="Upload the agency’s terms" askDate={false} filesLabel="Agency’s MOA or terms" onClose={() => setModal(null)}
+                    upload={files => recordAgencyTerms(modal.placementId, files)}
+                    hint="The agency’s own MOA as it gave it to you, before anyone signs. Accept the terms afterwards, when the school agrees."
+                    onDone={() => { setModal(null); run(async () => null); }} />
+            )}
+            {modal?.kind === 'moaScan' && (
+                <AgencyMoaModal title="Upload the signed scan" askDate={false} onClose={() => setModal(null)} upload={files => moaScan(modal.placementId, files)}
+                    hint="Every page must be readable, with the signatures of both sides."
+                    onDone={() => { setModal(null); run(async () => null); }} />
+            )}
+            {modal && !['schedule', 'agencyMoa', 'agencyTerms', 'moaScan'].includes(modal.kind) && <ActionModal modal={modal} data={data} onClose={() => setModal(null)} run={run} busy={busy} />}
         </Drawer>
     );
 }
@@ -289,6 +320,8 @@ function PlacementCard({ placement: p, isLive, overlaps, busy, run, setModal }) 
     const est = p.establishment;
     const moa = p.moa;
     const canGenerate = isLive && p.establishmentStatus === 'Confirmed' && ['None', 'Cancelled'].includes(moa.status);
+
+    const canUseAgencys = isLive && p.status === 'Preparing' && p.establishmentStatus === 'Confirmed' && ['None', 'Cancelled', 'Generated', 'ReleasedAtAdminOffice'].includes(moa.status);
 
     async function generate() {
         setModal(null);
@@ -313,7 +346,7 @@ function PlacementCard({ placement: p, isLive, overlaps, busy, run, setModal }) 
                 <dt>Contact</dt><dd>{est.contactNo || '—'}</dd>
                 <dt>Coordinator</dt><dd>{[est.supervisorName, est.supervisorContact].filter(Boolean).join(' · ') || '—'}</dd>
                 <dt>Details</dt><dd><StatusChip status={p.establishmentStatus} /> {p.establishmentRemarks && <span className="sx-muted">{p.establishmentRemarks}</span>}</dd>
-                <dt>MOA</dt><dd><StatusChip status={moa.status} /> {moa.moaNo && <span className="sx-mono">{moa.moaNo}</span>} {moa.signedOn && <span className="sx-muted">signed {fmtDate(moa.signedOn)}</span>}</dd>
+                <dt>MOA</dt><dd><StatusChip status={moa.status} /> {moa.fromAgency ? <span className="sx-muted">agency’s own MOA</span> : moa.moaNo && <span className="sx-mono">{moa.moaNo}</span>} {moa.signedOn && <span className="sx-muted">signed {fmtDate(moa.signedOn)}</span>}{moa.termsAcceptedAtUtc && <span className="reg-when">Terms accepted by {moa.termsAcceptedBy} · {fmtWhen(moa.termsAcceptedAtUtc)}</span>}</dd>
                 <dt>Dates</dt><dd>{p.startDate ? `${fmtDate(p.startDate)} – ${p.endDate ? fmtDate(p.endDate) : 'present'}` : 'Not started'}</dd>
                 <dt>Duty hours</dt><dd><DutyHours schedule={p.dutySchedule} /></dd>
                 <dt>Approved here</dt><dd>{fmtHours(p.approvedHours)}</dd>
@@ -321,6 +354,9 @@ function PlacementCard({ placement: p, isLive, overlaps, busy, run, setModal }) 
 
             <DutyOverlaps overlaps={overlaps}>Classes during duty hours:</DutyOverlaps>
 
+            {moa.status === 'AgencyTermsAccepted' && isLive && (
+                <div className="sx-note">The agency’s own MOA can now be signed by the agency and the school. Upload the signed copy, or wait for the student to send it.{moa.remarks && ` The last copy was returned: ${moa.remarks}`}</div>
+            )}
             {p.termination && <div className="sx-note is-danger">Terminated ({humanize(p.termination.reason)}): {p.termination.details}. Last duty {fmtDate(p.termination.lastDutyDate)}.</div>}
             {p.terminationRequest && !p.terminationRequest.remarks && p.status !== 'Terminated' && (
                 <div className="sx-note is-danger">
@@ -338,6 +374,24 @@ function PlacementCard({ placement: p, isLive, overlaps, busy, run, setModal }) 
                         <button type="button" className="btn btn-ghost btn-sm" onClick={() => downloadEndorsement(p.id).catch(e => notifyError(e.message))}>Endorsement letter (PDF)</button>
                     )}
                     {canGenerate && <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={generate}>Generate MOA</button>}
+                    {canUseAgencys && <>
+                        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setModal({ kind: 'agencyTerms', placementId: p.id })}>Agency has its own terms…</button>
+                        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setModal({ kind: 'agencyMoa', placementId: p.id })}>Agency MOA already signed…</button>
+                    </>}
+                    {moa.status === 'AgencyTermsSubmitted' && <>
+                        <button type="button" className="btn btn-primary btn-sm" onClick={() => openFile(ojtFile, moa.termsFileId)}>Read the agency’s terms</button>
+                        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setModal({ kind: 'acceptTerms', placementId: p.id })}>Accept the terms…</button>
+                        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setModal({ kind: 'returnTerms', placementId: p.id })}>Return…</button>
+                    </>}
+                    {moa.status === 'AgencyTermsAccepted' && <>
+                        <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => setModal({ kind: 'agencyMoa', placementId: p.id, termsAccepted: true })}>Upload the signed MOA…</button>
+                        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setModal({ kind: 'withdrawTerms', placementId: p.id })}>Withdraw acceptance…</button>
+                    </>}
+                    {moa.status === 'AgencySubmitted' && <>
+                        <button type="button" className="btn btn-primary btn-sm" onClick={() => openFile(ojtFile, moa.signedFileId)}>View the agency’s MOA</button>
+                        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setModal({ kind: 'acceptMoa', placementId: p.id, date: moa.signedOn })}>Accept…</button>
+                        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setModal({ kind: 'returnMoa', placementId: p.id })}>Return…</button>
+                    </>}
                     {moa.moaNo && moa.status !== 'Cancelled' && <button type="button" className="btn btn-ghost btn-sm" onClick={() => downloadMoa(p.id, moa.moaNo).catch(e => notifyError(e.message))}>MOA PDF</button>}
                     {moa.status === 'Generated' && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => run(() => moaReleased(p.id))}>Released at admin office</button>}
                     {['Generated', 'ReleasedAtAdminOffice'].includes(moa.status) && <>
@@ -345,11 +399,9 @@ function PlacementCard({ placement: p, isLive, overlaps, busy, run, setModal }) 
                         <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setModal({ kind: 'cancelMoa', placementId: p.id })}>Cancel MOA…</button>
                     </>}
                     {moa.status === 'Signed' && <>
-                        <label className="btn btn-ghost btn-sm" style={{ cursor: 'pointer' }}>
-                            {moa.signedFileId ? 'Replace signed scan' : 'Upload signed scan'}
-                            <input type="file" hidden accept="application/pdf,image/jpeg,image/png"
-                                onChange={e => { const f = e.target.files?.[0]; if (f) run(() => moaScan(p.id, f)); e.target.value = ''; }} />
-                        </label>
+                        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setModal({ kind: 'moaScan', placementId: p.id })}>
+                            {moa.signedFileId ? 'Replace signed scan…' : 'Upload signed scan…'}
+                        </button>
                         {p.status === 'Preparing' && <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => setModal({ kind: 'ready', placementId: p.id })}>Mark ready…</button>}
                     </>}
                     <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setModal({ kind: 'schedule', placement: p })}>Duty hours…</button>
@@ -360,9 +412,9 @@ function PlacementCard({ placement: p, isLive, overlaps, busy, run, setModal }) 
 
             {(moa.signedFileId || p.documents.length > 0 || p.termination?.fileId) && (
                 <ul className="sx-punches" style={{ marginTop: '0.8rem' }}>
-                    {moa.signedFileId && <li><span>Signed MOA scan</span><button type="button" className="link-btn" onClick={() => openFile(ojtFile, moa.signedFileId)}>View</button></li>}
+                    {moa.signedFileId && <li><span>{moa.status === 'AgencySubmitted' ? 'Agency’s MOA, to check' : moa.fromAgency ? 'Agency’s signed MOA' : 'Signed MOA scan'}</span><button type="button" className="link-btn" onClick={() => openFile(ojtFile, moa.signedFileId)}>View</button></li>}
                     {p.termination?.fileId && <li><span>Termination support</span><button type="button" className="link-btn" onClick={() => openFile(ojtFile, p.termination.fileId)}>View</button></li>}
-                    {p.documents.map(d => (
+                    {p.documents.filter(d => d.fileId !== moa.signedFileId).map(d => (
                         <li key={d.id}>
                             <span>{humanize(d.type)}{d.coverMonth ? ` · ${d.coverMonth}` : ''} <span className="sx-muted">{fmtWhen(d.uploadedAtUtc)}</span></span>
                             <button type="button" className="link-btn" onClick={() => openFile(ojtFile, d.fileId)}>View</button>
@@ -378,7 +430,7 @@ const TERMINATION_REASONS = ['AgencyClosedOrStopped', 'AgencyRequest', 'StudentR
 
 function ActionModal({ modal, data, onClose, run, busy }) {
     const [text, setText] = useState('');
-    const [date, setDate] = useState(todayPHT());
+    const [date, setDate] = useState(modal.date ?? todayPHT());
     const [reason, setReason] = useState('AgencyClosedOrStopped');
     const [file, setFile] = useState(null);
 
@@ -393,6 +445,11 @@ function ActionModal({ modal, data, onClose, run, busy }) {
         cancelMoa: { title: 'Cancel this MOA', label: 'Cancel MOA', textLabel: 'Reason', hint: 'The MOA number stays on record. The student can then correct the details and you generate a new one.', action: () => moaCancel(modal.placementId, text), needText: true },
         declineTerm: { title: 'Decline the request', label: 'Decline', textLabel: 'Remarks for the student', action: () => declineTermination(modal.placementId, text), needText: true },
         signed: { title: 'Record the MOA as signed', label: 'Save', dateLabel: 'Signed on', action: () => moaSigned(modal.placementId, date) },
+        acceptMoa: { title: 'Accept the agency’s MOA', label: 'Accept', dateLabel: 'Signed on', hint: 'Check that every page is readable and both the agency and the school have signed. The student entered this date.', action: () => acceptAgencyMoa(modal.placementId, date) },
+        acceptTerms: { title: 'Accept the agency’s terms', label: 'Accept the terms', hint: 'You accept them for the school. Both the agency and the school then sign the agency’s MOA on paper, and the signed copy is uploaded.', action: () => acceptAgencyTerms(modal.placementId) },
+        returnTerms: { title: 'Return the agency’s terms', label: 'Return', textLabel: 'What the school does not accept', hint: 'The student talks to the agency and uploads the terms again. You can also use the school’s own MOA instead.', action: () => returnAgencyMoa(modal.placementId, text), needText: true },
+        withdrawTerms: { title: 'Withdraw the acceptance', label: 'Withdraw', textLabel: 'Reason', hint: 'Only before the MOA is signed. The student sends new terms, or you use the school’s MOA.', action: () => returnAgencyMoa(modal.placementId, text), needText: true },
+        returnMoa: { title: 'Return the agency’s MOA', label: 'Return', textLabel: 'What to correct', hint: 'The student uploads the signed copy again. The terms stay accepted.', action: () => returnAgencyMoa(modal.placementId, text), needText: true },
         ready: { title: 'Mark ready for OJT', label: 'Mark ready', dateLabel: 'Start date', hint: 'The student can time in from this date. Their duty hours are accepted as shown; only you can change them afterwards.', action: () => markReady(modal.placementId, date) },
         terminate: {
             title: 'Terminate this placement', label: 'Terminate', textLabel: 'Details', dateLabel: 'Last duty date', needText: true, terminate: true,

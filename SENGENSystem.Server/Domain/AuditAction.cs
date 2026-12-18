@@ -233,6 +233,18 @@ namespace SENGENSystem.Server.Domain
         PromissoryNoteRecorded = 115,
         OjtTemplateSaved = 116,
         OjtTimeCorrected = 117,
-        OjtDutyScheduleSaved = 118
+        OjtDutyScheduleSaved = 118,
+
+        /// <summary>The audit trail itself was exported to Excel.</summary>
+        AuditTrailExported = 119,
+
+        /// <summary>The Academic Head let a student with an unfinished clearance enter the term, or took that back.</summary>
+        ClearanceOverrideChanged = 120,
+
+        // Backup of uploaded files: prepared, downloaded, files removed afterwards, settings
+        FileBackupPrepared = 121,
+        FileBackupDownloaded = 122,
+        FileBackupFilesRemoved = 123,
+        FileBackupSettingsChanged = 124
     }
 }

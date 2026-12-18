@@ -19,15 +19,15 @@ namespace SENGENSystem.Server.Common.Files
         /// Reads and validates an upload. Returns the file to store, or the sentence to refuse with.
         /// </summary>
         public static async Task<(StoredFile? File, string? Error)> ReadAsync(
-            IFormFile? upload, Guid uploadedBy, CancellationToken ct, bool imagesOnly = false, bool sensitive = false)
+            IFormFile? upload, Guid uploadedBy, CancellationToken ct, bool imagesOnly = false, bool sensitive = false, int maxBytes = MaxBytes)
         {
             if (upload is null || upload.Length == 0)
             {
                 return (null, "Choose a file to upload.");
             }
-            if (upload.Length > MaxBytes)
+            if (upload.Length > maxBytes)
             {
-                return (null, $"That file is too large ({MaxBytes / (1024 * 1024)} MB max).");
+                return (null, $"That file is too large ({maxBytes / (1024 * 1024)} MB max).");
             }
 
             await using var stream = upload.OpenReadStream();

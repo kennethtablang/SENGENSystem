@@ -80,7 +80,16 @@ namespace SENGENSystem.Server.Features.Registration.TermActivation
             var result = await ordered.ThenBy(a => a.Id)
                 .ToPagedAsync(PageSpec.From(page, pageSize), cancellationToken);
 
-            return Results.Ok(result.Select(TermActivationDto.From).ToResponse("activations"));
+            // Shown beside each waiting request, so the officer knows before pressing Approve.
+            var waiting = result.Items.Where(a => a.Status == TermActivationStatus.Pending).Select(a => a.StudentRegistrationId).Distinct().ToList();
+            var term = await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.IsActive, cancellationToken);
+            var blocked = term is null || waiting.Count == 0 ? []
+                : await Clearance.ClearanceHolds.BlockedAsync(db, term, waiting, cancellationToken);
+
+            return Results.Ok(result.Select(a => TermActivationDto.From(a) with
+            {
+                ClearanceBlock = a.Status == TermActivationStatus.Pending ? blocked.GetValueOrDefault(a.StudentRegistrationId) : null
+            }).ToResponse("activations"));
         }
     }
 }

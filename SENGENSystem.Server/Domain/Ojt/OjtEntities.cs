@@ -236,6 +236,21 @@ namespace SENGENSystem.Server.Domain
 
         public Guid? MoaSignedFileId { get; set; }
 
+        /// <summary>The agency uses its own MOA: there is no school MOA number or PDF, only the uploaded scan.</summary>
+        public bool MoaFromAgency { get; set; }
+
+        /// <summary>The agency's terms the school read, before anyone signed.</summary>
+        public Guid? MoaTermsFileId { get; set; }
+
+        public DateTime? MoaTermsAcceptedAtUtc { get; set; }
+
+        public Guid? MoaTermsAcceptedByUserId { get; set; }
+
+        public string? MoaTermsAcceptedByName { get; set; }
+
+        /// <summary>Why the Academic Head returned the agency's terms or MOA the student uploaded.</summary>
+        public string? MoaRemarks { get; set; }
+
         // ---- Termination (OJT-35/36/37, BR-O13..O15) ----
         public string? TerminationRequestReason { get; set; }
 

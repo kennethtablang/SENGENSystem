@@ -184,7 +184,9 @@ namespace SENGENSystem.Server.Features.Registration
         string Status,
         string RequestedAtUtc,
         string? ValidatedAtUtc,
-        string? Remarks)
+        string? Remarks,
+        // Why an unfinished clearance stops this request from being approved, if it does.
+        string? ClearanceBlock = null)
     {
         public static TermActivationDto From(Domain.TermActivation a) =>
             new(

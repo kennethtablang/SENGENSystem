@@ -6,6 +6,9 @@ export function getDashboardMetrics(semesterId) {
     return apiFetch(`/api/dashboard/metrics${qs}`);
 }
 
+// The OJT and clearance row: cards chosen by the server for the signed-in role.
+export const getSubsystemCards = () => apiFetch('/api/dashboard/subsystems');
+
 // FR-DASH-03: how each schedule row came to be + the constraints behind it.
 export function getSchedulingTransparency(semesterId) {
     const qs = semesterId ? `?semesterId=${encodeURIComponent(semesterId)}` : '';

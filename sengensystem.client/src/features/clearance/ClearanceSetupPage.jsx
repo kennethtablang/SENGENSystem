@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getClearanceSetup, createOffice, updateOffice, addSignatory, removeSignatory, savePeriod } from './api';
+import { getClearanceSetup, createOffice, updateOffice, addSignatory, removeSignatory, savePeriod, createClearanceType, updateClearanceType } from './api';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 import { Modal } from '../ojt/shared';
@@ -15,6 +15,7 @@ export default function ClearanceSetupPage() {
     const [reload, setReload] = useState(0);
     const [editing, setEditing] = useState(null);
     const [assigning, setAssigning] = useState(null);
+    const [editingType, setEditingType] = useState(null);
     const refresh = () => setReload(v => v + 1);
 
     useEffect(() => {
@@ -54,7 +55,33 @@ export default function ClearanceSetupPage() {
                 <button type="button" className="btn btn-primary btn-sm" onClick={() => setEditing({})}>Add office</button>
             </header>
 
-            <PeriodCard semesters={data.semesters} onSaved={refresh} />
+            {data.todo.length > 0 && (
+                <div className="sx-note is-danger" role="status">
+                    <strong>Before students can finish their clearance:</strong>
+                    <ul className="sx-todo">{data.todo.map(t => <li key={t}>{t}</li>)}</ul>
+                </div>
+            )}
+
+            <PeriodCard semesters={data.semesters} types={data.types.filter(t => t.isActive)} onSaved={refresh} />
+
+            <section className="card sx-card">
+                <div className="sx-card-head">
+                    <h3>Clearances offered</h3>
+                    <button type="button" className="btn btn-sm" onClick={() => setEditingType({})}>Add a clearance</button>
+                </div>
+                <p className="reg-sub">Most terms need only the semester clearance. Add another, such as one for graduating students, if it has its own dates or offices.</p>
+                <ul className="sx-punches">
+                    {data.types.map(t => (
+                        <li key={t.id}>
+                            <span>
+                                <strong>{t.name}</strong>{!t.isActive && <span className="chip chip-muted" style={{ marginLeft: '0.4rem' }}>Inactive</span>}
+                                <span className="reg-when sx-wrap">{data.offices.filter(o => o.isActive && t.officeIds.includes(o.id)).map(o => o.name).join(' → ') || 'No offices'}</span>
+                            </span>
+                            <span className="sx-row-actions"><button type="button" className="link-btn" onClick={() => setEditingType(t)}>Edit</button></span>
+                        </li>
+                    ))}
+                </ul>
+            </section>
 
             {data.offices.map(o => (
                 <section key={o.id} className="card sx-card" style={{ opacity: o.isActive ? 1 : 0.65 }}>
@@ -89,27 +116,83 @@ export default function ClearanceSetupPage() {
 
             {editing && <OfficeModal office={editing} kinds={data.kinds} nextOrder={data.offices.find(o => o.isActive && o.kind === 'SchoolAdmin')?.signOrder ?? Math.max(0, ...data.offices.map(o => o.signOrder)) + 1}
                 onClose={() => setEditing(null)} onSaved={() => { setEditing(null); refresh(); }} />}
+            {editingType && <TypeModal type={editingType} offices={data.offices.filter(o => o.isActive)}
+                onClose={() => setEditingType(null)} onSaved={() => { setEditingType(null); refresh(); }} />}
             {assigning && <AssignModal office={assigning} staff={data.staff} onClose={() => setAssigning(null)} onSaved={() => { setAssigning(null); refresh(); }} />}
         </div>
     );
 }
 
-function PeriodCard({ semesters, onSaved }) {
+function TypeModal({ type, offices, onClose, onSaved }) {
+    const [form, setForm] = useState({
+        name: type.name ?? '', isActive: type.isActive ?? true, officeIds: type.officeIds ?? offices.map(o => o.id)
+    });
+    const [busy, setBusy] = useState(false);
+    const toggle = id => setForm(f => ({ ...f, officeIds: f.officeIds.includes(id) ? f.officeIds.filter(x => x !== id) : [...f.officeIds, id] }));
+
+    async function save() {
+        setBusy(true);
+        try {
+            const result = type.id ? await updateClearanceType(type.id, form) : await createClearanceType(form);
+            notifySuccess(result.message);
+            onSaved();
+        } catch (err) {
+            notifyError(err.message);
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    return (
+        <Modal title={type.id ? `Edit ${type.name}` : 'Add a clearance'} onClose={onClose} footer={<>
+            <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+            <button type="button" className="btn btn-primary" disabled={busy || form.name.trim().length < 2} onClick={save}>Save</button>
+        </>}>
+            <div className="field">
+                <label htmlFor="ct-name">Name</label>
+                <input id="ct-name" value={form.name} maxLength={100} placeholder="Graduation clearance" onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+            </div>
+            <fieldset className="sx-fieldset">
+                <legend>Offices that sign, in order</legend>
+                {offices.map(o => (
+                    <label key={o.id} className="sx-check">
+                        <input type="checkbox" checked={o.kind === 'SchoolAdmin' || form.officeIds.includes(o.id)} disabled={o.kind === 'SchoolAdmin'} onChange={() => toggle(o.id)} />
+                        {o.signOrder}. {o.name}{o.kind === 'SchoolAdmin' && <span className="sx-muted"> always gives the final approval</span>}
+                    </label>
+                ))}
+            </fieldset>
+            <label className="sx-check">
+                <input type="checkbox" checked={form.isActive} onChange={e => setForm(f => ({ ...f, isActive: e.target.checked }))} /> Offered to students
+            </label>
+        </Modal>
+    );
+}
+
+function PeriodCard({ semesters, types, onSaved }) {
+    const [typeId, setTypeId] = useState(types[0]?.id ?? '');
     const [semesterId, setSemesterId] = useState(() => (semesters.find(s => s.isActive) ?? semesters[0])?.id ?? '');
     const semester = semesters.find(s => s.id === semesterId);
-    const [dates, setDates] = useState(() => ({ open: semester?.period?.openDate ?? '', close: semester?.period?.closeDate ?? '' }));
+    const datesOf = (sem, type) => {
+        const p = semesters.find(x => x.id === sem)?.periods.find(x => x.typeId === type);
+        return { open: p?.openDate ?? '', close: p?.closeDate ?? '' };
+    };
+    const [dates, setDates] = useState(() => datesOf(semesterId, typeId));
     const [busy, setBusy] = useState(false);
 
     function pick(id) {
         setSemesterId(id);
-        const s = semesters.find(x => x.id === id);
-        setDates({ open: s?.period?.openDate ?? '', close: s?.period?.closeDate ?? '' });
+        setDates(datesOf(id, typeId));
+    }
+
+    function pickType(id) {
+        setTypeId(id);
+        setDates(datesOf(semesterId, id));
     }
 
     async function save() {
         setBusy(true);
         try {
-            const result = await savePeriod({ semesterId, openDate: dates.open, closeDate: dates.close });
+            const result = await savePeriod({ semesterId, typeId: typeId || null, openDate: dates.open, closeDate: dates.close });
             notifySuccess(result.message);
             onSaved();
         } catch (err) {
@@ -125,6 +208,14 @@ function PeriodCard({ semesters, onSaved }) {
         <section className="card sx-card">
             <h3>Clearance period</h3>
             <div className="sx-form-grid">
+                {types.length > 1 && (
+                    <div className="field">
+                        <label htmlFor="cp-type">Clearance</label>
+                        <select id="cp-type" value={typeId} onChange={e => pickType(e.target.value)}>
+                            {types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                        </select>
+                    </div>
+                )}
                 <div className="field">
                     <label htmlFor="cp-sem">Term</label>
                     <select id="cp-sem" value={semesterId} onChange={e => pick(e.target.value)}>

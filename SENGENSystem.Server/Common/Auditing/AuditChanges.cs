@@ -21,7 +21,7 @@ namespace SENGENSystem.Server.Common.Auditing
         [
             typeof(OjtRequirement), typeof(OjtPaperDetails), typeof(StudentOjt), typeof(OjtPlacement), typeof(DutyDay), typeof(DtrPunch),
             typeof(Clearance), typeof(ClearanceItem), typeof(ClearanceOffice), typeof(ClearancePeriod), typeof(ClearanceSignatory),
-            typeof(ClearanceCertificate), typeof(Deficiency)
+            typeof(ClearanceCertificate), typeof(ClearanceType), typeof(Deficiency)
         ];
 
         // A journal is the student's own writing, and the MOA wording runs to pages: neither belongs in the log.

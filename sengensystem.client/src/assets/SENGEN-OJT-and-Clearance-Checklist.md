@@ -5,7 +5,7 @@ Tick a box when the item is done **and** checked in the running app.
 
 **Legend:** `[x]` done · `[~]` partly done (see note) · `[ ]` not started · `n/a` does not apply yet
 
-_Last reviewed: December 18, 2026, fifth pass (branch `version-2.0`, not yet committed). All 396 automated tests pass._
+_Last reviewed: December 19, 2026, eighth pass (branch `version-2.0`). All 429 automated tests pass._
 
 ---
 
@@ -25,7 +25,7 @@ _Last reviewed: December 18, 2026, fifth pass (branch `version-2.0`, not yet com
 - [x] **Apply the migrations** `OjtPlacementAgencyDetails` and `OjtMoaTemplate` to the dev database (done Dec 17, 2026; the live server applies them on its next start).
 - [ ] **Set `Files:EncryptionKey` on the live server** (the publish script now stops on a placeholder or wrong-length key and warns if it is missing) before students upload medical certificates (see `deploy/deploymentplan.md` §3.6 S2 and §5). Without it, medical certificate uploads are refused. Back the key up with the database.
 - [ ] **Publish the site**, so the student app has a server with these pages and its release to download. Back up the app signing key first (`student-app/README.md`).
-- [ ] **Commit** the work (nothing is committed yet).
+- [ ] **Push the sixth to eighth passes** to GitHub. They are committed on `version-2.0`; the earlier passes are already pushed.
 
 ### B. Confirm with the school (decisions made on their behalf)
 
@@ -33,14 +33,46 @@ _Last reviewed: December 18, 2026, fifth pass (branch `version-2.0`, not yet com
 - [ ] The **checks each signatory makes** before signing (the spec marks them "proposed").
 - [ ] The **names on the papers** (School Administrator, Academic Head, Program Heads, contact number and email): enter them under OJT hours & subjects. Until then they print as blank lines.
 - [ ] The **MOA wording**: now STI's own paper. It calls every company "a corporation", so check it for government offices such as a city hall (OJT-11).
+- [x] Whether an **unfinished OJT or clearance carries over**: OJT is taken once, so an unfinished one continues in the next term with its hours. An unfinished clearance blocks the next term (eighth pass).
+- [x] Whether the school accepts an **agency's own MOA**: yes, after it accepts the agency's terms; then the agency and the school sign it.
+- [x] How long **uploaded papers are kept**: until they are finished, backed up and downloaded (eighth pass).
+- [ ] **Where the downloaded ZIPs are kept**, who may open them and for how long. Once the files are removed, the ZIP is the only copy.
 - [ ] Whether **night shifts, rest days and holidays** count. The build accepts them: a night shift's hours go to the day it started, up to the daily limit.
-- [ ] Whether there is more than one **clearance type** (e.g. graduation vs. semester). The build supports one clearance per term.
+- [ ] Whether there is more than one **clearance type** (e.g. graduation vs. semester). Both ways now work; add a type under Clearance setup only if the school uses one.
+- [ ] Whether to switch on **idle sign-out** (NFR-09 asks for 15 minutes). It is built but off, because it applies to all of SEN-GEN, not only OJT and clearance.
 
 ### C. Requirements not built yet
 
 | Priority | ID | What is missing |
 | --- | --- | --- |
-| NFR | NFR-09 | Sessions end after **15 idle minutes**. SEN-GEN sign-ins currently last 8 hours. This is a **system-wide** setting that also changes enrollment, scheduling, etc. — decide first whether to apply it to all of SEN-GEN. |
+| — | — | Every Must requirement is built. What remains is in A, B and E. |
+
+### Done in the eighth pass (Dec 19, 2026)
+
+- [x] BR-C7 — **An unfinished clearance blocks the next term**: term activation, its approval, pre-authorization and enlistment are refused, and the message names the clearance and the next office. Never requesting a clearance also counts, if the student was enrolled that term and it had a clearance period; it can be requested late. Terms without a clearance period block no one.
+- [x] **Academic Head override**: Clearance requests → Cannot enroll yet lists the students blocked. The Academic Head allows one or several for this term only, with a reason, and can withdraw it. The student is told and it is in the audit trail. The clearance stays open.
+- [x] OJT-11 — **The agency's terms come first**: the student or the Academic Head uploads the agency's terms, the school accepts or returns them, and only then can the MOA signed by the agency and the school be uploaded.
+- [x] **File backups** (Academic Head): every day, week or month the system gathers finished files into a ZIP with a folder for each term, program, section and student, files named after the student, and an Excel index. After a complete download, the files are removed from the system (7 days later by default; 0 to 90, or only by hand). Records stay, and a search tells which ZIP holds a file. Files that someone still has to act on are never taken.
+
+- [x] **OJT is taken once**: a student who enrolls in the OJT subject again continues the same OJT, with its agency and hours, instead of starting an empty one. A completed OJT is never opened a second time.
+- [x] OJT-40 — **One agency card for the student** in place of the list of agencies. The Academic Head still sees the full history.
+
+### Done in the seventh pass (Dec 19, 2026)
+
+- [x] OJT-11, OJT-13 — **The agency's own MOA**: when an agency will not use the school's MOA, its signed paper is scanned and uploaded instead. The Academic Head uploads it and it is recorded as signed; or the student uploads it and the Academic Head accepts or returns it with a remark. It can be one PDF or a photo of every page, joined in order (up to 20 pages, 15 MB). It also works after the school's MOA was generated, which is then not used.
+- [x] OJT-13 — The scan of the school's signed MOA can also be several photos.
+- [x] BR-C7 — **Unfinished clearances stay open in the next term.** Before, they disappeared from the student's page, the queues and the Academic Head's requests as soon as the next term became active. They now show with the name of their term, and queues go by the time of the request.
+- [x] **Unfinished OJTs stay open in the next term** for the student and the Academic Head, marked "Carried over". Before, nobody could open them. OJT monitoring has a term picker, and finished students can still read and print their records.
+- [x] **Dashboard cards** for both subsystems: each role sees its own work, and the student sees the next step.
+- [x] **Help page**: the steps of the OJT and the clearance, the Cashier's role, and common questions.
+- [x] NFR-11 — **Access log by date and student**: the Audit trail has From and To dates, finds a student by number, and exports to Excel. Viewing a medical certificate now records whose it is.
+- [x] The Super Admin's dashboard showed the student's page; it now shows the staff dashboard.
+
+### Done in the sixth pass (Dec 18, 2026)
+
+- [x] CLR-02, BR-C7, NFR-12 — **Clearance types**: the School Admin can add another clearance (for example, for graduating students) with its own dates and offices. A student has one per type and term. Queue numbers stay in one line per office. With a single type, the pages look as before.
+- [x] NFR-09 — **Idle sign-out**, set in minutes for staff and for students under System parameters (Super Admin). Off until it is set. It asks one minute before, and work in one tab keeps the others signed in. It is done by the pages: the sign-in itself still lasts 8 hours on the server.
+- [x] **"What is still missing" lists** on Clearance setup and OJT hours & subjects: an office with no one to sign today, dates not set, no OJT subject, hours not set, names missing on the papers. The Academic Head also sees unstaffed offices on Clearance requests.
 
 ### Done in the fifth pass (Dec 18, 2026)
 
@@ -85,11 +117,12 @@ _Last reviewed: December 18, 2026, fifth pass (branch `version-2.0`, not yet com
 - [ ] BR-O3 (BSIT 486-hour minimum) is coded but unreachable: SEN-GEN has no BSIT program track. Revisit if BSIT is added.
 - [x] SH-05: separate old-value and new-value fields, shown as Before and After on the Audit trail.
 - [ ] Sign-in limit: one internet address may try 20 sign-ins a minute. A computer lab signing in together on a clearance day could reach it. Decide whether to raise it for the school's address.
+- [ ] Student app: its photo picker returns one photo at a time, so pages of an MOA are added one by one. Picking several at once needs a new release of the app.
 - [x] Test data: `dev-data/ojt-clearance-seed.sql` fills OJT and clearance for students already registered in the development database; `dev-data/ojt-clearance-remove.sql` undoes it. The seed marks IT103 as the OJT subject and keeps the clearance open until Jan 8, 2027.
 
 ### E. Testing and release (NFRs — no code, but must be done)
 
-- [x] NFR-01 Black-box test case for every Must requirement. _66 cases: 65 passed, 1 partly (CLR-02, clearance types)._
+- [x] NFR-01 Black-box test case for every Must requirement. _69 cases, all passed._
 - [x] NFR-02 Load test: 95% of pages within 3 s with 200 users. _95% within 0.53 s, slowest 2.91 s, no errors, on the development PC; not measured on the live host._
 - [x] NFR-03 Approve 200 clearance requests in one action within 10 s. _Automated test: 1.3 s on the development PC; not measured on the live host._
 - [ ] NFR-04 Latest two versions of Chrome, Edge, Firefox, Safari.
@@ -97,7 +130,7 @@ _Last reviewed: December 18, 2026, fifth pass (branch `version-2.0`, not yet com
 - [ ] NFR-07 99% availability during clearance periods.
 - [ ] NFR-08 Daily backups restore within 4 hours (drill each term).
 - [x] NFR-10 Access-control test: changing an ID in a URL never opens someone else's record. _Automated tests: all OJT and clearance addresses refuse visitors, staff addresses refuse students, and another student's IDs open and change nothing._
-- [x] NFR-12 Add an office and change required hours without code changes. _Automated test._
+- [x] NFR-12 Add an office or clearance type and change required hours without code changes. _Automated test._
 - [ ] NFR-13 Clean install from written steps within 2 hours.
 - [ ] NFR-14 Hold note emailed within 2 minutes (outbox checks every 30 s — confirm with real SMTP). Queue positions now refresh every 20 s on both sides.
 
@@ -132,9 +165,9 @@ _Last reviewed: December 18, 2026, fifth pass (branch `version-2.0`, not yet com
 | [x] | OJT-08 | Update and regenerate resume | |
 | [x] | OJT-09 | Student enters establishment details | Kept per student (security fix). "Supervisor" is shown as "Coordinator"; their name and phone number are optional |
 | [x] | OJT-10 | Academic Head confirms or returns | |
-| [x] | OJT-11 | Only Academic Head generates MOA from template | STI's MOA, editable on OJT setup; each MOA keeps the wording it was generated with |
+| [x] | OJT-11 | Only Academic Head generates MOA from template | An agency's own MOA can be uploaded instead. STI's MOA, editable on OJT setup; each MOA keeps the wording it was generated with |
 | [x] | OJT-12 | MOA generated / released / signed status | |
-| [x] | OJT-13 | Upload signed MOA scan | |
+| [x] | OJT-13 | Upload signed MOA scan | One PDF, or a photo of each page |
 | [x] | OJT-14 | Medical certificate and parental consent, show missing | Consent form prints filled in |
 | [x] | OJT-15 | Mark ready with start date after MOA signed | |
 | [x] | OJT-16 | Time in disabled until ready and start date | |
@@ -161,7 +194,7 @@ _Last reviewed: December 18, 2026, fifth pass (branch `version-2.0`, not yet com
 | [x] | OJT-37 | Time in disabled on termination; pending days stay reviewable | |
 | [x] | OJT-38 | Remaining hours across all agencies | |
 | [x] | OJT-39 | New agency repeats OJT-10..16 | |
-| [x] | OJT-40 | Every agency with dates, hours, MOA, termination reason | |
+| [x] | OJT-40 | Every agency with dates, hours, MOA, termination reason | Academic Head only. By request (Dec 19, 2026) the student sees one card: the agency where they take their OJT |
 | [x] | OJT-41 | Terminations by agency, program, reason | Second sheet of the Excel report |
 
 ### OJT business rules
@@ -189,7 +222,7 @@ _Last reviewed: December 18, 2026, fifth pass (branch `version-2.0`, not yet com
 | Status | ID | Requirement | Note |
 | --- | --- | --- | --- |
 | [x] | CLR-01 | One period per semester, closes by semester end | |
-| [~] | CLR-02 | Assign signatories; adjust list/order for new signatory or clearance type | Offices and order done; clearance types not built |
+| [x] | CLR-02 | Assign signatories; adjust list/order for new signatory or clearance type | Offices, order and clearance types |
 | [x] | CLR-03 | Request while period is open | |
 | [x] | CLR-04 | Post deficiency with type, details, amount, due date, how to settle | |
 | [x] | CLR-05 | Student uploads proof; office accepts or returns | |
@@ -231,7 +264,7 @@ _Last reviewed: December 18, 2026, fifth pass (branch `version-2.0`, not yet com
 | [x] | BR-C4 | Assigned office only; never own clearance |
 | [x] | BR-C5 | Only School Admin waives, with reason |
 | [x] | BR-C6 | Reverse with reason until final approval; later signatures removed |
-| [x] | BR-C7 | One per term; late flag |
+| [x] | BR-C7 | One per type and term; late flag |
 | [x] | BR-C8 | Five offices seeded |
 | [x] | BR-C9 | Fixed order; School Admin last |
 | [x] | BR-C10 | |
@@ -262,7 +295,7 @@ _Last reviewed: December 18, 2026, fifth pass (branch `version-2.0`, not yet com
 | Shared (SH) | 8 | 0 | 0 | 0 |
 | OJT requirements | 41 | 0 | 0 | 0 |
 | OJT business rules | 13 | 1 | 0 | 1 |
-| Clearance requirements | 31 | 1 | 0 | 0 |
+| Clearance requirements | 32 | 0 | 0 | 0 |
 | Clearance business rules | 15 | 0 | 0 | 0 |
 | Integration | 7 | 0 | 0 | 0 |
-| NFRs | NFR-01, NFR-02, NFR-03, NFR-10, NFR-11 and NFR-12 done; the rest are tests, release work and the NFR-09 decision (see §1C and §1E) | — | — | — |
+| NFRs | NFR-01, NFR-02, NFR-03, NFR-10, NFR-11 and NFR-12 done; NFR-09 built but switched off (see §1B); the rest are tests and release work (see §1E) | — | — | — |

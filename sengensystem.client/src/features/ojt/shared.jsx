@@ -9,7 +9,7 @@ const CHIP = {
     Approved: 'chip chip-green', Signed: 'chip chip-green', Confirmed: 'chip chip-green', Completed: 'chip chip-green',
     FullyCleared: 'chip chip-green', Settled: 'chip chip-green', Waived: 'chip chip-green', Ready: 'chip chip-blue',
     Submitted: 'chip chip-yellow', Waiting: 'chip chip-yellow', BeingChecked: 'chip chip-blue', Requested: 'chip chip-yellow',
-    ProofSubmitted: 'chip chip-yellow', InProgress: 'chip chip-blue', Open: 'chip chip-blue', Generated: 'chip chip-blue',
+    ProofSubmitted: 'chip chip-yellow', AgencySubmitted: 'chip chip-yellow', AgencyTermsSubmitted: 'chip chip-yellow', AgencyTermsAccepted: 'chip chip-blue', InProgress: 'chip chip-blue', Open: 'chip chip-blue', Generated: 'chip chip-blue',
     ReleasedAtAdminOffice: 'chip chip-blue', Preparing: 'chip chip-muted', Draft: 'chip chip-muted', None: 'chip chip-muted',
     NotStarted: 'chip chip-muted', Locked: 'chip chip-muted', PromissoryNote: 'chip chip-blue',
     Returned: 'chip chip-danger', OnHold: 'chip chip-danger', Declined: 'chip chip-danger', Terminated: 'chip chip-danger',
@@ -75,17 +75,19 @@ export function Drawer({ title, subtitle, onClose, children }) {
 /** An image behind the bearer token, loaded through `loadUrl(fileId)` (which returns an object URL). */
 export function AuthImage({ fileId, loadUrl, alt }) {
     const [url, setUrl] = useState(null);
+    const [gone, setGone] = useState(false);
     useEffect(() => {
         let created = null;
         let active = true;
         loadUrl(fileId).then(u => {
             created = u;
             if (active) setUrl(u); else URL.revokeObjectURL(u);
-        }).catch(() => {});
+        }).catch(err => { if (active && err?.status === 410) setGone(true); });
         return () => {
             active = false;
             if (created) URL.revokeObjectURL(created);
         };
     }, [fileId, loadUrl]);
+    if (gone) return <div className="sx-photo-gone">Photo kept in the school’s backup.</div>;
     return url ? <img src={url} alt={alt || ''} /> : <div style={{ height: '6.5rem' }} aria-hidden="true" />;
 }

@@ -44,6 +44,7 @@ using SENGENSystem.Server.Features.Notifications;
 using SENGENSystem.Server.Features.Notifications.Outbox;
 using SENGENSystem.Server.Features.Survey;
 using SENGENSystem.Server.Features.Feedback;
+using SENGENSystem.Server.Features.FileBackups;
 using SENGENSystem.Server.Features.PreEnrollment.Import;
 using SENGENSystem.Server.Features.PreEnrollment.PreAuthorize;
 using SENGENSystem.Server.Features.Registration.AssignStudentNumber;
@@ -503,10 +504,14 @@ namespace SENGENSystem.Server
             // journal; the Academic Head's hours, MOA, reviews, completion and terminations (OJT-*)
             app.MapOjtStudent();
             app.MapOjtAdmin();
+            app.MapOjtAgencyMoa();
+            app.MapSubsystemCards();
+            app.MapFileBackups();
 
             // Student Clearance subsystem — request, approval, ordered signing through each office's
             // digital queue, holds and deficiencies, Fully Cleared, certificate and its QR check (CLR-*)
             app.MapClearanceStudent();
+            app.MapClearanceHolds();
             app.MapClearanceStaff();
             app.MapClearanceSetup();
             app.MapClearanceOverview();

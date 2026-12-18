@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
 import { getDashboardMetrics } from './api';
 import TransparencyPanel from './TransparencyPanel';
+import SubsystemCards from './SubsystemCards';
 import { getMyLink } from '../documents/api';
 import { myEnlistment } from '../enlistment/api';
 import { getMySchedule } from '../scheduling/api';
@@ -21,11 +22,11 @@ import './dashboard.css';
    faculty load with imbalance flags (FR-DASH-01/02, FR-DOC-04, FR-FAC-04). Students see
    their live enrollment journey; faculty see their teaching week at a glance. */
 
-const STAFF_ROLES = ['SchoolAdmin', 'AcademicHead', 'Registrar', 'AdmissionOfficer'];
+const STAFF_ROLES = ['SuperAdmin', 'SchoolAdmin', 'AcademicHead', 'Registrar', 'AdmissionOfficer'];
 
 // Who answers for the schedule, and so sees how it was built (FR-DASH-03). Mirrors the
 // scheduling-transparency endpoint's policy; the Admission Officer has no part in scheduling.
-const TRANSPARENCY_ROLES = ['SchoolAdmin', 'AcademicHead', 'Registrar'];
+const TRANSPARENCY_ROLES = ['SuperAdmin', 'SchoolAdmin', 'AcademicHead', 'Registrar'];
 
 // Enum names the API returns, spelled the way the SIS form spells them.
 const PROGRAM_LABEL = {
@@ -212,6 +213,8 @@ function StaffDashboard() {
                     <LiveChip state={liveState} updatedAt={updatedAt} />
                 </>
             } />
+
+            <SubsystemCards refreshTick={refreshTick} />
 
             {/* Term context strip: which term these numbers describe, and how far into it we are. */}
             <section className="card dash-term">
@@ -879,6 +882,8 @@ function StudentDashboard() {
                 ))}
             </section>
 
+            <SubsystemCards />
+
             <div className="dash-grid">
                 <Link className="card dash-tile" to="/enlistment">
                     <div className="tile-head"><span className="tile-mark">EN</span></div>
@@ -950,18 +955,13 @@ function CashierDashboard() {
                     </p>
                 </div>
             </div>
-            <div className="dash-grid">
-                <Link className="card dash-tile" to="/clearance/queue">
-                    <div className="tile-head"><span className="tile-mark">SQ</span></div>
-                    <h3>Signing queue</h3>
-                    <p>Students waiting for the Cashier’s signature, in the order they asked.</p>
-                </Link>
+            <SubsystemCards>
                 <Link className="card dash-tile" to="/clearance/overview">
                     <div className="tile-head"><span className="tile-mark">CS</span></div>
                     <h3>Clearance status</h3>
                     <p>Every clearance this term and the deficiencies still open.</p>
                 </Link>
-            </div>
+            </SubsystemCards>
         </>
     );
 }

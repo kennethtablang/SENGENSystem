@@ -102,6 +102,34 @@ namespace SENGENSystem.Server.Domain
         public const double MinLabTeachingCreditFactor = 0.25;
         public const double MaxLabTeachingCreditFactor = 1.0;
 
+        // ---- Idle sign-out (OJT and clearance spec, NFR-09) ----
+
+        /// <summary>Minutes without activity before staff are signed out. 0, the default, never does.</summary>
+        public int StaffIdleMinutes { get; set; }
+
+        /// <summary>The same for students, who mostly use their own phones.</summary>
+        public int StudentIdleMinutes { get; set; }
+
+        public const int MinIdleMinutes = 5;
+        public const int MaxIdleMinutes = 480;
+
+        // ---- Backup of uploaded files ----
+
+        /// <summary>How often the system gathers finished files into a backup for the Academic Head to download.</summary>
+        public FileBackupFrequency BackupFrequency { get; set; } = FileBackupFrequency.Weekly;
+
+        /// <summary>Days after the download until the files are removed from the system. 0 = never removed automatically.</summary>
+        public int BackupRemoveAfterDays { get; set; } = 7;
+
+        /// <summary>Off by default: inside a ZIP a medical certificate is no longer encrypted.</summary>
+        public bool BackupMedicalCertificates { get; set; }
+
+        public bool BackupClearanceProofs { get; set; } = true;
+
+        public DateOnly? BackupLastRunOn { get; set; }
+
+        public const int MaxBackupRemoveAfterDays = 90;
+
         // ---- Institution identity ----
 
         /// <summary>

@@ -5,7 +5,7 @@ using SENGENSystem.Server.Features.Ojt;
 
 namespace SENGENSystem.Server.Common.Notifications
 {
-    /// <summary>Runs the OJT and clearance reminder sweeps once an hour (and shortly after start).</summary>
+    /// <summary>Runs the OJT and clearance reminder sweeps and the backup of uploaded files once an hour (and shortly after start).</summary>
     public sealed class ReminderService(IServiceProvider services, ILogger<ReminderService> logger) : BackgroundService
     {
         private static readonly TimeSpan Interval = TimeSpan.FromHours(1);
@@ -19,6 +19,7 @@ namespace SENGENSystem.Server.Common.Notifications
                 {
                     await RunAsync("Clearance", ClearanceReminders.SweepAsync, stoppingToken);
                     await RunAsync("OJT", OjtReminders.SweepAsync, stoppingToken);
+                    await RunAsync("File backup", Features.FileBackups.FileBackupSchedule.SweepAsync, stoppingToken);
                     await Task.Delay(Interval, stoppingToken);
                 }
             }

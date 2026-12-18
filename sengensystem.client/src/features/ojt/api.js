@@ -35,6 +35,27 @@ export async function uploadOjtDocument(type, file, coverMonth) {
     if (coverMonth) form.append('coverMonth', coverMonth);
     return apiFetch('/api/ojt/me/documents', { method: 'POST', body: form });
 }
+/* A signed MOA: one PDF, or a photo of each page in order (the server joins them). */
+async function moaForm(files, signedOn) {
+    const form = new FormData();
+    if (signedOn) form.append('signedOn', signedOn);
+    for (const file of files) form.append('files', await compressImage(file, DOCUMENT));
+    return form;
+}
+export const uploadMyAgencyTerms = async (files) =>
+    apiFetch('/api/ojt/me/moa/terms', { method: 'POST', body: await moaForm(files) });
+export const recordAgencyTerms = async (id, files) =>
+    apiFetch(`/api/ojt/admin/placements/${id}/moa/agency/terms`, { method: 'POST', body: await moaForm(files) });
+export const acceptAgencyTerms = (id) => apiFetch(`/api/ojt/admin/placements/${id}/moa/agency/terms/accept`, { method: 'POST' });
+export const uploadMyAgencyMoa = async (files, signedOn) =>
+    apiFetch('/api/ojt/me/moa', { method: 'POST', body: await moaForm(files, signedOn) });
+export async function recordAgencyMoa(id, files, signedOn, termsAccepted) {
+    const form = await moaForm(files, signedOn);
+    form.append('termsAccepted', termsAccepted ? 'true' : 'false');
+    return apiFetch(`/api/ojt/admin/placements/${id}/moa/agency`, { method: 'POST', body: form });
+}
+export const acceptAgencyMoa = (id, signedOn) => apiFetch(`/api/ojt/admin/placements/${id}/moa/agency/accept`, { method: 'POST', body: { signedOn } });
+export const returnAgencyMoa = (id, remarks) => apiFetch(`/api/ojt/admin/placements/${id}/moa/agency/return`, { method: 'POST', body: { remarks } });
 export const requestTermination = (reason) => apiFetch('/api/ojt/me/termination-request', { method: 'POST', body: { reason } });
 export const getResume = () => apiFetch('/api/ojt/me/resume');
 export const saveResume = (body) => apiFetch('/api/ojt/me/resume', { method: 'PUT', body });
@@ -64,11 +85,12 @@ export async function previewMoaTemplate(text) {
 }
 export const saveRequirement = (program, body) => apiFetch(`/api/ojt/admin/requirements/${program}`, { method: 'PUT', body });
 export const flagSubject = (id, isInternship) => apiFetch(`/api/ojt/admin/subjects/${id}`, { method: 'PUT', body: { isInternship } });
-export function listOjtStudents({ program, block, status } = {}) {
+export function listOjtStudents({ program, block, status, semesterId } = {}) {
     const params = new URLSearchParams();
     if (program && program !== 'All') params.set('program', program);
     if (block && block !== 'All') params.set('block', block);
     if (status && status !== 'All') params.set('status', status);
+    if (semesterId) params.set('semesterId', semesterId);
     const qs = params.toString() ? `?${params}` : '';
     return apiFetch(`/api/ojt/admin/students${qs}`);
 }
@@ -89,11 +111,8 @@ export async function generateMoa(id) {
 export const downloadMoa = (id, moaNo) => apiDownload(`/api/ojt/admin/placements/${id}/moa/pdf`, `${moaNo || 'moa'}.pdf`);
 export const moaReleased = (id) => apiFetch(`/api/ojt/admin/placements/${id}/moa/released`, { method: 'POST' });
 export const moaSigned = (id, signedOn) => apiFetch(`/api/ojt/admin/placements/${id}/moa/signed`, { method: 'POST', body: { signedOn } });
-export async function moaScan(id, file) {
-    const form = new FormData();
-    form.append('file', await compressImage(file, DOCUMENT));
-    return apiFetch(`/api/ojt/admin/placements/${id}/moa/scan`, { method: 'POST', body: form });
-}
+export const moaScan = async (id, files) =>
+    apiFetch(`/api/ojt/admin/placements/${id}/moa/scan`, { method: 'POST', body: await moaForm(files) });
 export const moaCancel = (id, remarks) => apiFetch(`/api/ojt/admin/placements/${id}/moa/cancel`, { method: 'POST', body: { remarks } });
 export const markReady = (id, startDate) => apiFetch(`/api/ojt/admin/placements/${id}/ready`, { method: 'POST', body: { startDate } });
 export async function terminatePlacement(id, { reason, details, lastDutyDate, file }) {
@@ -107,7 +126,7 @@ export async function terminatePlacement(id, { reason, details, lastDutyDate, fi
 export const declineTermination = (id, remarks) =>
     apiFetch(`/api/ojt/admin/placements/${id}/termination-request/decline`, { method: 'POST', body: { remarks } });
 export const completeOjt = (id, finalGrade) => apiFetch(`/api/ojt/admin/students/${id}/complete`, { method: 'POST', body: { finalGrade } });
-export const downloadOjtReport = () => apiDownload('/api/ojt/admin/report', 'ojt-report.xlsx');
+export const downloadOjtReport = (semesterId) => apiDownload(`/api/ojt/admin/report${semesterId ? `?semesterId=${semesterId}` : ''}`, 'ojt-report.xlsx');
 export const downloadJournal = (id) => apiDownload(`/api/ojt/admin/students/${id}/journal/pdf`, 'journal.pdf');
 
 /* OJT files sit behind the bearer token, so an <img src> cannot fetch them directly; this pulls the

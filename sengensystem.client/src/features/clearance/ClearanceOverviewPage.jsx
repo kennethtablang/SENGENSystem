@@ -109,7 +109,7 @@ export default function ClearanceOverviewPage() {
                         {data && data.rows.length === 0 && <tr><td colSpan={5} className="reg-empty">No clearances in this view.</td></tr>}
                         {(data?.rows ?? []).map(r => (
                             <tr key={r.id} onClick={() => setOpenRow(r.id)} style={{ cursor: 'pointer' }}>
-                                <td><strong>{r.name}</strong><span className="reg-when">{r.studentNumber} · {r.program}</span></td>
+                                <td><strong>{r.name}</strong><span className="reg-when">{r.studentNumber} · {r.program}{r.type && ` · ${r.type}`}</span></td>
                                 <td className="sx-mono">{r.total ? `${r.signed} / ${r.total}` : '—'}</td>
                                 <td>{r.currentOffice ? <>{r.currentOffice} <StatusChip status={r.currentStatus} /></> : '—'}</td>
                                 <td>
@@ -158,7 +158,7 @@ function RowDrawer({ row, isAdmin, onClose, onChanged }) {
     const titles = { waive: 'Waive this office’s sign-off', reverse: 'Reverse this sign-off', revoke: 'Revoke the certificate' };
 
     return (
-        <Drawer title={row.name} subtitle={`${row.studentNumber} · ${row.program}`} onClose={onClose}>
+        <Drawer title={row.name} subtitle={`${row.studentNumber} · ${row.program}${row.type ? ` · ${row.type}` : ''}`} onClose={onClose}>
             <p><StatusChip status={row.status} /> {row.isLate && <span className="sx-flag">Late</span>}</p>
             {row.items.length > 0 && (
                 <ul className="sx-punches">

@@ -197,7 +197,12 @@ namespace SENGENSystem.Server.Features.Ojt
                     }
                     foreach (var img in d.Images.OrderBy(i => i.SortOrder))
                     {
-                        if (!images.TryGetValue(img.FileId, out var bytes)) continue;
+                        if (!images.TryGetValue(img.FileId, out var bytes))
+                        {
+                            col.Item().Text($"Photo {img.SortOrder}{(string.IsNullOrWhiteSpace(img.Caption) ? string.Empty : $", {img.Caption}")}: kept in the school's backup.")
+                                .FontSize(8).Italic().FontColor(OjtPdfStyle.Muted);
+                            continue;
+                        }
                         col.Item().MaxHeight(220).AlignLeft().Image(bytes).FitArea();
                         if (!string.IsNullOrWhiteSpace(img.Caption)) col.Item().Text(img.Caption).FontSize(8).Italic().FontColor(OjtPdfStyle.Muted);
                     }

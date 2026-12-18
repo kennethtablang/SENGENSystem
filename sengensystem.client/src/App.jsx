@@ -6,6 +6,7 @@ import { useAuth } from './features/auth/useAuth';
 import LoginPage from './features/auth/LoginPage';
 import LandingPage from './features/landing/LandingPage';
 import FirstLoginPasswordChange from './features/auth/FirstLoginPasswordChange';
+import IdleSignOut from './features/auth/IdleSignOut';
 import AppLayout from './features/shell/AppLayout';
 import ComingSoon from './features/shell/ComingSoon';
 import ConsentNotice from './features/legal/ConsentNotice';
@@ -68,6 +69,7 @@ const FeedbackAdminPage = lazy(() => import('./features/feedback/FeedbackAdminPa
 const MyOjtPage = lazy(() => import('./features/ojt/MyOjtPage'));
 const OjtMonitoringPage = lazy(() => import('./features/ojt/OjtMonitoringPage'));
 const OjtSetupPage = lazy(() => import('./features/ojt/OjtSetupPage'));
+const FileBackupsPage = lazy(() => import('./features/fileBackups/FileBackupsPage'));
 const MyClearancePage = lazy(() => import('./features/clearance/MyClearancePage'));
 const ClearanceRequestsPage = lazy(() => import('./features/clearance/ClearanceRequestsPage'));
 const SigningQueuePage = lazy(() => import('./features/clearance/SigningQueuePage'));
@@ -87,12 +89,12 @@ const builtRoutes = new Set([
     '/publishing', '/documents', '/pre-authorization', '/enlistment', '/approvals', '/pre-enrollment', '/reports',
     '/settings', '/help', '/notifications', '/reports/faculty-load', '/analytics/room-utilization',
     '/survey-admin', '/survey-recipients', '/survey', '/outbox', '/feedback', '/feedback-admin',
-    '/ojt', '/ojt/monitoring', '/ojt/setup',
+    '/ojt', '/ojt/monitoring', '/ojt/setup', '/file-backups',
     '/student-app', '/clearance', '/clearance/requests', '/clearance/queue', '/clearance/overview', '/clearance/setup'
 ]);
 
 function RequireAuth({ children }) {
-    const { user, loading } = useAuth();
+    const { user, loading, logout } = useAuth();
     const { pathname } = useLocation();
     if (loading) return <p style={{ padding: '2rem' }}>Loading…</p>;
     // "/" is two pages: the dashboard when signed in, the student landing page when not. Every
@@ -101,7 +103,7 @@ function RequireAuth({ children }) {
     // A student on a system-generated temporary password must set their own before reaching
     // anything else (mirrors the server's MustChangePassword flag).
     if (user.mustChangePassword) return <FirstLoginPasswordChange />;
-    return children;
+    return <>{children}<IdleSignOut onSignOut={logout} /></>;
 }
 
 /* The landing page chosen in Settings → Behavior, if this user may open it. Preferences live in
@@ -216,6 +218,7 @@ function App() {
                 <Route path="/ojt" element={<MyOjtPage />} />
                 <Route path="/ojt/monitoring" element={<RequireNavAccess path="/ojt/monitoring"><OjtMonitoringPage /></RequireNavAccess>} />
                 <Route path="/ojt/setup" element={<RequireNavAccess path="/ojt/setup"><OjtSetupPage /></RequireNavAccess>} />
+                <Route path="/file-backups" element={<RequireNavAccess path="/file-backups"><FileBackupsPage /></RequireNavAccess>} />
                 <Route path="/clearance" element={<MyClearancePage />} />
                 <Route path="/clearance/requests" element={<RequireNavAccess path="/clearance/requests"><ClearanceRequestsPage /></RequireNavAccess>} />
                 <Route path="/clearance/queue" element={<RequireNavAccess path="/clearance/queue"><SigningQueuePage /></RequireNavAccess>} />

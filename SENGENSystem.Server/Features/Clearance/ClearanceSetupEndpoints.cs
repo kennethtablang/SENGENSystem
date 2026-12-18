@@ -17,7 +17,9 @@ namespace SENGENSystem.Server.Features.Clearance
 
     public record SignatoryRequest(Guid OfficeId, Guid UserId, string? ValidFrom, string? ValidTo, bool IsSubstitute);
 
-    public record PeriodRequest(Guid SemesterId, string? OpenDate, string? CloseDate);
+    public record PeriodRequest(Guid SemesterId, string? OpenDate, string? CloseDate, Guid? TypeId = null);
+
+    public record ClearanceTypeRequest(string? Name, bool IsActive, List<Guid>? OfficeIds);
 
     /// <summary>
     /// Vertical slice: the administrator's clearance setup — the signatory offices and their order
@@ -37,6 +39,8 @@ namespace SENGENSystem.Server.Features.Clearance
             group.MapPost("signatories", AddSignatoryAsync);
             group.MapDelete("signatories/{id:guid}", RemoveSignatoryAsync);
             group.MapPut("period", SavePeriodAsync);
+            group.MapPost("types", CreateTypeAsync);
+            group.MapPut("types/{id:guid}", UpdateTypeAsync);
 
             app.MapGet("/api/clearance/certificates/{id:guid}/pdf", CertificatePdfAsync).RequireAuthorization();
             app.MapGet("/api/clearance/verify/{referenceNo}", VerifyAsync).AllowAnonymous()
@@ -61,10 +65,19 @@ namespace SENGENSystem.Server.Features.Clearance
                 .OrderBy(u => u.LastName)
                 .Select(u => new { id = u.Id, name = u.FirstName + " " + u.LastName, role = u.Role.ToString(), email = u.Email })
                 .ToListAsync(ct);
+            var types = await db.ClearanceTypes.AsNoTracking().Include(t => t.Offices).ToListAsync(ct);
             var today = ClearanceCommon.Today;
 
             return Results.Ok(new
             {
+                todo = await ToDoAsync(db, types, semesters.FirstOrDefault(s => s.IsActive), periods, offices, ct),
+                types = types.OrderBy(t => t.Id == ClearanceType.DefaultId ? 0 : 1).ThenBy(t => t.Name).Select(t => new
+                {
+                    id = t.Id,
+                    name = t.Name,
+                    isActive = t.IsActive,
+                    officeIds = t.Offices.Select(o => o.OfficeId).ToList()
+                }).ToList(),
                 kinds = Enum.GetNames<ClearanceOfficeKind>(),
                 offices = offices.Select(o => new
                 {
@@ -87,7 +100,7 @@ namespace SENGENSystem.Server.Features.Clearance
                 }).ToList(),
                 semesters = semesters.Select(s =>
                 {
-                    var p = periods.FirstOrDefault(x => x.SemesterId == s.Id);
+                    var p = periods.FirstOrDefault(x => x.SemesterId == s.Id && x.ClearanceTypeId == ClearanceType.DefaultId);
                     return new
                     {
                         id = s.Id,
@@ -95,11 +108,42 @@ namespace SENGENSystem.Server.Features.Clearance
                         isActive = s.IsActive,
                         startDate = s.StartDate.ToString("yyyy-MM-dd"),
                         endDate = s.EndDate.ToString("yyyy-MM-dd"),
+                        periods = periods.Where(x => x.SemesterId == s.Id).Select(x => new
+                        {
+                            typeId = x.ClearanceTypeId,
+                            openDate = x.OpenDate.ToString("yyyy-MM-dd"),
+                            closeDate = x.CloseDate.ToString("yyyy-MM-dd")
+                        }).ToList(),
                         period = p is null ? null : new { openDate = p.OpenDate.ToString("yyyy-MM-dd"), closeDate = p.CloseDate.ToString("yyyy-MM-dd") }
                     };
                 }).ToList(),
                 staff
             });
+        }
+
+        /// <summary>What still stops students from finishing a clearance this term, in plain words.</summary>
+        private static async Task<List<string>> ToDoAsync(AppDbContext db, List<ClearanceType> types, Semester? active,
+            List<ClearancePeriod> periods, List<ClearanceOffice> offices, CancellationToken ct)
+        {
+            if (active is null) return ["No term is active, so students cannot request a clearance."];
+            var list = new List<string>();
+            foreach (var type in types.Where(t => t.IsActive).OrderBy(t => t.Name))
+            {
+                if (!periods.Any(p => p.SemesterId == active.Id && p.ClearanceTypeId == type.Id))
+                {
+                    list.Add($"{type.Name}: set the opening and closing dates for {active.Name}.");
+                }
+                if (!offices.Any(o => o.IsActive && o.Kind != ClearanceOfficeKind.SchoolAdmin && type.Offices.Any(l => l.OfficeId == o.Id)))
+                {
+                    list.Add($"{type.Name}: choose at least one office besides the School Admin.");
+                }
+            }
+            if (!offices.Any(o => o.IsActive && o.Kind == ClearanceOfficeKind.SchoolAdmin))
+            {
+                list.Add("There is no active School Admin office, so no clearance can get its final approval.");
+            }
+            list.AddRange((await ClearanceCommon.OfficesWithoutSignatoryAsync(db, ct)).Select(o => $"{o}: no one can sign today. Assign a signatory."));
+            return list;
         }
 
         private static async Task<IResult?> ValidateOfficeAsync(AppDbContext db, OfficeRequest r, Guid? id, CancellationToken ct)
@@ -152,6 +196,10 @@ namespace SENGENSystem.Server.Features.Clearance
                 IsActive = request.IsActive
             };
             db.ClearanceOffices.Add(office);
+            foreach (var typeId in await db.ClearanceTypes.Select(t => t.Id).ToListAsync(ct))
+            {
+                db.ClearanceTypeOffices.Add(new ClearanceTypeOffice { ClearanceTypeId = typeId, OfficeId = office.Id });
+            }
             audit.Record(AuditAction.ClearanceSetupChanged, $"Added clearance office \"{office.Name}\" ({office.Kind}, order {office.SignOrder}).{(moved ? " Later offices moved back by one." : string.Empty)}",
                 nameof(ClearanceOffice), office.Id.ToString());
             await db.SaveChangesAsync(ct);
@@ -214,7 +262,70 @@ namespace SENGENSystem.Server.Features.Clearance
             return Results.NoContent();
         }
 
-        // PUT /api/clearance/setup/period — CLR-01: one period per semester, closing on or before its end.
+        // ------------------------------------------------------------------ clearance types (CLR-02, NFR-12)
+
+        private static async Task<(string Name, List<Guid> Offices, IResult? Refusal)> ValidateTypeAsync(
+            AppDbContext db, ClearanceTypeRequest r, Guid? id, CancellationToken ct)
+        {
+            var name = (r.Name ?? string.Empty).Trim();
+            if (name.Length is < 2 or > 100) return (name, [], Bad("Give the clearance a name (2–100 characters)."));
+            if (await db.ClearanceTypes.AnyAsync(t => t.Name == name && t.Id != id, ct)) return (name, [], Bad("Another clearance already has that name."));
+            if (!r.IsActive && !await db.ClearanceTypes.AnyAsync(t => t.IsActive && t.Id != id, ct))
+            {
+                return (name, [], Bad("Keep at least one clearance active."));
+            }
+            var wanted = r.OfficeIds ?? [];
+            var offices = await db.ClearanceOffices.AsNoTracking().ToListAsync(ct);
+            var chosen = offices.Where(o => wanted.Contains(o.Id)).ToList();
+            if (!chosen.Any(o => o.IsActive && o.Kind != ClearanceOfficeKind.SchoolAdmin))
+            {
+                return (name, [], Bad("Choose at least one active office besides the School Admin."));
+            }
+            // The School Admin gives every clearance its final approval.
+            var ids = chosen.Concat(offices.Where(o => o.Kind == ClearanceOfficeKind.SchoolAdmin)).Select(o => o.Id).Distinct().ToList();
+            return (name, ids, null);
+        }
+
+        private static async Task<string> OfficeNamesAsync(AppDbContext db, List<Guid> ids, CancellationToken ct) =>
+            string.Join(", ", await db.ClearanceOffices.AsNoTracking().Where(o => ids.Contains(o.Id)).OrderBy(o => o.SignOrder).Select(o => o.Name).ToListAsync(ct));
+
+        // POST /api/clearance/setup/types
+        private static async Task<IResult> CreateTypeAsync(ClearanceTypeRequest request, AppDbContext db, AuditLog audit, CancellationToken ct)
+        {
+            var (name, offices, refusal) = await ValidateTypeAsync(db, request, null, ct);
+            if (refusal is not null) return refusal;
+            var type = new ClearanceType { Name = name, IsActive = request.IsActive };
+            db.ClearanceTypes.Add(type);
+            foreach (var officeId in offices) db.ClearanceTypeOffices.Add(new ClearanceTypeOffice { ClearanceTypeId = type.Id, OfficeId = officeId });
+            audit.Record(AuditAction.ClearanceSetupChanged, $"Added the clearance \"{name}\", signed by: {await OfficeNamesAsync(db, offices, ct)}.",
+                nameof(ClearanceType), type.Id.ToString());
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { id = type.Id, message = $"{name} added. Set its opening and closing dates next." });
+        }
+
+        // PUT /api/clearance/setup/types/{id}
+        private static async Task<IResult> UpdateTypeAsync(Guid id, ClearanceTypeRequest request, AppDbContext db, AuditLog audit, CancellationToken ct)
+        {
+            var type = await db.ClearanceTypes.Include(t => t.Offices).FirstOrDefaultAsync(t => t.Id == id, ct);
+            if (type is null) return Results.NotFound(new { message = "Clearance not found." });
+            var (name, offices, refusal) = await ValidateTypeAsync(db, request, id, ct);
+            if (refusal is not null) return refusal;
+            var before = $"{type.Name}, {(type.IsActive ? "active" : "inactive")}, signed by: {await OfficeNamesAsync(db, type.Offices.Select(o => o.OfficeId).ToList(), ct)}";
+            type.Name = name;
+            type.IsActive = request.IsActive;
+            db.ClearanceTypeOffices.RemoveRange(type.Offices.Where(o => !offices.Contains(o.OfficeId)).ToList());
+            foreach (var officeId in offices.Where(o => type.Offices.All(l => l.OfficeId != o)).ToList())
+            {
+                db.ClearanceTypeOffices.Add(new ClearanceTypeOffice { ClearanceTypeId = id, OfficeId = officeId });
+            }
+            audit.Record(AuditAction.ClearanceSetupChanged,
+                $"Changed a clearance from ({before}) to ({name}, {(type.IsActive ? "active" : "inactive")}, signed by: {await OfficeNamesAsync(db, offices, ct)}).",
+                nameof(ClearanceType), id.ToString());
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { message = "Saved. Clearances already open keep their offices." });
+        }
+
+        // PUT /api/clearance/setup/period — CLR-01: one period per type and semester, closing on or before its end.
         private static async Task<IResult> SavePeriodAsync(PeriodRequest request, AppDbContext db, AuditLog audit, CancellationToken ct)
         {
             var semester = await db.Semesters.FirstOrDefaultAsync(s => s.Id == request.SemesterId, ct);
@@ -223,17 +334,21 @@ namespace SENGENSystem.Server.Features.Clearance
             if (close < open) return Bad("The closing date must be on or after the opening date.");
             if (semester.EndDate != default && close > semester.EndDate) return Bad($"The period must close on or before the end of the semester ({semester.EndDate:MMMM d, yyyy}).");
 
-            var period = await db.ClearancePeriods.FirstOrDefaultAsync(p => p.SemesterId == semester.Id, ct);
+            var typeId = request.TypeId ?? ClearanceType.DefaultId;
+            var typeName = await db.ClearanceTypes.Where(t => t.Id == typeId).Select(t => t.Name).FirstOrDefaultAsync(ct);
+            if (typeName is null) return Bad("Choose the clearance.");
+
+            var period = await db.ClearancePeriods.FirstOrDefaultAsync(p => p.SemesterId == semester.Id && p.ClearanceTypeId == typeId, ct);
             var before = period is null ? "unset" : $"{period.OpenDate:yyyy-MM-dd} to {period.CloseDate:yyyy-MM-dd}";
             if (period is null)
             {
-                period = new ClearancePeriod { SemesterId = semester.Id };
+                period = new ClearancePeriod { SemesterId = semester.Id, ClearanceTypeId = typeId };
                 db.ClearancePeriods.Add(period);
             }
             period.OpenDate = open;
             period.CloseDate = close;
             period.UpdatedAtUtc = DateTime.UtcNow;
-            audit.Record(AuditAction.ClearanceSetupChanged, $"Clearance period for {semester.Name} changed from {before} to {open:yyyy-MM-dd} to {close:yyyy-MM-dd}.",
+            audit.Record(AuditAction.ClearanceSetupChanged, $"{typeName} period for {semester.Name} changed from {before} to {open:yyyy-MM-dd} to {close:yyyy-MM-dd}.",
                 nameof(ClearancePeriod), period.Id.ToString());
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { message = "Clearance period saved." });
@@ -248,6 +363,7 @@ namespace SENGENSystem.Server.Features.Clearance
             var cert = await db.ClearanceCertificates.AsNoTracking()
                 .Include(c => c.Clearance).ThenInclude(c => c!.StudentRegistration)
                 .Include(c => c.Clearance).ThenInclude(c => c!.Period).ThenInclude(p => p!.Semester)
+                .Include(c => c.Clearance).ThenInclude(c => c!.Period).ThenInclude(p => p!.ClearanceType)
                 .Include(c => c.Clearance).ThenInclude(c => c!.Items).ThenInclude(i => i.Office)
                 .FirstOrDefaultAsync(c => c.Id == id, ct);
             if (cert is null) return Results.NotFound();
@@ -297,7 +413,9 @@ namespace SENGENSystem.Server.Features.Clearance
                     col.Spacing(10);
                     col.Item().AlignCenter().Text(institution.ToUpperInvariant()).FontSize(16).Bold().FontColor(Brand);
                     col.Item().AlignCenter().Text("STUDENT CLEARANCE CERTIFICATE").FontSize(20).Bold();
-                    col.Item().AlignCenter().Text(cert.Clearance!.Period!.Semester!.Name).FontColor(Muted);
+                    col.Item().AlignCenter().Text(cert.Clearance!.Period!.ClearanceTypeId == ClearanceType.DefaultId
+                        ? cert.Clearance.Period.Semester!.Name
+                        : $"{cert.Clearance.Period.ClearanceType!.Name} · {cert.Clearance.Period.Semester!.Name}").FontColor(Muted);
                     if (cert.RevokedAtUtc is not null)
                     {
                         col.Item().AlignCenter().Text($"REVOKED — {cert.RevokeReason}").FontSize(14).Bold().FontColor(Color.FromHex("#b02a4a"));

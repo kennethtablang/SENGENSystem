@@ -25,6 +25,6 @@ DELETE FROM SlotRequests OUTPUT deleted.SectionId, deleted.Status INTO @gone WHE
 UPDATE x SET EnrolledCount = x.EnrolledCount - g.n
   FROM Sections x JOIN (SELECT SectionId, COUNT(*) n FROM @gone WHERE Status = 'Approved' GROUP BY SectionId) g ON g.SectionId = x.Id;
 UPDATE Subjects SET IsInternship = 0 WHERE Code = 'IT103';
-UPDATE ClearancePeriods SET OpenDate = '2026-12-01', CloseDate = '2026-12-18' WHERE SemesterId = @term;
+UPDATE ClearancePeriods SET OpenDate = '2026-12-01', CloseDate = '2026-12-18' WHERE SemesterId = @term AND ClearanceTypeId = 'C1EA0000-0000-4000-8000-000000000001';
 COMMIT;
 PRINT 'OJT and clearance test data removed.';

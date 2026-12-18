@@ -563,3 +563,23 @@
 .sx-fieldset { border: 0; padding: 0; margin: 0 0 0.6rem; min-width: 0; }
 .sx-fieldset legend { padding: 0; margin-bottom: 0.5rem; font-weight: 600; }
 .sx-week-hours input { width: auto; min-height: 2.4rem; padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--bg-wash); color: var(--text-1, inherit); font: inherit; font-size: 0.88rem; }
+
+/* What still has to be set up, on the setup pages. */
+.sx-todo { margin: 0.35rem 0 0; padding-left: 1.2rem; white-space: normal; }
+.sx-todo li + li { margin-top: 0.2rem; }
+.sx-note:has(.sx-todo) { margin-bottom: 1rem; }
+
+/* A photo whose file was moved to a backup. */
+.sx-photo-gone {
+  display: grid;
+  place-items: center;
+  height: 6.5rem;
+  padding: 0.5rem;
+  text-align: center;
+  font-size: 0.76rem;
+  color: var(--text-3);
+  background: var(--bg-wash);
+}
+
+.sx-inline { display: flex; gap: 0.5rem; }
+.sx-inline > input { flex: 1; min-width: 0; }

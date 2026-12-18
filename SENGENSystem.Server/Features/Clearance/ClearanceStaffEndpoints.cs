@@ -115,27 +115,31 @@ namespace SENGENSystem.Server.Features.Clearance
         {
             var semester = await ActiveSemesterAsync(db, ct);
             if (semester is null) return Results.Ok(new { requests = Array.Empty<object>() });
-            var period = await ClearanceCommon.PeriodAsync(db, semester.Id, ct);
-            if (period is null) return Results.Ok(new { semester = semester.Name, periodSet = false, requests = Array.Empty<object>() });
+            var periods = await ClearanceCommon.WorkingPeriodsAsync(db, semester.Id, ct);
+            var periodIds = periods.Select(p => p.Id).ToList();
+            var termOf = periods.ToDictionary(p => p.Id, p => p.SemesterId);
+            if (periods.Count == 0) return Results.Ok(new { semester = semester.Name, periodSet = false, requests = Array.Empty<object>() });
 
             var wanted = Enum.TryParse<ClearanceStatus>(status, true, out var s) ? s : ClearanceStatus.Requested;
             var ojtIds = await OjtCommon.EnrolledRegistrationIds(db, semester.Id).ToListAsync(ct);
             var rows = await db.Clearances.AsNoTracking().Include(c => c.StudentRegistration)
-                .Where(c => c.PeriodId == period.Id && c.Status == wanted)
+                .Where(c => periodIds.Contains(c.PeriodId) && c.Status == wanted)
                 .OrderBy(c => c.RequestedAtUtc)
                 .ToListAsync(ct);
             var openDeficiencies = await db.Deficiencies.AsNoTracking()
-                .Where(d => d.SemesterId == semester.Id && (d.Status == DeficiencyStatus.Open || d.Status == DeficiencyStatus.ProofSubmitted))
-                .GroupBy(d => d.StudentRegistrationId).Select(g => new { g.Key, Count = g.Count() })
-                .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+                .Where(d => d.Status == DeficiencyStatus.Open || d.Status == DeficiencyStatus.ProofSubmitted)
+                .GroupBy(d => new { d.StudentRegistrationId, d.SemesterId }).Select(g => new { g.Key.StudentRegistrationId, g.Key.SemesterId, Count = g.Count() })
+                .ToDictionaryAsync(x => (x.StudentRegistrationId, x.SemesterId), x => x.Count, ct);
 
             return Results.Ok(new
             {
                 semester = semester.Name,
-                periodSet = true,
+                periodSet = periods.Any(p => p.SemesterId == semester.Id),
+                unstaffedOffices = await ClearanceCommon.OfficesWithoutSignatoryAsync(db, ct),
                 requests = rows.Select(c => new
                 {
                     id = c.Id,
+                    type = ClearanceCommon.TypeLabel(periods, c.PeriodId),
                     studentNumber = c.StudentRegistration!.OfficialStudentNumber ?? c.StudentRegistration.StudentNumber,
                     name = $"{c.StudentRegistration.LastName}, {c.StudentRegistration.FirstName}",
                     program = c.StudentRegistration.Program.ToString(),
@@ -144,8 +148,8 @@ namespace SENGENSystem.Server.Features.Clearance
                     requestedAtUtc = ClearanceCommon.Utc(c.RequestedAtUtc),
                     decidedAtUtc = ClearanceCommon.Utc(c.DecidedAtUtc),
                     declineReason = c.DeclineReason,
-                    hasOjt = ojtIds.Contains(c.StudentRegistrationId),
-                    openDeficiencies = openDeficiencies.TryGetValue(c.StudentRegistrationId, out var n) ? n : 0
+                    hasOjt = termOf[c.PeriodId] == semester.Id && ojtIds.Contains(c.StudentRegistrationId),
+                    openDeficiencies = openDeficiencies.TryGetValue((c.StudentRegistrationId, termOf[c.PeriodId]), out var n) ? n : 0
                 }).ToList()
             });
         }
@@ -219,15 +223,17 @@ namespace SENGENSystem.Server.Features.Clearance
             var userId = ClearanceCommon.UserId(principal)!.Value;
             var offices = await ClearanceCommon.OfficesForAsync(db, userId, ct);
             var semester = await ActiveSemesterAsync(db, ct);
-            var period = semester is null ? null : await ClearanceCommon.PeriodAsync(db, semester.Id, ct);
+            var periods = semester is null ? [] : await ClearanceCommon.PeriodsAsync(db, semester.Id, ct);
+            var period = periods.Count == 0 ? null : new ClearancePeriod { OpenDate = periods.Min(p => p.OpenDate), CloseDate = periods.Max(p => p.CloseDate) };
             var officeIds = offices.Select(o => o.Id).ToList();
-            var counts = period is null ? [] : await db.SigningRequests.AsNoTracking()
-                .Where(r => r.PeriodId == period.Id && officeIds.Contains(r.OfficeId)
+            // Every term's: a clearance left unfinished last term is still work for the office.
+            var counts = await db.SigningRequests.AsNoTracking()
+                .Where(r => officeIds.Contains(r.OfficeId)
                     && (r.Status == SigningRequestStatus.Waiting || r.Status == SigningRequestStatus.BeingChecked))
                 .GroupBy(r => r.OfficeId).Select(g => new { g.Key, Count = g.Count() })
                 .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
-            var proofs = period is null ? [] : await db.Deficiencies.AsNoTracking()
-                .Where(d => d.SemesterId == semester!.Id && officeIds.Contains(d.OfficeId) && d.Status == DeficiencyStatus.ProofSubmitted)
+            var proofs = await db.Deficiencies.AsNoTracking()
+                .Where(d => officeIds.Contains(d.OfficeId) && d.Status == DeficiencyStatus.ProofSubmitted)
                 .GroupBy(d => d.OfficeId).Select(g => new { g.Key, Count = g.Count() })
                 .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
 
@@ -258,19 +264,24 @@ namespace SENGENSystem.Server.Features.Clearance
             var userId = ClearanceCommon.UserId(principal)!.Value;
             if (!await ClearanceCommon.ActsForAsync(db, userId, officeId, ct)) return Results.Forbid();
             var semester = await ActiveSemesterAsync(db, ct);
-            var period = semester is null ? null : await ClearanceCommon.PeriodAsync(db, semester.Id, ct);
-            if (period is null) return Results.Ok(new { waiting = Array.Empty<object>(), recent = Array.Empty<object>() });
+            var periods = semester is null ? [] : await ClearanceCommon.WorkingPeriodsAsync(db, semester.Id, ct);
+            var periodIds = periods.Select(p => p.Id).ToList();
+            var current = periods.Where(p => p.SemesterId == semester!.Id).Select(p => p.Id).ToList();
+            var termOf = periods.ToDictionary(p => p.Id, p => p.SemesterId);
+            if (periods.Count == 0) return Results.Ok(new { waiting = Array.Empty<object>(), recent = Array.Empty<object>() });
 
             var rows = await db.SigningRequests.AsNoTracking()
                 .Include(r => r.Item).ThenInclude(i => i!.Clearance).ThenInclude(c => c!.StudentRegistration)
-                .Where(r => r.OfficeId == officeId && r.PeriodId == period.Id)
-                .OrderBy(r => r.QueueNo)
+                .Where(r => r.OfficeId == officeId && periodIds.Contains(r.PeriodId) && (current.Contains(r.PeriodId)
+                    || r.Status == SigningRequestStatus.Waiting || r.Status == SigningRequestStatus.BeingChecked))
+                // By arrival: each term numbers its own queue, so numbers alone cannot order two terms.
+                .OrderBy(r => r.RequestedAtUtc).ThenBy(r => r.QueueNo)
                 .ToListAsync(ct);
             var regIds = rows.Select(r => r.Item!.Clearance!.StudentRegistrationId).Distinct().ToList();
             var open = await db.Deficiencies.AsNoTracking()
-                .Where(d => regIds.Contains(d.StudentRegistrationId) && d.SemesterId == semester!.Id
+                .Where(d => regIds.Contains(d.StudentRegistrationId)
                     && (d.Status == DeficiencyStatus.Open || d.Status == DeficiencyStatus.ProofSubmitted))
-                .Select(d => new { d.StudentRegistrationId, d.OfficeId })
+                .Select(d => new { d.StudentRegistrationId, d.SemesterId, d.OfficeId })
                 .ToListAsync(ct);
             var emailIds = rows.Where(r => r.HoldEmailId is not null).Select(r => r.HoldEmailId!.Value).ToList();
             var emails = await db.OutboxEmails.AsNoTracking().Where(e => emailIds.Contains(e.Id))
@@ -283,6 +294,7 @@ namespace SENGENSystem.Server.Features.Clearance
                 return new
                 {
                     id = r.Id,
+                    type = ClearanceCommon.TypeLabel(periods, r.PeriodId),
                     queueNo = r.QueueNo,
                     status = r.Status.ToString(),
                     studentNumber = reg.OfficialStudentNumber ?? reg.StudentNumber,
@@ -293,8 +305,8 @@ namespace SENGENSystem.Server.Features.Clearance
                     openedByMe = r.OpenedByUserId == userId,
                     openedAtUtc = ClearanceCommon.Utc(r.OpenedAtUtc),
                     closedAtUtc = ClearanceCommon.Utc(r.ClosedAtUtc),
-                    officeDeficiencies = open.Count(d => d.StudentRegistrationId == reg.Id && d.OfficeId == officeId),
-                    allDeficiencies = open.Count(d => d.StudentRegistrationId == reg.Id),
+                    officeDeficiencies = open.Count(d => d.StudentRegistrationId == reg.Id && d.SemesterId == termOf[r.PeriodId] && d.OfficeId == officeId),
+                    allDeficiencies = open.Count(d => d.StudentRegistrationId == reg.Id && d.SemesterId == termOf[r.PeriodId]),
                     holdMessage = r.HoldMessage,
                     holdEmailStatus = email?.Status.ToString(),
                     holdEmailError = email?.LastError
@@ -360,7 +372,7 @@ namespace SENGENSystem.Server.Features.Clearance
                 var next = await db.SigningRequests
                     .Where(r => r.OfficeId == officeId && r.Status == SigningRequestStatus.Waiting
                         && r.Item!.Clearance!.StudentRegistration!.UserId != userId)
-                    .OrderBy(r => r.QueueNo).FirstOrDefaultAsync(ct);
+                    .OrderBy(r => r.RequestedAtUtc).ThenBy(r => r.QueueNo).FirstOrDefaultAsync(ct);
                 if (next is null) return Results.Ok(new { requestId = (Guid?)null, message = "No one is waiting." });
 
                 // Conditional update: only one signatory wins the lock even if two press at once.
@@ -434,15 +446,17 @@ namespace SENGENSystem.Server.Features.Clearance
             object? ojt = null;
             if (r.Item.Office.Kind == ClearanceOfficeKind.AcademicHead && await OjtCommon.IsEnrolledAsync(db, reg.Id, semesterId, ct))
             {
-                var row = (await OjtCommon.SummariesAsync(db, o => o.StudentRegistrationId == reg.Id && o.SemesterId == semesterId, ct)).FirstOrDefault();
+                var row = (await OjtCommon.OneEachAsync(db, [reg.Id], ct)).GetValueOrDefault(reg.Id);
                 var cap = (await OjtCommon.RequirementAsync(db, reg.Program, semesterId, ct))?.MaxHoursPerDay ?? OjtCommon.FallbackMaxHoursPerDay;
                 ojt = row is null ? new { status = "NotStarted", hours = (OjtHoursDto?)null }
                     : new { status = row.Status.ToString(), hours = (OjtHoursDto?)OjtCommon.Hours(row, cap) };
             }
 
+            var type = ClearanceCommon.TypeLabel(await ClearanceCommon.PeriodsAsync(db, semesterId, ct), c.PeriodId);
             return Results.Ok(new
             {
                 id = r.Id,
+                type,
                 queueNo = r.QueueNo,
                 status = r.Status.ToString(),
                 openedByMe = r.OpenedByUserId == userId,
@@ -486,12 +500,13 @@ namespace SENGENSystem.Server.Features.Clearance
             });
         }
 
-        private static object DeficiencyDto(Deficiency d, StudentRegistration? reg = null) => new
+        private static object DeficiencyDto(Deficiency d, StudentRegistration? reg = null, string? term = null) => new
         {
             id = d.Id,
             officeId = d.OfficeId,
             office = d.Office?.Name,
             officeKind = d.Office?.Kind.ToString(),
+            term, // only when it is not the active one
             student = reg is null ? null : new { id = reg.Id, name = $"{reg.LastName}, {reg.FirstName}", studentNumber = reg.OfficialStudentNumber ?? reg.StudentNumber },
             category = d.Category,
             details = d.Details,
@@ -747,7 +762,9 @@ namespace SENGENSystem.Server.Features.Clearance
             var semester = await ActiveSemesterAsync(db, ct);
             if (semester is null) return Results.Ok(new { deficiencies = Array.Empty<object>() });
             var query = db.Deficiencies.AsNoTracking().Include(d => d.Office).Include(d => d.StudentRegistration)
-                .Where(d => d.OfficeId == officeId && d.SemesterId == semester.Id);
+                // This term's, and any of an earlier term that is still not settled.
+                .Where(d => d.OfficeId == officeId && (d.SemesterId == semester.Id
+                    || d.Status == DeficiencyStatus.Open || d.Status == DeficiencyStatus.ProofSubmitted));
             query = status switch
             {
                 "Open" => query.Where(d => d.Status == DeficiencyStatus.Open || d.Status == DeficiencyStatus.ProofSubmitted),
@@ -759,11 +776,13 @@ namespace SENGENSystem.Server.Features.Clearance
                 .Take(500).ToListAsync(ct);
             var noteIds = rows.Select(d => d.Id).ToList();
             var notes = await db.PromissoryNotes.AsNoTracking().Where(n => noteIds.Contains(n.DeficiencyId)).ToListAsync(ct);
+            var earlierTerms = rows.All(d => d.SemesterId == semester.Id) ? [] : await db.Semesters.AsNoTracking()
+                .Where(s => s.Id != semester.Id).ToDictionaryAsync(s => s.Id, s => s.Name, ct);
             return Results.Ok(new
             {
                 deficiencies = rows.Select(d => new
                 {
-                    deficiency = DeficiencyDto(d, d.StudentRegistration),
+                    deficiency = DeficiencyDto(d, d.StudentRegistration, earlierTerms.GetValueOrDefault(d.SemesterId)),
                     promissoryNote = notes.Where(n => n.DeficiencyId == d.Id).Select(n => new
                     {
                         amount = n.Amount,
@@ -953,7 +972,9 @@ namespace SENGENSystem.Server.Features.Clearance
             var officeId = await db.Deficiencies.AsNoTracking().Where(d => d.ProofFileId == fileId).Select(d => (Guid?)d.OfficeId).FirstOrDefaultAsync(ct);
             if (officeId is null || !await ClearanceCommon.ActsForAsync(db, userId, officeId.Value, ct)) return Results.NotFound();
             var file = await db.StoredFiles.AsNoTracking().FirstOrDefaultAsync(f => f.Id == fileId, ct);
-            return file is null ? Results.NotFound() : Results.File(file.Content, file.ContentType, file.FileName);
+            if (file is null) return Results.NotFound();
+            if (file.ArchivedAtUtc is not null) return await FileBackups.ArchivedFile.AnswerAsync(db, fileId, withPath: principal.IsInRole(nameof(UserRole.AcademicHead)), ct);
+            return Results.File(file.Content, file.ContentType, file.FileName);
         }
 
         // ================================================================== School Admin

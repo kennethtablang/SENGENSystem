@@ -44,13 +44,16 @@ namespace SENGENSystem.Server.Features.Ojt
     /// </summary>
     public static class OjtStudentEndpoints
     {
-        private sealed record Mine(
+        internal sealed record Mine(
             StudentRegistration Registration, Semester Semester, StudentOjt Ojt, OjtRequirement? Requirement)
         {
             public int Cap => Requirement?.MaxHoursPerDay ?? OjtCommon.FallbackMaxHoursPerDay;
 
             /// <summary>Resolved for the overview only: the student is not enrolled in an OJT subject.</summary>
             public bool NotEnrolled { get; init; }
+
+            /// <summary>The term in progress. Differs from <see cref="Semester"/> for an OJT of an earlier term.</summary>
+            public Guid ActiveSemesterId { get; init; } = Semester.Id;
         }
 
         public static IEndpointRouteBuilder MapOjtStudent(this IEndpointRouteBuilder app)
@@ -89,7 +92,7 @@ namespace SENGENSystem.Server.Features.Ojt
 
         // ------------------------------------------------------------------ resolution
 
-        private static async Task<(Mine? Mine, IResult? Error)> ResolveAsync(
+        internal static async Task<(Mine? Mine, IResult? Error)> ResolveAsync(
             ClaimsPrincipal principal, AppDbContext db, CancellationToken ct, bool requireEnrolled = true)
         {
             if (OjtCommon.UserId(principal) is not { } userId) return (null, Results.Unauthorized());
@@ -110,6 +113,27 @@ namespace SENGENSystem.Server.Features.Ojt
 
             var enrolled = await OjtCommon.IsEnrolledAsync(db, registration.Id, semester.Id, ct);
             var ojt = await OjtCommon.LoadAsync(db, o => o.StudentRegistrationId == registration.Id && o.SemesterId == semester.Id, ct);
+            var activeId = semester.Id;
+            if (ojt is null || ojt.Placements.Count == 0)
+            {
+                // OJT is taken once, so an OJT started in an earlier term is still theirs: to finish if it is
+                // not completed (enrolled again, it moves to this term), and to read and print if it is.
+                var earlier = await db.StudentOjts.AsNoTracking()
+                    .Where(o => o.StudentRegistrationId == registration.Id && o.SemesterId != activeId && o.Placements.Any())
+                    .OrderByDescending(o => o.Status == OjtStatus.Completed).ThenByDescending(o => o.Semester!.StartDate)
+                    .Select(o => new { o.Id, o.Semester, o.Status }).FirstOrDefaultAsync(ct);
+                if (earlier is not null && enrolled && earlier.Status != OjtStatus.Completed)
+                {
+                    if (ojt is not null) db.Entry(ojt).State = EntityState.Detached;
+                    await OjtCommon.EnsureStudentOjtsAsync(db, activeId, ct);
+                    ojt = await OjtCommon.LoadAsync(db, o => o.StudentRegistrationId == registration.Id && o.SemesterId == activeId, ct);
+                }
+                else if (earlier is not null)
+                {
+                    ojt = await OjtCommon.LoadAsync(db, o => o.Id == earlier.Id, ct);
+                    semester = earlier.Semester!;
+                }
+            }
             if (ojt is null)
             {
                 if (!enrolled)
@@ -129,7 +153,7 @@ namespace SENGENSystem.Server.Features.Ojt
                 ojt.RequiredHours = requirement.RequiredHours;
                 await db.SaveChangesAsync(ct);
             }
-            return (new Mine(registration, semester, ojt, requirement), null);
+            return (new Mine(registration, semester, ojt, requirement) { ActiveSemesterId = activeId }, null);
         }
 
         private static IResult Conflict(string message) => Results.Conflict(new { message });
@@ -171,6 +195,7 @@ namespace SENGENSystem.Server.Features.Ojt
             return Results.Ok(new
             {
                 enrolled = true,
+                isEarlierTerm = m.Semester.Id != m.ActiveSemesterId,
                 semester = new { id = m.Semester.Id, name = m.Semester.Name, endDate = m.Semester.EndDate.ToString("yyyy-MM-dd") },
                 requirementSet = m.Requirement is not null,
                 maxHoursPerDay = m.Cap,
@@ -195,7 +220,7 @@ namespace SENGENSystem.Server.Features.Ojt
                 live = live is null ? null : OjtCommon.PlacementDto(live),
                 placements = m.Ojt.Placements.OrderBy(p => p.PlacementNo).Select(OjtCommon.PlacementDto).ToList(),
                 canEditDutySchedule = live?.Status == PlacementStatus.Preparing,
-                dutyOverlaps = (await OjtDutySchedule.ClassOverlapsAsync(db, [r.Id], m.Semester.Id, ct)).GetValueOrDefault(r.Id) ?? [],
+                dutyOverlaps = (await OjtDutySchedule.ClassOverlapsAsync(db, [r.Id], m.ActiveSemesterId, ct)).GetValueOrDefault(r.Id) ?? [],
                 canEditEstablishment = m.Ojt.Status != OjtStatus.Completed && (live is null || EstablishmentEditable(live)),
                 today = new
                 {
@@ -256,7 +281,7 @@ namespace SENGENSystem.Server.Features.Ojt
                 $"{m.Registration.FullName} set the duty schedule of placement {live.PlacementNo}: {before} → {after}.",
                 nameof(OjtPlacement), live.Id.ToString());
             await db.SaveChangesAsync(ct);
-            var overlaps = await OjtDutySchedule.ClassOverlapsAsync(db, [m.Registration.Id], m.Semester.Id, ct);
+            var overlaps = await OjtDutySchedule.ClassOverlapsAsync(db, [m.Registration.Id], m.ActiveSemesterId, ct);
             return Results.Ok(OjtDutySchedule.Saved(overlaps.GetValueOrDefault(m.Registration.Id)));
         }
 
@@ -1043,7 +1068,7 @@ namespace SENGENSystem.Server.Features.Ojt
                     .Select(d => d.Placement!.StudentOjt!.StudentRegistration!.UserId).FirstOrDefaultAsync(ct)
                 ?? await db.JournalImages.AsNoTracking().Where(i => i.FileId == fileId)
                     .Select(i => i.DutyDay!.Placement!.StudentOjt!.StudentRegistration!.UserId).FirstOrDefaultAsync(ct)
-                ?? await db.OjtPlacements.AsNoTracking().Where(p => p.MoaSignedFileId == fileId || p.TerminationFileId == fileId)
+                ?? await db.OjtPlacements.AsNoTracking().Where(p => p.MoaSignedFileId == fileId || p.TerminationFileId == fileId || p.MoaTermsFileId == fileId)
                     .Select(p => p.StudentOjt!.StudentRegistration!.UserId).FirstOrDefaultAsync(ct)
                 ?? await db.ResumeProfiles.AsNoTracking().Where(p => p.PhotoFileId == fileId)
                     .Select(p => p.StudentRegistration!.UserId).FirstOrDefaultAsync(ct);
@@ -1057,10 +1082,13 @@ namespace SENGENSystem.Server.Features.Ojt
 
             var file = await db.StoredFiles.AsNoTracking().FirstOrDefaultAsync(f => f.Id == fileId, ct);
             if (file is null) return Results.NotFound();
+            if (file.ArchivedAtUtc is not null) return await FileBackups.ArchivedFile.AnswerAsync(db, fileId, withPath: isHead, ct);
             if (file.IsSensitive)
             {
-                // NFR-11: every view of a medical certificate is logged.
-                audit.Record(AuditAction.SensitiveFileViewed, $"Viewed sensitive file \"{file.FileName}\".",
+                // NFR-11: every view of a medical certificate is logged, with whose it is.
+                var of = ownerUserId is null ? null : await db.StudentRegistrations.AsNoTracking().Where(r => r.UserId == ownerUserId)
+                    .OrderByDescending(r => r.CreatedAtUtc).FirstOrDefaultAsync(ct);
+                audit.Record(AuditAction.SensitiveFileViewed, $"Viewed sensitive file \"{file.FileName}\"{(of is null ? string.Empty : $" of {of.FullName} ({of.StudentNumber})")}.",
                     nameof(StoredFile), file.Id.ToString());
                 await db.SaveChangesAsync(ct);
             }

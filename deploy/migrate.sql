@@ -4086,3 +4086,378 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
+)
+BEGIN
+    EXEC(N'    DROP INDEX [IX_ClearancePeriods_SemesterId] ON [ClearancePeriods];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [ClearancePeriods] ADD [ClearanceTypeId] uniqueidentifier NOT NULL DEFAULT ''c1ea0000-0000-4000-8000-000000000001'';');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [ClearanceTypes] (
+        [Id] uniqueidentifier NOT NULL,
+        [Name] nvarchar(100) NOT NULL,
+        [IsActive] bit NOT NULL,
+        CONSTRAINT [PK_ClearanceTypes] PRIMARY KEY ([Id])
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [ClearanceTypeOffices] (
+        [ClearanceTypeId] uniqueidentifier NOT NULL,
+        [OfficeId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_ClearanceTypeOffices] PRIMARY KEY ([ClearanceTypeId], [OfficeId]),
+        CONSTRAINT [FK_ClearanceTypeOffices_ClearanceOffices_OfficeId] FOREIGN KEY ([OfficeId]) REFERENCES [ClearanceOffices] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_ClearanceTypeOffices_ClearanceTypes_ClearanceTypeId] FOREIGN KEY ([ClearanceTypeId]) REFERENCES [ClearanceTypes] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
+)
+BEGIN
+    EXEC(N'    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N''Id'', N''IsActive'', N''Name'') AND [object_id] = OBJECT_ID(N''[ClearanceTypes]''))
+        SET IDENTITY_INSERT [ClearanceTypes] ON;
+    EXEC(N''INSERT INTO [ClearanceTypes] ([Id], [IsActive], [Name])
+    VALUES (''''c1ea0000-0000-4000-8000-000000000001'''', CAST(1 AS bit), N''''Semester clearance'''')'');
+    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N''Id'', N''IsActive'', N''Name'') AND [object_id] = OBJECT_ID(N''[ClearanceTypes]''))
+        SET IDENTITY_INSERT [ClearanceTypes] OFF;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
+)
+BEGIN
+    EXEC(N'    INSERT INTO ClearanceTypeOffices (ClearanceTypeId, OfficeId) SELECT ''c1ea0000-0000-4000-8000-000000000001'', Id FROM ClearanceOffices;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_ClearancePeriods_ClearanceTypeId] ON [ClearancePeriods] ([ClearanceTypeId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_ClearancePeriods_SemesterId_ClearanceTypeId] ON [ClearancePeriods] ([SemesterId], [ClearanceTypeId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_ClearanceTypeOffices_OfficeId] ON [ClearanceTypeOffices] ([OfficeId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_ClearanceTypes_Name] ON [ClearanceTypes] ([Name]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [ClearancePeriods] ADD CONSTRAINT [FK_ClearancePeriods_ClearanceTypes_ClearanceTypeId] FOREIGN KEY ([ClearanceTypeId]) REFERENCES [ClearanceTypes] ([Id]) ON DELETE NO ACTION;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
+)
+BEGIN
+    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261218141414_ClearanceTypes'', N''10.0.9'');');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218141634_IdleSignOut'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [SystemSettings] ADD [StaffIdleMinutes] int NOT NULL DEFAULT 0;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218141634_IdleSignOut'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [SystemSettings] ADD [StudentIdleMinutes] int NOT NULL DEFAULT 0;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218141634_IdleSignOut'
+)
+BEGIN
+    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261218141634_IdleSignOut'', N''10.0.9'');');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218212241_AgencyMoa'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaFromAgency] bit NOT NULL DEFAULT CAST(0 AS bit);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218212241_AgencyMoa'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaRemarks] nvarchar(500) NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218212241_AgencyMoa'
+)
+BEGIN
+    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261218212241_AgencyMoa'', N''10.0.9'');');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [SystemSettings] ADD [BackupClearanceProofs] bit NOT NULL DEFAULT CAST(1 AS bit);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [SystemSettings] ADD [BackupFrequency] nvarchar(10) NOT NULL DEFAULT N''Weekly'';');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [SystemSettings] ADD [BackupLastRunOn] date NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [SystemSettings] ADD [BackupMedicalCertificates] bit NOT NULL DEFAULT CAST(0 AS bit);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [SystemSettings] ADD [BackupRemoveAfterDays] int NOT NULL DEFAULT 7;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [StoredFiles] ADD [ArchivedAtUtc] datetime2 NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaTermsAcceptedAtUtc] datetime2 NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaTermsAcceptedByName] nvarchar(200) NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaTermsAcceptedByUserId] uniqueidentifier NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaTermsFileId] uniqueidentifier NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [ClearanceOverrides] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentRegistrationId] uniqueidentifier NOT NULL,
+        [SemesterId] uniqueidentifier NOT NULL,
+        [Reason] nvarchar(500) NOT NULL,
+        [GrantedByUserId] uniqueidentifier NOT NULL,
+        [GrantedByName] nvarchar(200) NOT NULL,
+        [GrantedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_ClearanceOverrides] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ClearanceOverrides_Semesters_SemesterId] FOREIGN KEY ([SemesterId]) REFERENCES [Semesters] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ClearanceOverrides_StudentRegistrations_StudentRegistrationId] FOREIGN KEY ([StudentRegistrationId]) REFERENCES [StudentRegistrations] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [FileBackups] (
+        [Id] uniqueidentifier NOT NULL,
+        [Name] nvarchar(60) NOT NULL,
+        [Status] nvarchar(15) NOT NULL,
+        [IsAutomatic] bit NOT NULL,
+        [CreatedByName] nvarchar(200) NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        [FileCount] int NOT NULL,
+        [StudentCount] int NOT NULL,
+        [TotalBytes] bigint NOT NULL,
+        [HasMedical] bit NOT NULL,
+        [DownloadStartedAtUtc] datetime2 NULL,
+        [ZipBytes] bigint NULL,
+        [DownloadedAtUtc] datetime2 NULL,
+        [DownloadedByName] nvarchar(200) NULL,
+        [RemoveAfterUtc] datetime2 NULL,
+        [ClearedAtUtc] datetime2 NULL,
+        CONSTRAINT [PK_FileBackups] PRIMARY KEY ([Id])
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [FileBackupItems] (
+        [Id] uniqueidentifier NOT NULL,
+        [BackupId] uniqueidentifier NOT NULL,
+        [FileId] uniqueidentifier NOT NULL,
+        [Path] nvarchar(300) NOT NULL,
+        [StudentNumber] nvarchar(40) NOT NULL,
+        [StudentName] nvarchar(250) NOT NULL,
+        [Program] nvarchar(20) NOT NULL,
+        [Section] nvarchar(20) NOT NULL,
+        [Term] nvarchar(120) NOT NULL,
+        [Kind] nvarchar(40) NOT NULL,
+        [SizeBytes] bigint NOT NULL,
+        CONSTRAINT [PK_FileBackupItems] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_FileBackupItems_FileBackups_BackupId] FOREIGN KEY ([BackupId]) REFERENCES [FileBackups] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_ClearanceOverrides_SemesterId_StudentRegistrationId] ON [ClearanceOverrides] ([SemesterId], [StudentRegistrationId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_ClearanceOverrides_StudentRegistrationId] ON [ClearanceOverrides] ([StudentRegistrationId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    CREATE INDEX [IX_FileBackupItems_BackupId] ON [FileBackupItems] ([BackupId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_FileBackupItems_FileId] ON [FileBackupItems] ([FileId]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_FileBackups_Name] ON [FileBackups] ([Name]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
+)
+BEGIN
+    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261218221008_ClearanceHoldsAndFileBackups'', N''10.0.9'');');
+END;
+
+COMMIT;
+GO
+

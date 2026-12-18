@@ -19,6 +19,28 @@ namespace SENGENSystem.Server.Common.Persistence
                 file.Property(f => f.Content).IsRequired();
             });
 
+            modelBuilder.Entity<FileBackup>(b =>
+            {
+                b.Property(x => x.Name).HasMaxLength(60).IsRequired();
+                b.HasIndex(x => x.Name).IsUnique();
+                b.Property(x => x.Status).HasConversion<string>().HasMaxLength(15);
+                b.Property(x => x.CreatedByName).HasMaxLength(200);
+                b.Property(x => x.DownloadedByName).HasMaxLength(200);
+            });
+            modelBuilder.Entity<FileBackupItem>(i =>
+            {
+                i.Property(x => x.Path).HasMaxLength(300).IsRequired();
+                i.Property(x => x.StudentNumber).HasMaxLength(40).IsRequired();
+                i.Property(x => x.StudentName).HasMaxLength(250).IsRequired();
+                i.Property(x => x.Program).HasMaxLength(20);
+                i.Property(x => x.Section).HasMaxLength(20);
+                i.Property(x => x.Term).HasMaxLength(120);
+                i.Property(x => x.Kind).HasMaxLength(40);
+                i.HasOne(x => x.Backup).WithMany(b => b.Items).HasForeignKey(x => x.BackupId).OnDelete(DeleteBehavior.Cascade);
+                // A file is in one backup only, so it can never be removed by one while another still waits.
+                i.HasIndex(x => x.FileId).IsUnique();
+            });
+
             // ---------------- OJT Monitoring ----------------
 
             modelBuilder.Entity<Subject>().Property(s => s.IsInternship).HasDefaultValue(false);
@@ -88,6 +110,8 @@ namespace SENGENSystem.Server.Common.Persistence
                 p.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
                 p.Property(x => x.MoaStatus).HasConversion<string>().HasMaxLength(30);
                 p.Property(x => x.MoaNo).HasMaxLength(30);
+                p.Property(x => x.MoaRemarks).HasMaxLength(500);
+                p.Property(x => x.MoaTermsAcceptedByName).HasMaxLength(200);
                 p.Property(x => x.MoaHteName).HasMaxLength(200);
                 p.Property(x => x.MoaHteAddress).HasMaxLength(300);
                 p.Property(x => x.MoaHeadName).HasMaxLength(150);
@@ -215,6 +239,21 @@ namespace SENGENSystem.Server.Common.Persistence
                 office.HasIndex(o => o.Name).IsUnique();
             });
 
+            modelBuilder.Entity<ClearanceType>(type =>
+            {
+                type.Property(t => t.Name).HasMaxLength(100).IsRequired();
+                type.HasIndex(t => t.Name).IsUnique();
+                type.HasData(new ClearanceType { Id = ClearanceType.DefaultId, Name = "Semester clearance" });
+            });
+
+            modelBuilder.Entity<ClearanceTypeOffice>(link =>
+            {
+                link.HasKey(l => new { l.ClearanceTypeId, l.OfficeId });
+                link.HasOne(l => l.ClearanceType).WithMany(t => t.Offices).HasForeignKey(l => l.ClearanceTypeId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                link.HasOne(l => l.Office).WithMany().HasForeignKey(l => l.OfficeId).OnDelete(DeleteBehavior.Cascade);
+            });
+
             modelBuilder.Entity<ClearanceSignatory>(sig =>
             {
                 sig.HasOne(s => s.Office).WithMany().HasForeignKey(s => s.OfficeId).OnDelete(DeleteBehavior.Cascade);
@@ -225,7 +264,9 @@ namespace SENGENSystem.Server.Common.Persistence
 
             modelBuilder.Entity<ClearancePeriod>(period =>
             {
-                period.HasIndex(p => p.SemesterId).IsUnique();
+                period.HasIndex(p => new { p.SemesterId, p.ClearanceTypeId }).IsUnique();
+                period.HasOne(p => p.ClearanceType).WithMany().HasForeignKey(p => p.ClearanceTypeId)
+                    .OnDelete(DeleteBehavior.Restrict);
                 period.HasOne(p => p.Semester).WithMany().HasForeignKey(p => p.SemesterId)
                     .OnDelete(DeleteBehavior.Restrict);
                 period.ToTable(t => t.HasCheckConstraint("CK_ClearancePeriods_Dates", "[CloseDate] >= [OpenDate]"));
@@ -304,6 +345,15 @@ namespace SENGENSystem.Server.Common.Persistence
                 cert.HasIndex(c => c.ClearanceId).IsUnique();
                 cert.HasOne(c => c.Clearance).WithMany().HasForeignKey(c => c.ClearanceId)
                     .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<ClearanceOverride>(o =>
+            {
+                o.Property(x => x.Reason).HasMaxLength(500).IsRequired();
+                o.Property(x => x.GrantedByName).HasMaxLength(200);
+                o.HasIndex(x => new { x.SemesterId, x.StudentRegistrationId }).IsUnique();
+                o.HasOne(x => x.StudentRegistration).WithMany().HasForeignKey(x => x.StudentRegistrationId).OnDelete(DeleteBehavior.Cascade);
+                o.HasOne<Semester>().WithMany().HasForeignKey(x => x.SemesterId).OnDelete(DeleteBehavior.Restrict);
             });
 
             modelBuilder.Entity<ClearanceNoteTemplate>(t =>

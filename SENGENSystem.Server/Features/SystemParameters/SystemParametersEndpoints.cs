@@ -23,7 +23,9 @@ namespace SENGENSystem.Server.Features.SystemParameters
         int? ScheduleTimeBudgetSeconds,
         int? ScheduleMaxStepsThousands,
         string? InstitutionName,
-        double? LabTeachingCreditFactor = null);
+        double? LabTeachingCreditFactor = null,
+        int? StaffIdleMinutes = null,
+        int? StudentIdleMinutes = null);
 
     /// <summary>Designates (or, with a null id, clears) the head of one program.</summary>
     public record ProgramHeadRequest(Guid? UserId);
@@ -139,6 +141,13 @@ namespace SENGENSystem.Server.Features.SystemParameters
                     minLabTeachingCreditFactor = SystemSettings.MinLabTeachingCreditFactor,
                     maxLabTeachingCreditFactor = SystemSettings.MaxLabTeachingCreditFactor
                 },
+                idle = new
+                {
+                    staffMinutes = settings.StaffIdleMinutes,
+                    studentMinutes = settings.StudentIdleMinutes,
+                    minMinutes = SystemSettings.MinIdleMinutes,
+                    maxMinutes = SystemSettings.MaxIdleMinutes
+                },
                 programHeads = await LoadProgramHeadsAsync(db, ct),
                 timeSlots,
                 faculty,
@@ -182,6 +191,11 @@ namespace SENGENSystem.Server.Features.SystemParameters
                 errors["labTeachingCreditFactor"] =
                     [$"Must be between {SystemSettings.MinLabTeachingCreditFactor:0.##} and {SystemSettings.MaxLabTeachingCreditFactor:0.##}."];
             }
+            static bool BadIdle(int? minutes) =>
+                minutes is { } m && m != 0 && m is < SystemSettings.MinIdleMinutes or > SystemSettings.MaxIdleMinutes;
+            string[] idleRule = [$"Enter 0 for never, or {SystemSettings.MinIdleMinutes} to {SystemSettings.MaxIdleMinutes} minutes."];
+            if (BadIdle(request.StaffIdleMinutes)) errors["staffIdleMinutes"] = idleRule;
+            if (BadIdle(request.StudentIdleMinutes)) errors["studentIdleMinutes"] = idleRule;
             if (errors.Count > 0)
             {
                 return Results.ValidationProblem(errors);
@@ -220,6 +234,18 @@ namespace SENGENSystem.Server.Features.SystemParameters
             {
                 settings.InstitutionName = institutionName;
                 changes.Add($"institution name → “{institutionName}”");
+            }
+
+            static string Minutes(int m) => m == 0 ? "never" : $"{m} minutes";
+            if (request.StaffIdleMinutes is { } staffIdle && staffIdle != settings.StaffIdleMinutes)
+            {
+                changes.Add($"idle sign-out for staff {Minutes(settings.StaffIdleMinutes)} → {Minutes(staffIdle)}");
+                settings.StaffIdleMinutes = staffIdle;
+            }
+            if (request.StudentIdleMinutes is { } studentIdle && studentIdle != settings.StudentIdleMinutes)
+            {
+                changes.Add($"idle sign-out for students {Minutes(settings.StudentIdleMinutes)} → {Minutes(studentIdle)}");
+                settings.StudentIdleMinutes = studentIdle;
             }
 
             if (request.LabTeachingCreditFactor is { } lf)

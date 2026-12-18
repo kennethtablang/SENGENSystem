@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { getAuditTrail } from './api';
+import { exportAuditTrail, getAuditTrail } from './api';
+import { notifyError } from '../shell/notify';
 import { subscribeToReports } from '../reports/live';
 import { useServerTable } from '../shell/useServerTable';
 import { SortHeader, Pagination, TableSearch } from '../shell/tableControls';
@@ -58,6 +59,9 @@ function AuditTrailPage() {
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState(null);
     const [filter, setFilter] = useState('All');
+    const [from, setFrom] = useState('');
+    const [to, setTo] = useState('');
+    const [exporting, setExporting] = useState(false);
     const [search, setSearch] = useState('');
     const [appliedSearch, setAppliedSearch] = useState('');
 
@@ -71,6 +75,17 @@ function AuditTrailPage() {
         search: appliedSearch
     });
 
+    async function exportShown() {
+        setExporting(true);
+        try {
+            await exportAuditTrail({ action: filter, from, to, search: appliedSearch });
+        } catch (err) {
+            notifyError(err.message);
+        } finally {
+            setExporting(false);
+        }
+    }
+
     // Searching is a round trip now, so the box is debounced — one request when typing settles,
     // rather than one per keystroke.
     useEffect(() => {
@@ -82,9 +97,9 @@ function AuditTrailPage() {
     // having to re-subscribe every time the page, sort, or filter changes.
     const queryRef = useRef(null);
     useEffect(() => {
-        queryRef.current = { action: filter, ...table.query };
+        queryRef.current = { action: filter, from, to, ...table.query };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [filter, table.queryKey]);
+    }, [filter, from, to, table.queryKey]);
 
     async function load(isRefresh) {
         if (isRefresh) setRefreshing(true);
@@ -106,7 +121,7 @@ function AuditTrailPage() {
         let active = true;
         (async () => {
             try {
-                const data = await getAuditTrail({ action: filter, ...table.query });
+                const data = await getAuditTrail({ action: filter, from, to, ...table.query });
                 if (!active) return;
                 setEntries(data.entries);
                 setTotal(data.total);
@@ -119,7 +134,7 @@ function AuditTrailPage() {
         })();
         return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [filter, table.queryKey]);
+    }, [filter, from, to, table.queryKey]);
 
     // Live tail: every audited action on the server pushes a SignalR signal — new rows
     // appear without touching Refresh.
@@ -165,7 +180,7 @@ function AuditTrailPage() {
                     <LiveChip state={liveState} updatedAt={updatedAt} />
                     <TableSearch
                         value={search} onChange={setSearch}
-                        placeholder="Filter actor, detail, or IP…"
+                        placeholder="Name, student number, detail, or IP…"
                     />
                     <label className="audit-filter">
                         <span>Action</span>
@@ -175,6 +190,17 @@ function AuditTrailPage() {
                             ))}
                         </select>
                     </label>
+                    <label className="audit-filter">
+                        <span>From</span>
+                        <input type="date" value={from} max={to || undefined} onChange={e => setFrom(e.target.value)} />
+                    </label>
+                    <label className="audit-filter">
+                        <span>To</span>
+                        <input type="date" value={to} min={from || undefined} onChange={e => setTo(e.target.value)} />
+                    </label>
+                    <button className="btn btn-ghost" type="button" onClick={exportShown} disabled={exporting || table.total === 0}>
+                        {exporting ? 'Exporting…' : 'Export to Excel'}
+                    </button>
                     <button className="btn btn-ghost" type="button" onClick={() => load(true)} disabled={refreshing}>
                         {refreshing && <span className="spinner" aria-hidden="true" />}
                         {refreshing ? 'Refreshing…' : 'Refresh'}
@@ -188,7 +214,7 @@ function AuditTrailPage() {
                 <p className="audit-empty">Loading audit trail…</p>
             ) : table.total === 0 ? (
                 <p className="audit-empty">
-                    {search
+                    {search || from || to
                         ? 'No audit entries match your filter.'
                         : `No audit entries${filter === 'All' ? ' yet' : ' for this action'}.`}
                 </p>

@@ -30,7 +30,7 @@ namespace SENGENSystem.Server.Features.Clearance
         {
             var semester = await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.IsActive, ct);
             if (semester is null) return 0;
-            var period = await db.ClearancePeriods.AsNoTracking().FirstOrDefaultAsync(p => p.SemesterId == semester.Id, ct);
+            var periods = await ClearanceCommon.PeriodsAsync(db, semester.Id, ct);
             var baseUrl = clientBaseUrl.TrimEnd('/');
             var queued = 0;
 
@@ -42,7 +42,7 @@ namespace SENGENSystem.Server.Features.Clearance
                 return true;
             }
 
-            if (period is not null)
+            foreach (var period in periods)
             {
                 var daysLeft = period.CloseDate.DayNumber - today.DayNumber;
                 if (DaysBeforeClose.Contains(daysLeft) && today >= period.OpenDate)
@@ -56,11 +56,14 @@ namespace SENGENSystem.Server.Features.Clearance
                 }
             }
 
-            await RemindDueDeficienciesAsync(db, notifier, semester.Id, today, baseUrl, SendOnceAsync, ct);
+            await RemindDueDeficienciesAsync(db, notifier, today, baseUrl, SendOnceAsync, ct);
 
             if (queued > 0) await db.SaveChangesAsync(ct);
             return queued;
         }
+
+        /// <summary>Keeps one type's reminder from being taken for another's on the same day.</summary>
+        private static string Suffix(ClearancePeriod period) => period.ClearanceTypeId == ClearanceType.DefaultId ? string.Empty : $":{period.ClearanceTypeId:N}";
 
         private static string When(int daysLeft) => daysLeft switch
         {
@@ -121,7 +124,7 @@ namespace SENGENSystem.Server.Features.Clearance
                         $"<p>The clearance period closes {When(daysLeft)} ({period.CloseDate:MMMM d, yyyy}). " +
                         "Students left unsigned at closing are marked late.</p>" +
                         $"<p><a href=\"{EmailLayout.Escape(baseUrl)}/clearance/queue\">Open the signing queue</a></p>");
-                    await send($"clearance-office-closing:{w.OfficeId}:{s.UserId}:{today:yyyyMMdd}", s.User!.Email, s.User.FullName,
+                    await send($"clearance-office-closing:{w.OfficeId}:{s.UserId}:{today:yyyyMMdd}{Suffix(period)}", s.User!.Email, s.User.FullName,
                         $"Clearance closes {When(daysLeft)}: {w.Count} waiting", body);
                 }
             }
@@ -136,7 +139,7 @@ namespace SENGENSystem.Server.Features.Clearance
                     $"<h2>{requested} clearance request(s) to decide</h2>" +
                     $"<p>The clearance period closes {When(daysLeft)} ({period.CloseDate:MMMM d, yyyy}).</p>" +
                     $"<p><a href=\"{EmailLayout.Escape(baseUrl)}/clearance/requests\">Open clearance requests</a></p>");
-                await send($"clearance-requests-closing:{head.Id}:{today:yyyyMMdd}", head.Email, head.FullName,
+                await send($"clearance-requests-closing:{head.Id}:{today:yyyyMMdd}{Suffix(period)}", head.Email, head.FullName,
                     $"Clearance closes {When(daysLeft)}: {requested} request(s) to decide", body);
             }
         }
@@ -179,14 +182,14 @@ namespace SENGENSystem.Server.Features.Clearance
             }
         }
 
-        private static async Task RemindDueDeficienciesAsync(AppDbContext db, Notifier notifier, Guid semesterId, DateOnly today,
+        private static async Task RemindDueDeficienciesAsync(AppDbContext db, Notifier notifier, DateOnly today,
             string baseUrl, Func<string, string, string, string, string, Task<bool>> send, CancellationToken ct)
         {
             var tomorrow = today.AddDays(1);
             var due = await db.Deficiencies.AsNoTracking()
                 .Include(d => d.Office)
                 .Include(d => d.StudentRegistration).ThenInclude(r => r!.User)
-                .Where(d => d.SemesterId == semesterId && d.Status == DeficiencyStatus.Open && d.DueDate == tomorrow)
+                .Where(d => d.Status == DeficiencyStatus.Open && d.DueDate == tomorrow)
                 .ToListAsync(ct);
             foreach (var d in due)
             {

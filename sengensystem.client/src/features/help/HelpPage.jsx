@@ -43,10 +43,35 @@ const steps = [
     }
 ];
 
+/* The two subsystems beside enrollment, each in the order the student meets it. */
+const subsystems = [
+    {
+        title: 'OJT monitoring',
+        sub: 'For students enrolled in an OJT subject.',
+        steps: [
+            'Enter your agency’s details under My OJT and submit them. The Academic Head confirms or returns them.',
+            'The Academic Head generates the MOA. Pick it up at the admin office and have your agency sign it. If your agency uses its own MOA and terms, upload them under My OJT first. The school must accept the terms; then the agency and the school sign, and you upload the signed copy.',
+            'Once the Academic Head marks you ready, time in and time out each duty day, write the day’s journal, and submit the day for review.',
+            'Approved hours add up until you reach the required total. An OJT not finished this term stays open next term.'
+        ]
+    },
+    {
+        title: 'Student clearance',
+        sub: 'While the clearance period is open.',
+        steps: [
+            'Request your clearance under My clearance. The Academic Head approves or declines it.',
+            'Request each office’s signature in order, starting with the Cashier. The page shows your number in the queue.',
+            'If an office puts you on hold, the page says what is missing. Settle it, upload the proof if you have one, and request the signature again.',
+            'After the School Admin’s final approval, download your certificate. Anyone can check it with its QR code.',
+            'Finish the clearance before the next term. With an unfinished clearance you cannot activate or enlist, unless the Academic Head allows it for that term. You can still finish it after the period closes.'
+        ]
+    }
+];
+
 const roles = [
     {
         name: 'Student',
-        text: 'Registers, tracks document requirements, enlists in published sections, and views their weekly schedule.'
+        text: 'Registers, tracks document requirements, enlists in published sections, and views their weekly schedule. Records their OJT and requests their clearance.'
     },
     {
         name: 'Faculty Member',
@@ -62,7 +87,11 @@ const roles = [
     },
     {
         name: 'Academic Head',
-        text: 'Maintains curricula and class sections, allocates faculty load, and generates and refines the class schedule.'
+        text: 'Maintains curricula and class sections, allocates faculty load, and generates and refines the class schedule. Reviews OJT students, decides clearance requests, and downloads the backups of uploaded files.'
+    },
+    {
+        name: 'Cashier',
+        text: 'Signs first on every student clearance: checks balances, posts deficiencies, and records promissory notes.'
     },
     {
         name: 'School Admin',
@@ -71,6 +100,18 @@ const roles = [
 ];
 
 const faqs = [
+    {
+        q: 'My agency has its own MOA. Do we still sign the school’s?',
+        a: 'No, but the school must accept the agency’s terms first. Once the agency’s details are confirmed, upload the terms under My OJT. After they are accepted, have the agency’s own MOA signed by both sides and upload it: one PDF from a scanner, or a clear photo of every page. The Academic Head checks it, then accepts it or tells you what to correct.'
+    },
+    {
+        q: 'I timed in or out by mistake. Can I fix it?',
+        a: 'Yes. You can undo it right after, or correct the time with a reason until the day is submitted. Corrections stay visible to the Academic Head.'
+    },
+    {
+        q: 'The clearance period closed and mine is not finished. What now?',
+        a: 'It stays open and is marked late. Keep requesting the remaining signatures, even after the next term starts.'
+    },
     {
         q: 'I’m a new student — do I need an account to register?',
         a: 'No. The digital Student Information Sheet is open to everyone; submitting it issues your student number and starts your document checklist. If you later create an account, you can link it to your registration using your student number and date of birth to follow your progress here.'
@@ -139,6 +180,22 @@ function HelpPage() {
                         </li>
                     ))}
                 </ol>
+            </section>
+
+            <section className="help-section rise rise-2">
+                <h3>OJT and clearance</h3>
+                <p className="help-section-sub">What to do, in order.</p>
+                <div className="help-roles">
+                    {subsystems.map(s => (
+                        <div className="card help-role" key={s.title}>
+                            <span className="chip chip-blue">{s.title}</span>
+                            <p>{s.sub}</p>
+                            <ol className="help-substeps">
+                                {s.steps.map(step => <li key={step}>{step}</li>)}
+                            </ol>
+                        </div>
+                    ))}
+                </div>
             </section>
 
             <section className="help-section rise rise-2">

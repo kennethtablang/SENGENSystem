@@ -13,7 +13,7 @@ namespace SENGENSystem.Server.Features.Clearance
     public record OverviewCertificateDto(Guid Id, string ReferenceNo, string? IssuedAtUtc, bool Revoked, string? RevokeReason);
 
     public record OverviewRowDto(
-        Guid Id, string StudentNumber, string Name, string Program, string Status, bool IsLate, int Signed, int Total,
+        Guid Id, string StudentNumber, string Name, string Program, string? Type, string Status, bool IsLate, int Signed, int Total,
         string? CurrentOffice, string? CurrentStatus, List<OverviewDeficiencyDto> OpenDeficiencies,
         List<OverviewItemDto> Items, OverviewCertificateDto? Certificate);
 
@@ -34,7 +34,7 @@ namespace SENGENSystem.Server.Features.Clearance
             return app;
         }
 
-        private sealed record Overview(Semester? Semester, ClearancePeriod? Period, List<OverviewRowDto> Rows, List<Domain.Clearance> Clearances,
+        private sealed record Overview(Semester? Semester, List<ClearancePeriod> Periods, List<OverviewRowDto> Rows, List<Domain.Clearance> Clearances,
             List<Deficiency> OpenDeficiencies);
 
         /// <summary>The chosen term (or the active one), its clearances, filtered.</summary>
@@ -43,14 +43,16 @@ namespace SENGENSystem.Server.Features.Clearance
             var semester = semesterId is { } id
                 ? await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct)
                 : await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.IsActive, ct);
-            if (semester is null) return new Overview(null, null, [], [], []);
+            if (semester is null) return new Overview(null, [], [], [], []);
 
-            var period = await ClearanceCommon.PeriodAsync(db, semester.Id, ct);
+            var periods = await ClearanceCommon.PeriodsAsync(db, semester.Id, ct);
+            var periodIds = periods.Select(p => p.Id).ToList();
+            var closes = periods.ToDictionary(p => p.Id, p => p.CloseDate);
             var today = ClearanceCommon.Today;
-            var clearances = period is null ? [] : await db.Clearances.AsNoTracking()
+            var clearances = periods.Count == 0 ? [] : await db.Clearances.AsNoTracking()
                 .Include(c => c.StudentRegistration)
                 .Include(c => c.Items).ThenInclude(i => i.Office)
-                .Where(c => c.PeriodId == period.Id)
+                .Where(c => periodIds.Contains(c.PeriodId))
                 .AsSplitQuery()
                 .ToListAsync(ct);
             var clearanceIds = clearances.Select(c => c.Id).ToList();
@@ -71,8 +73,9 @@ namespace SENGENSystem.Server.Features.Clearance
                     reg.OfficialStudentNumber ?? reg.StudentNumber,
                     $"{reg.LastName}, {reg.FirstName}",
                     reg.Program.ToString(),
+                    ClearanceCommon.TypeLabel(periods, c.PeriodId),
                     c.Status.ToString(),
-                    c.Status != ClearanceStatus.FullyCleared && today > period!.CloseDate,
+                    c.Status != ClearanceStatus.FullyCleared && today > closes[c.PeriodId],
                     c.Items.Count(i => i.IsDone),
                     c.Items.Count,
                     c.Status == ClearanceStatus.Open ? next?.Office?.Name : null,
@@ -88,10 +91,10 @@ namespace SENGENSystem.Server.Features.Clearance
                 || (status == "Late" && r.IsLate) || (status == "WithDeficiencies" && r.OpenDeficiencies.Count > 0))
             .Where(r => term.Length == 0 || r.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
                 || r.StudentNumber.Contains(term, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(r => r.Name)
+            .OrderBy(r => r.Name).ThenBy(r => r.Type)
             .ToList();
 
-            return new Overview(semester, period, rows, clearances, open);
+            return new Overview(semester, periods, rows, clearances, open);
         }
 
         // GET /api/clearance/staff/overview?semesterId=&status=&q=
@@ -119,7 +122,7 @@ namespace SENGENSystem.Server.Features.Clearance
                 semester = o.Semester.Name,
                 isActiveTerm = o.Semester.IsActive,
                 semesters,
-                periodSet = o.Period is not null,
+                periodSet = o.Periods.Count > 0,
                 counts = new
                 {
                     requested = o.Clearances.Count(c => c.Status == ClearanceStatus.Requested),
@@ -148,7 +151,7 @@ namespace SENGENSystem.Server.Features.Clearance
 
             using var book = new XLWorkbook();
             var sheet = book.AddWorksheet("Clearances");
-            string[] head = ["Student no.", "Name", "Program", "Status", "Late", "Signed", "Now at", "Open deficiencies", "Certificate"];
+            string[] head = ["Student no.", "Name", "Program", "Status", "Late", "Signed", "Now at", "Open deficiencies", "Certificate", "Clearance"];
             for (var i = 0; i < head.Length; i++) sheet.Cell(1, i + 1).Value = head[i];
             var r = 2;
             foreach (var row in o.Rows)
@@ -163,6 +166,7 @@ namespace SENGENSystem.Server.Features.Clearance
                 sheet.Cell(r, 8).Value = string.Join("; ", row.OpenDeficiencies.Select(d =>
                     $"{d.Office}: {d.Category}{(d.Amount is { } a ? $" (PHP {a:N2})" : "")}"));
                 sheet.Cell(r, 9).Value = row.Certificate is null ? "" : row.Certificate.Revoked ? $"{row.Certificate.ReferenceNo} (revoked)" : row.Certificate.ReferenceNo;
+                sheet.Cell(r, 10).Value = row.Type ?? o.Periods[0].ClearanceType!.Name;
                 r++;
             }
             Style(sheet, head.Length);
@@ -171,7 +175,8 @@ namespace SENGENSystem.Server.Features.Clearance
             summary.Cell(1, 1).Value = "Term";
             summary.Cell(1, 2).Value = o.Semester.Name;
             summary.Cell(2, 1).Value = "Clearance period";
-            summary.Cell(2, 2).Value = o.Period is null ? "Not set" : $"{o.Period.OpenDate:MMM d, yyyy} – {o.Period.CloseDate:MMM d, yyyy}";
+            summary.Cell(2, 2).Value = o.Periods.Count == 0 ? "Not set" : string.Join("; ", o.Periods.Select(p =>
+                $"{(o.Periods.Count > 1 ? $"{p.ClearanceType!.Name}: " : "")}{p.OpenDate:MMM d, yyyy} – {p.CloseDate:MMM d, yyyy}"));
             summary.Cell(3, 1).Value = "Average days to clear";
             summary.Cell(3, 2).Value = AverageDaysToClear(o.Clearances)?.ToString("0.0") ?? "—";
             summary.Cell(5, 1).Value = "Waiting at office";

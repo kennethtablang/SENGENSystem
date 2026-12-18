@@ -49,9 +49,38 @@ namespace SENGENSystem.Server.Features.Clearance
         public static async Task<bool> ActsForAsync(AppDbContext db, Guid userId, Guid officeId, CancellationToken ct) =>
             (await OfficesForAsync(db, userId, ct)).Any(o => o.Id == officeId);
 
-        /// <summary>The semester's clearance period (CLR-01), or null.</summary>
-        public static Task<ClearancePeriod?> PeriodAsync(AppDbContext db, Guid semesterId, CancellationToken ct) =>
-            db.ClearancePeriods.AsNoTracking().FirstOrDefaultAsync(p => p.SemesterId == semesterId, ct);
+        /// <summary>The term's periods, one per clearance type: the semester clearance first, then by name.</summary>
+        public static async Task<List<ClearancePeriod>> PeriodsAsync(AppDbContext db, Guid semesterId, CancellationToken ct) =>
+            (await db.ClearancePeriods.AsNoTracking().Include(p => p.ClearanceType).Include(p => p.Semester).Where(p => p.SemesterId == semesterId).ToListAsync(ct))
+                .OrderBy(p => p.ClearanceTypeId == ClearanceType.DefaultId ? 0 : 1).ThenBy(p => p.ClearanceType!.Name).ToList();
+
+        /// <summary>
+        /// The term's periods, then those of earlier terms that still have unfinished clearances. A
+        /// clearance left unsigned stays open (BR-C7), so it must not vanish when the next term starts.
+        /// </summary>
+        public static async Task<List<ClearancePeriod>> WorkingPeriodsAsync(AppDbContext db, Guid semesterId, CancellationToken ct)
+        {
+            var earlier = await db.ClearancePeriods.AsNoTracking().Include(p => p.ClearanceType).Include(p => p.Semester)
+                .Where(p => p.SemesterId != semesterId && db.Clearances.Any(c => c.PeriodId == p.Id
+                    && (c.Status == ClearanceStatus.Open || c.Status == ClearanceStatus.Requested)))
+                .OrderByDescending(p => p.CloseDate).ToListAsync(ct);
+            return [.. await PeriodsAsync(db, semesterId, ct), .. earlier];
+        }
+
+        /// <summary>
+        /// What sets a clearance apart from the term's usual one: its type when the term has several,
+        /// and its term when that is not the active one. Null for the usual one, so a school with only
+        /// the semester clearance never sees the word "type".
+        /// </summary>
+        public static string? TypeLabel(IReadOnlyCollection<ClearancePeriod> periods, Guid periodId)
+        {
+            if (periods.FirstOrDefault(p => p.Id == periodId) is not { } period) return null;
+            var earlier = period.Semester is { IsActive: false };
+            var several = periods.Count(p => p.SemesterId == period.SemesterId) > 1;
+            var type = several || (earlier && period.ClearanceTypeId != ClearanceType.DefaultId) ? period.ClearanceType?.Name : null;
+            var term = earlier ? period.Semester!.Name : null;
+            return type is null ? term : term is null ? type : $"{type}, {term}";
+        }
 
         /// <summary>Open = not yet settled. Proof waiting to be checked still counts as open (BR-C3).</summary>
         public static IQueryable<Deficiency> OpenDeficiencies(AppDbContext db, Guid registrationId, Guid semesterId) =>
@@ -86,12 +115,26 @@ namespace SENGENSystem.Server.Features.Clearance
         /// </summary>
         public static async Task<int> NextQueueNoAsync(AppDbContext db, Guid officeId, Guid periodId, CancellationToken ct)
         {
-            var max = await db.SigningRequests.Where(r => r.OfficeId == officeId && r.PeriodId == periodId)
+            // Numbered across the term's clearance types: an office has one line, whatever it signs.
+            var semesterId = await db.ClearancePeriods.Where(p => p.Id == periodId).Select(p => p.SemesterId).SingleAsync(ct);
+            var max = await db.SigningRequests
+                .Where(r => r.OfficeId == officeId && db.ClearancePeriods.Any(p => p.Id == r.PeriodId && p.SemesterId == semesterId))
                 .Select(r => (int?)r.QueueNo).MaxAsync(ct) ?? 0;
             var staged = db.ChangeTracker.Entries<SigningRequest>()
                 .Where(e => e.State == EntityState.Added && e.Entity.OfficeId == officeId && e.Entity.PeriodId == periodId)
                 .Select(e => e.Entity.QueueNo).DefaultIfEmpty(0).Max();
             return Math.Max(max, staged) + 1;
+        }
+
+        /// <summary>Offices students must pass that nobody can sign for today: everyone stops there.</summary>
+        public static Task<List<string>> OfficesWithoutSignatoryAsync(AppDbContext db, CancellationToken ct)
+        {
+            var today = Today;
+            return db.ClearanceOffices.AsNoTracking()
+                .Where(o => o.IsActive && db.ClearanceTypeOffices.Any(l => l.OfficeId == o.Id && l.ClearanceType!.IsActive)
+                    && !db.ClearanceSignatories.Any(s => s.OfficeId == o.Id && s.User!.IsActive
+                        && (s.ValidFrom == null || s.ValidFrom <= today) && (s.ValidTo == null || s.ValidTo >= today)))
+                .OrderBy(o => o.SignOrder).Select(o => o.Name).ToListAsync(ct);
         }
 
         public static string StudentEmail(StudentRegistration r) =>
@@ -105,12 +148,18 @@ namespace SENGENSystem.Server.Features.Clearance
         public static async Task OpenAsync(AppDbContext db, IReadOnlyCollection<Domain.Clearance> clearances, Guid semesterId, Guid actorId, CancellationToken ct)
         {
             var offices = await db.ClearanceOffices.AsNoTracking().Where(o => o.IsActive).OrderBy(o => o.SignOrder).ToListAsync(ct);
+            var periodIds = clearances.Select(c => c.PeriodId).Distinct().ToList();
+            var signs = (await db.ClearancePeriods.Where(p => periodIds.Contains(p.Id))
+                .SelectMany(p => p.ClearanceType!.Offices, (p, o) => new { p.Id, o.OfficeId }).ToListAsync(ct)).ToLookup(x => x.Id, x => x.OfficeId);
             foreach (var clearance in clearances)
             {
-                foreach (var office in offices)
+                // Numbered within this clearance, so a type with three offices reads 1, 2, 3.
+                var order = 0;
+                foreach (var office in offices.Where(o => signs[clearance.PeriodId].Contains(o.Id)))
                 {
+                    order++;
                     if (clearance.Items.Any(i => i.OfficeId == office.Id)) continue;
-                    var item = new ClearanceItem { ClearanceId = clearance.Id, OfficeId = office.Id, SignOrder = office.SignOrder };
+                    var item = new ClearanceItem { ClearanceId = clearance.Id, OfficeId = office.Id, SignOrder = order };
                     clearance.Items.Add(item);
                     db.ClearanceItems.Add(item);
                 }
@@ -161,8 +210,7 @@ namespace SENGENSystem.Server.Features.Clearance
             var office = await db.ClearanceOffices.AsNoTracking().FirstOrDefaultAsync(o => o.Kind == ClearanceOfficeKind.AcademicHead && o.IsActive, ct);
             if (office is null) return;
 
-            var ojts = (await OjtCommon.SummariesAsync(db, o => o.SemesterId == semesterId && enrolled.Contains(o.StudentRegistrationId), ct))
-                .ToDictionary(o => o.StudentRegistrationId);
+            var ojts = await OjtCommon.OneEachAsync(db, enrolled, ct);
             var caps = await db.OjtRequirements.AsNoTracking().Where(r => r.SemesterId == semesterId)
                 .ToDictionaryAsync(r => r.Program, r => r.MaxHoursPerDay, ct);
             var posted = (await db.Deficiencies.Where(d => enrolled.Contains(d.StudentRegistrationId) && d.SemesterId == semesterId
@@ -201,10 +249,10 @@ namespace SENGENSystem.Server.Features.Clearance
             }
         }
 
-        /// <summary>Settles the OJT deficiency for a completed OJT. Returns how many were resolved.</summary>
-        public static async Task<int> ResolveOjtDeficienciesAsync(AppDbContext db, Guid registrationId, Guid semesterId, Guid? actorId, CancellationToken ct)
+        /// <summary>Settles the OJT deficiencies of a completed OJT, in every term it ran through. Returns how many were resolved.</summary>
+        public static async Task<int> ResolveOjtDeficienciesAsync(AppDbContext db, Guid registrationId, Guid? actorId, CancellationToken ct)
         {
-            var rows = await db.Deficiencies.Where(d => d.StudentRegistrationId == registrationId && d.SemesterId == semesterId
+            var rows = await db.Deficiencies.Where(d => d.StudentRegistrationId == registrationId
                 && d.Source == DeficiencySource.Ojt && (d.Status == DeficiencyStatus.Open || d.Status == DeficiencyStatus.ProofSubmitted))
                 .ToListAsync(ct);
             foreach (var d in rows)

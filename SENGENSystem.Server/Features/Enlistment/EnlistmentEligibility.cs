@@ -70,6 +70,13 @@ namespace SENGENSystem.Server.Features.Enlistment
                 }
             }
 
+            // An unfinished clearance from an earlier term, unless the Academic Head allowed this one.
+            if (await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.IsActive, cancellationToken) is { } term
+                && await Clearance.ClearanceHolds.BlockerForStudentAsync(db, term, registration.Id, cancellationToken) is { } clearanceBlock)
+            {
+                blockers.Add(clearanceBlock);
+            }
+
             return new EligibilityResult(registration, blockers);
         }
     }

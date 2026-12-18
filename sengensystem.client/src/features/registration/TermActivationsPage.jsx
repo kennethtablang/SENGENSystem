@@ -140,11 +140,14 @@ function TermActivationsPage() {
                                     </td>
                                     <td>{a.semesterName}</td>
                                     <td className="reg-when">{formatPHT(a.requestedAtUtc)}</td>
-                                    <td><span className={statusChip[a.status] || 'chip chip-muted'}>{a.status}</span></td>
+                                    <td>
+                                        <span className={statusChip[a.status] || 'chip chip-muted'}>{a.status}</span>
+                                        {a.clearanceBlock && <span className="reg-when reg-wrap">{a.clearanceBlock}</span>}
+                                    </td>
                                     <td className="reg-actions">
                                         {a.status === 'Pending' && (
                                             <>
-                                                <button className="btn btn-primary btn-sm" disabled={busyId === a.id}
+                                                <button className="btn btn-primary btn-sm" disabled={busyId === a.id || Boolean(a.clearanceBlock)}
                                                     onClick={() => act(a.id, true)}>
                                                     Approve
                                                 </button>

@@ -106,6 +106,36 @@ namespace SENGENSystem.Server.Domain
     }
 
     /// <summary>
+    /// A kind of clearance, such as the semester clearance or one for graduating students (CLR-02).
+    /// Each has its own period in a term and its own offices; a student has one per type and term (BR-C7).
+    /// </summary>
+    public class ClearanceType
+    {
+        /// <summary>The semester clearance every school starts with.</summary>
+        public static readonly Guid DefaultId = new("c1ea0000-0000-4000-8000-000000000001");
+
+        public Guid Id { get; set; } = Guid.NewGuid();
+
+        public string Name { get; set; } = string.Empty;
+
+        public bool IsActive { get; set; } = true;
+
+        public ICollection<ClearanceTypeOffice> Offices { get; set; } = new List<ClearanceTypeOffice>();
+    }
+
+    /// <summary>An office that signs a type of clearance. The order comes from the office itself.</summary>
+    public class ClearanceTypeOffice
+    {
+        public Guid ClearanceTypeId { get; set; }
+
+        public ClearanceType? ClearanceType { get; set; }
+
+        public Guid OfficeId { get; set; }
+
+        public ClearanceOffice? Office { get; set; }
+    }
+
+    /// <summary>
     /// A user assigned to act for an office (CLR-02). A dated row with <see cref="IsSubstitute"/>
     /// covers leave (CLR-09). No dates means "always".
     /// </summary>
@@ -133,7 +163,7 @@ namespace SENGENSystem.Server.Domain
             (ValidFrom is null || ValidFrom <= day) && (ValidTo is null || ValidTo >= day);
     }
 
-    /// <summary>The one clearance window of a semester (CLR-01).</summary>
+    /// <summary>The one window of a clearance type in a semester (CLR-01).</summary>
     public class ClearancePeriod
     {
         public Guid Id { get; set; } = Guid.NewGuid();
@@ -141,6 +171,10 @@ namespace SENGENSystem.Server.Domain
         public Guid SemesterId { get; set; }
 
         public Semester? Semester { get; set; }
+
+        public Guid ClearanceTypeId { get; set; } = ClearanceType.DefaultId;
+
+        public ClearanceType? ClearanceType { get; set; }
 
         public DateOnly OpenDate { get; set; }
 
@@ -151,7 +185,7 @@ namespace SENGENSystem.Server.Domain
         public bool IsOpenOn(DateOnly day) => OpenDate <= day && day <= CloseDate;
     }
 
-    /// <summary>A student's clearance for one period (BR-C7: one per term).</summary>
+    /// <summary>A student's clearance for one period, so one per type and term (BR-C7).</summary>
     public class Clearance
     {
         public Guid Id { get; set; } = Guid.NewGuid();
@@ -348,6 +382,30 @@ namespace SENGENSystem.Server.Domain
         public string? RevokeReason { get; set; }
 
         public Guid? RevokedByUserId { get; set; }
+    }
+
+    /// <summary>
+    /// The Academic Head let a student into a term although an earlier term's clearance is unfinished.
+    /// It covers that one term: the clearance still has to be finished before the next.
+    /// </summary>
+    public class ClearanceOverride
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+
+        public Guid StudentRegistrationId { get; set; }
+
+        public StudentRegistration? StudentRegistration { get; set; }
+
+        /// <summary>The term the student may enter.</summary>
+        public Guid SemesterId { get; set; }
+
+        public string Reason { get; set; } = string.Empty;
+
+        public Guid GrantedByUserId { get; set; }
+
+        public string GrantedByName { get; set; } = string.Empty;
+
+        public DateTime GrantedAtUtc { get; set; } = DateTime.UtcNow;
     }
 
     /// <summary>A reusable hold note an office saved, e.g. a list of missing documents (CLR-30).</summary>

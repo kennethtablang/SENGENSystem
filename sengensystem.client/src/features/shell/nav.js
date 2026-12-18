@@ -373,6 +373,15 @@ export const navGroups = [
                 roles: ['AcademicHead'],
                 hideFor: ['SchoolAdmin'],
                 desc: 'Required OJT hours and the daily limit for each program, and which subjects are OJT subjects.'
+            },
+            {
+                to: '/file-backups',
+                label: 'File backups',
+                icon: 'file',
+                roles: ['AcademicHead'],
+                hideFor: ['SchoolAdmin'],
+                badge: 'fileBackups',
+                desc: 'Download finished OJT and clearance files as a ZIP, by day, week, or month, and free the system’s storage.'
             }
         ]
     },
@@ -393,7 +402,7 @@ export const navGroups = [
                 icon: 'check',
                 roles: ['AcademicHead'],
                 badge: 'clearanceRequests',
-                desc: 'Approve or decline students’ clearance requests, which opens clearance on their accounts.'
+                desc: 'Approve or decline clearance requests, and allow students with an unfinished clearance to enroll.'
             },
             {
                 to: '/clearance/queue',

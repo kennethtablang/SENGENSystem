@@ -180,7 +180,7 @@ function Queue({ office, onChanged }) {
                                     )}</td>
                                 )}
                                 <td data-label="No."><span className="sx-queue-no">{r.queueNo}</span></td>
-                                <td data-label="Student"><strong>{r.name}</strong><span className="reg-when">{r.studentNumber} · {r.program}</span></td>
+                                <td data-label="Student"><strong>{r.name}</strong><span className="reg-when">{r.studentNumber} · {r.program}{r.type && ` · ${r.type}`}</span></td>
                                 <td data-label="Asked">{fmtWhen(r.requestedAtUtc)}</td>
                                 <td data-label="Deficiencies">
                                     {r.officeDeficiencies > 0 && <span className="chip chip-danger">{r.officeDeficiencies} here</span>}
@@ -289,7 +289,7 @@ function SigningDrawer({ requestId, office, onClose, onDone }) {
     }
 
     return (
-        <Drawer title={`No. ${data.queueNo} · ${s.name}`} subtitle={`${s.studentNumber} · ${s.program} · Year ${s.yearLevel} · ${data.office.name}`} onClose={release}>
+        <Drawer title={`No. ${data.queueNo} · ${s.name}`} subtitle={`${s.studentNumber} · ${s.program} · Year ${s.yearLevel} · ${data.office.name}${data.type ? ` · ${data.type}` : ''}`} onClose={release}>
             <h3>Clearance so far</h3>
             <ol className="sx-steps">
                 {data.progress.map(p => (
@@ -541,6 +541,7 @@ function Deficiencies({ office, onChanged }) {
                                 <td data-label="Student"><strong>{d.student?.name}</strong><span className="reg-when">{d.student?.studentNumber}</span></td>
                                 <td data-label="Deficiency">
                                     <strong>{d.category}</strong>
+                                    {d.term && <span className="reg-when">{d.term}</span>}
                                     <span className="reg-when sx-wrap">{d.details}</span>
                                     {d.proofNote && <span className="reg-when sx-wrap">Student: {d.proofNote}</span>}
                                     {pn && <span className="reg-when sx-wrap">Promissory note: {money(pn.amount)} due {fmtDate(pn.dueDate)} ({pn.approvedBy})</span>}

@@ -43,7 +43,8 @@ namespace SENGENSystem.Server.Features.Ojt
             // Only the days still in the student's hands, at an agency they are at or left.
             var open = db.DutyDays.Where(d => (d.Status == DutyDayStatus.Open || d.Status == DutyDayStatus.Returned)
                 && d.Punches.Any()
-                && d.Placement!.StudentOjt!.SemesterId == semester.Id
+                // An earlier term's OJT goes on while the student is still at the agency.
+                && (d.Placement!.StudentOjt!.SemesterId == semester.Id || d.Placement.Status == PlacementStatus.Ready)
                 && d.Placement.StudentOjt.Status != OjtStatus.Completed);
             var days = await OjtCommon.DayTimesAsync(db, open, ct);
             var students = await db.StudentOjts.AsNoTracking()
@@ -99,27 +100,30 @@ namespace SENGENSystem.Server.Features.Ojt
                 }
             }
 
-            await RemindAcademicHeadsAsync(db, notifier, semester.Id, waitedSince, week, baseUrl, SendOnceAsync, ct);
+            await RemindAcademicHeadsAsync(db, notifier, waitedSince, week, baseUrl, SendOnceAsync, ct);
 
             if (queued > 0) await db.SaveChangesAsync(ct);
             return queued;
         }
 
-        private static async Task RemindAcademicHeadsAsync(AppDbContext db, Notifier notifier, Guid semesterId, DateTime waitedSince,
+        private static async Task RemindAcademicHeadsAsync(AppDbContext db, Notifier notifier, DateTime waitedSince,
             string week, string baseUrl, Func<string, string, string, string, string, Task<bool>> send, CancellationToken ct)
         {
-            var placements = db.OjtPlacements.AsNoTracking().Where(p => p.StudentOjt!.SemesterId == semesterId);
-            var days = await db.DutyDays.CountAsync(d => d.Status == DutyDayStatus.Submitted && d.SubmittedAtUtc < waitedSince
-                && d.Placement!.StudentOjt!.SemesterId == semesterId, ct);
+            var placements = db.OjtPlacements.AsNoTracking();
+            var days = await db.DutyDays.CountAsync(d => d.Status == DutyDayStatus.Submitted && d.SubmittedAtUtc < waitedSince, ct);
             var agencies = await placements.CountAsync(p => p.Status == PlacementStatus.Preparing
                 && p.EstablishmentStatus == EstablishmentReview.Submitted && p.EstablishmentSubmittedAtUtc < waitedSince, ct);
             var ends = await placements.CountAsync(p => (p.Status == PlacementStatus.Preparing || p.Status == PlacementStatus.Ready)
                 && p.TerminationRequestedAtUtc < waitedSince && p.TerminationRequestRemarks == null, ct);
 
+            var moas = await placements.CountAsync(p => p.Status == PlacementStatus.Preparing && (p.MoaStatus == MoaStatus.AgencySubmitted || p.MoaStatus == MoaStatus.AgencyTermsSubmitted)
+                && !p.Documents.Any(d => (d.Type == OjtDocumentType.AgencyMoa || d.Type == OjtDocumentType.AgencyTerms) && d.UploadedAtUtc >= waitedSince), ct);
+
             string[] waiting =
             [
                 .. days > 0 ? [$"{days} duty day{(days == 1 ? string.Empty : "s")} to review"] : Array.Empty<string>(),
                 .. agencies > 0 ? [$"{agencies} agency detail{(agencies == 1 ? string.Empty : "s")} to confirm"] : Array.Empty<string>(),
+                .. moas > 0 ? [$"{moas} agency MOA{(moas == 1 ? string.Empty : "s")} to check"] : Array.Empty<string>(),
                 .. ends > 0 ? [$"{ends} request{(ends == 1 ? string.Empty : "s")} to end a placement"] : Array.Empty<string>()
             ];
             if (waiting.Length == 0) return;

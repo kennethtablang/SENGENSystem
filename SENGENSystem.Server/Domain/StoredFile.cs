@@ -28,5 +28,8 @@ namespace SENGENSystem.Server.Domain
         /// every view of one is written to the audit trail (NFR-11).
         /// </summary>
         public bool IsSensitive { get; set; }
+
+        /// <summary>When the content was removed after it was downloaded in a backup. The row stays, so its record does.</summary>
+        public DateTime? ArchivedAtUtc { get; set; }
     }
 }

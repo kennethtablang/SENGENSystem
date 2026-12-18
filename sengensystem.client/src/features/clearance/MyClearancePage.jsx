@@ -17,20 +17,21 @@ export default function MyClearancePage() {
     const [busy, setBusy] = useState(false);
     const [proofFor, setProofFor] = useState(null);
     const [reload, setReload] = useState(0);
+    const [period, setPeriod] = useState(null); // null: the server picks the clearance in progress
     const refresh = useCallback(() => setReload(v => v + 1), []);
 
     useEffect(() => {
         let active = true;
         (async () => {
             try {
-                const result = await getMyClearance();
+                const result = await getMyClearance(period);
                 if (active) { setData(result); setError(null); }
             } catch (err) {
                 if (active) setError(err.message);
             }
         })();
         return () => { active = false; };
-    }, [reload]);
+    }, [reload, period]);
 
     // NFR-14: while the student is in a queue, keep the number and "ahead" count fresh.
     const inQueue = (data?.clearance?.items ?? []).some(i => i.status === 'Waiting' || i.status === 'BeingChecked');
@@ -58,16 +59,18 @@ export default function MyClearancePage() {
 
     const c = data.clearance;
     const items = c?.items ?? [];
+    const severalTypes = data.types.length > 1;
+    const typeName = data.types.find(t => t.periodId === data.periodId)?.name ?? '';
     const signed = items.filter(i => i.status === 'Signed' || i.status === 'Waived').length;
     const openDeficiencies = data.deficiencies.filter(d => d.status === 'Open' || d.status === 'ProofSubmitted');
 
     async function request() {
         const ok = await confirmAction({
-            title: 'Request clearance?',
+            title: severalTypes ? `Request ${typeName}?` : 'Request clearance?',
             message: 'The Academic Head approves the request. Then you ask each office to sign, in order.',
             confirmLabel: 'Request clearance'
         });
-        if (ok) run(requestClearance);
+        if (ok) run(() => requestClearance(data.typeId, data.isLateRequest ? data.periodId : null));
     }
 
     return (
@@ -83,7 +86,18 @@ export default function MyClearancePage() {
                 {c && <StatusChip status={c.status} />}
             </header>
 
-            {c?.isLate && <div className="sx-note is-danger">The clearance period has closed and your clearance is not complete. It is marked late.</div>}
+            {data.enrollmentBlock && <div className="sx-note is-danger">{data.enrollmentBlock}</div>}
+
+            {severalTypes && (
+                <div className="sx-tabs" role="tablist" aria-label="Clearance">
+                    {data.types.map(t => (
+                        <button key={t.periodId} type="button" role="tab" aria-selected={t.periodId === data.periodId}
+                            className="sx-tab" onClick={() => setPeriod(t.periodId)}>{t.term ? `${t.name}, ${t.term}` : t.name}</button>
+                    ))}
+                </div>
+            )}
+
+            {c?.isLate && <div className="sx-note is-danger">The clearance period has closed and your clearance is not complete. It is marked late, but you can still finish it.</div>}
 
             {data.certificate && (
                 <section className={`card sx-card`}>
@@ -105,8 +119,9 @@ export default function MyClearancePage() {
 
             {(!c || c.status === 'Declined') && (
                 <section className="card sx-card">
-                    <h3>{c?.status === 'Declined' ? 'Your request was declined' : 'Request clearance'}</h3>
+                    <h3>{c?.status === 'Declined' ? 'Your request was declined' : severalTypes ? typeName : 'Request clearance'}</h3>
                     {c?.declineReason && <div className="sx-note is-danger">{c.declineReason}</div>}
+                    {data.isLateRequest && <p className="sx-muted">The clearance period of {data.semester?.name} has closed, but you can still request this clearance and finish it late.</p>}
                     {data.requestBlocker && <p className="sx-muted">{data.requestBlocker}</p>}
                     <button type="button" className="btn btn-primary" disabled={!data.canRequest || busy} onClick={request}>
                         {c?.status === 'Declined' ? 'Request again' : 'Request clearance'}

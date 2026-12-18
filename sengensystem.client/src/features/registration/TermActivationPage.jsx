@@ -128,6 +128,8 @@ function TermActivationPage() {
 
                     {error && <div className="alert" role="alert">{error}</div>}
 
+                    {found.clearanceBlock && <div className="alert" role="alert">{found.clearanceBlock}</div>}
+
                     {found.alreadyFiled && (
                         <div className="alert" role="alert">
                             You already have a {found.existingStatus?.toLowerCase()} term activation on file
@@ -206,7 +208,7 @@ function TermActivationPage() {
 
                     <button
                         className="btn btn-primary btn-block" type="submit"
-                        disabled={busy || !agreed || found.alreadyFiled}
+                        disabled={busy || !agreed || found.alreadyFiled || Boolean(found.clearanceBlock)}
                     >
                         {busy && <span className="spinner" aria-hidden="true" />}
                         {busy ? 'Finalizing…' : 'Finalize term activation'}
