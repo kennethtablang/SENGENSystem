@@ -16,7 +16,7 @@ import { fmtSpan, fmtDate, fmtDay, fmtWhen, fmtHours, humanize, todayPHT, openFi
 import '../registration/registration.css';
 import './ojt.css';
 
-/* The Academic Head's OJT monitor (OJT-26..41): every OJT student this term with hours, agency,
+/* The OJT monitor (OJT-26..41) of the Academic Head, and of an OJT Coordinator for their programs: every OJT student this term with hours, agency,
    MOA and flags; one student's panel for confirming details, the MOA life cycle, marking ready,
    reviewing days, terminating and completing. */
 
@@ -73,7 +73,7 @@ export default function OjtMonitoringPage() {
             <header className="reg-head">
                 <div>
                     <h2>OJT monitoring</h2>
-                    <p className="reg-sub">{data?.semester?.name ?? '—'} · students enrolled in an OJT subject</p>
+                    <p className="reg-sub">{data?.semester?.name ?? '—'} · {data?.coordinates ? `you coordinate ${data.coordinates.join(', ')}` : 'students enrolled in an OJT subject'}</p>
                 </div>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={report}>Download report (Excel)</button>
             </header>
@@ -104,7 +104,7 @@ export default function OjtMonitoringPage() {
                 )}
                 <label className="reg-filter">
                     <span>Program</span>
-                    <select value={filters.program} onChange={set('program')}>{PROGRAMS.map(p => <option key={p}>{p}</option>)}</select>
+                    <select value={filters.program} onChange={set('program')}>{PROGRAMS.filter(p => p === 'All' || !data?.coordinates || data.coordinates.includes(p)).map(p => <option key={p}>{p}</option>)}</select>
                 </label>
                 <label className="reg-filter">
                     <span>Block</span>
@@ -226,13 +226,13 @@ function StudentDrawer({ ojtId, onClose, onChanged }) {
                 <StatusChip status={data.status} />
                 {data.status === 'Completed'
                     ? <span className="sx-muted">Completed {fmtWhen(data.completedAtUtc)}{data.finalGrade ? ` · grade ${data.finalGrade}` : ''}</span>
-                    : <button type="button" className="btn btn-primary btn-sm" disabled={!data.canComplete || busy} onClick={() => setModal({ kind: 'complete' })}
+                    : data.canDecide && <button type="button" className="btn btn-primary btn-sm" disabled={!data.canComplete || busy} onClick={() => setModal({ kind: 'complete' })}
                         title={data.canComplete ? '' : 'Available once approved hours reach the requirement'}>Mark OJT completed</button>}
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => downloadJournal(data.id).catch(e => notifyError(e.message))}>Journal (PDF)</button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => downloadConsent(data.id).catch(e => notifyError(e.message))}>Consent form (PDF)</button>
                 {data.hasResume && <button type="button" className="btn btn-ghost btn-sm" onClick={() => downloadStudentResume(data.id).catch(e => notifyError(e.message))}>Resume (PDF)</button>}
             </div>
-            {live && data.blankOnPapers.length > 0 && (
+            {data.canDecide && live && data.blankOnPapers.length > 0 && (
                 <div className="sx-note">
                     These print as blank lines on the MOA and endorsement letter: {data.blankOnPapers.join(', ')}.
                     Enter them in OJT hours &amp; subjects, under “Names on the papers”.
@@ -240,7 +240,7 @@ function StudentDrawer({ ojtId, onClose, onChanged }) {
             )}
 
             {data.placements.map(p => (
-                <PlacementCard key={p.id} placement={p} isLive={p === live} overlaps={p === live ? data.dutyOverlaps : []} busy={busy} run={run} setModal={setModal} />
+                <PlacementCard key={p.id} placement={p} isLive={p === live} overlaps={p === live ? data.dutyOverlaps : []} busy={busy} run={run} setModal={setModal} canDecide={data.canDecide} />
             ))}
 
             <section style={{ marginTop: '1.2rem' }}>
@@ -316,12 +316,13 @@ function StudentDrawer({ ojtId, onClose, onChanged }) {
     );
 }
 
-function PlacementCard({ placement: p, isLive, overlaps, busy, run, setModal }) {
+/* `canDecide` is false for an OJT Coordinator: the MOA, the start and the end are the Academic Head's. */
+function PlacementCard({ placement: p, isLive, overlaps, busy, run, setModal, canDecide }) {
     const est = p.establishment;
     const moa = p.moa;
-    const canGenerate = isLive && p.establishmentStatus === 'Confirmed' && ['None', 'Cancelled'].includes(moa.status);
+    const canGenerate = canDecide && isLive && p.establishmentStatus === 'Confirmed' && ['None', 'Cancelled'].includes(moa.status);
 
-    const canUseAgencys = isLive && p.status === 'Preparing' && p.establishmentStatus === 'Confirmed' && ['None', 'Cancelled', 'Generated', 'ReleasedAtAdminOffice'].includes(moa.status);
+    const canUseAgencys = canDecide && isLive && p.status === 'Preparing' && p.establishmentStatus === 'Confirmed' && ['None', 'Cancelled', 'Generated', 'ReleasedAtAdminOffice'].includes(moa.status);
 
     async function generate() {
         setModal(null);
@@ -344,7 +345,7 @@ function PlacementCard({ placement: p, isLive, overlaps, busy, run, setModal }) 
                 <dt>Address</dt><dd>{est.address || '—'}</dd>
                 <dt>Head</dt><dd>{est.headName ? `${est.headName}, ${est.headTitle}` : '—'}</dd>
                 <dt>Contact</dt><dd>{est.contactNo || '—'}</dd>
-                <dt>Coordinator</dt><dd>{[est.supervisorName, est.supervisorContact].filter(Boolean).join(' · ') || '—'}</dd>
+                <dt>Agency coordinator</dt><dd>{[est.supervisorName, est.supervisorContact].filter(Boolean).join(' · ') || '—'}</dd>
                 <dt>Details</dt><dd><StatusChip status={p.establishmentStatus} /> {p.establishmentRemarks && <span className="sx-muted">{p.establishmentRemarks}</span>}</dd>
                 <dt>MOA</dt><dd><StatusChip status={moa.status} /> {moa.fromAgency ? <span className="sx-muted">agency’s own MOA</span> : moa.moaNo && <span className="sx-mono">{moa.moaNo}</span>} {moa.signedOn && <span className="sx-muted">signed {fmtDate(moa.signedOn)}</span>}{moa.termsAcceptedAtUtc && <span className="reg-when">Terms accepted by {moa.termsAcceptedBy} · {fmtWhen(moa.termsAcceptedAtUtc)}</span>}</dd>
                 <dt>Dates</dt><dd>{p.startDate ? `${fmtDate(p.startDate)} – ${p.endDate ? fmtDate(p.endDate) : 'present'}` : 'Not started'}</dd>
@@ -354,7 +355,7 @@ function PlacementCard({ placement: p, isLive, overlaps, busy, run, setModal }) 
 
             <DutyOverlaps overlaps={overlaps}>Classes during duty hours:</DutyOverlaps>
 
-            {moa.status === 'AgencyTermsAccepted' && isLive && (
+            {canDecide && moa.status === 'AgencyTermsAccepted' && isLive && (
                 <div className="sx-note">The agency’s own MOA can now be signed by the agency and the school. Upload the signed copy, or wait for the student to send it.{moa.remarks && ` The last copy was returned: ${moa.remarks}`}</div>
             )}
             {p.termination && <div className="sx-note is-danger">Terminated ({humanize(p.termination.reason)}): {p.termination.details}. Last duty {fmtDate(p.termination.lastDutyDate)}.</div>}
@@ -380,44 +381,46 @@ function PlacementCard({ placement: p, isLive, overlaps, busy, run, setModal }) 
                     </>}
                     {moa.status === 'AgencyTermsSubmitted' && <>
                         <button type="button" className="btn btn-primary btn-sm" onClick={() => openFile(ojtFile, moa.termsFileId)}>Read the agency’s terms</button>
-                        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setModal({ kind: 'acceptTerms', placementId: p.id })}>Accept the terms…</button>
-                        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setModal({ kind: 'returnTerms', placementId: p.id })}>Return…</button>
+                        {canDecide && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setModal({ kind: 'acceptTerms', placementId: p.id })}>Accept the terms…</button>}
+                        {canDecide && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setModal({ kind: 'returnTerms', placementId: p.id })}>Return…</button>}
                     </>}
-                    {moa.status === 'AgencyTermsAccepted' && <>
+                    {canDecide && moa.status === 'AgencyTermsAccepted' && <>
                         <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => setModal({ kind: 'agencyMoa', placementId: p.id, termsAccepted: true })}>Upload the signed MOA…</button>
                         <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setModal({ kind: 'withdrawTerms', placementId: p.id })}>Withdraw acceptance…</button>
                     </>}
                     {moa.status === 'AgencySubmitted' && <>
                         <button type="button" className="btn btn-primary btn-sm" onClick={() => openFile(ojtFile, moa.signedFileId)}>View the agency’s MOA</button>
-                        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setModal({ kind: 'acceptMoa', placementId: p.id, date: moa.signedOn })}>Accept…</button>
-                        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setModal({ kind: 'returnMoa', placementId: p.id })}>Return…</button>
+                        {canDecide && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setModal({ kind: 'acceptMoa', placementId: p.id, date: moa.signedOn })}>Accept…</button>}
+                        {canDecide && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setModal({ kind: 'returnMoa', placementId: p.id })}>Return…</button>}
                     </>}
                     {moa.moaNo && moa.status !== 'Cancelled' && <button type="button" className="btn btn-ghost btn-sm" onClick={() => downloadMoa(p.id, moa.moaNo).catch(e => notifyError(e.message))}>MOA PDF</button>}
-                    {moa.status === 'Generated' && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => run(() => moaReleased(p.id))}>Released at admin office</button>}
-                    {['Generated', 'ReleasedAtAdminOffice'].includes(moa.status) && <>
+                    {canDecide && moa.status === 'Generated' && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => run(() => moaReleased(p.id))}>Released at admin office</button>}
+                    {canDecide && ['Generated', 'ReleasedAtAdminOffice'].includes(moa.status) && <>
                         <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setModal({ kind: 'signed', placementId: p.id })}>Record signed…</button>
                         <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setModal({ kind: 'cancelMoa', placementId: p.id })}>Cancel MOA…</button>
                     </>}
-                    {moa.status === 'Signed' && <>
+                    {canDecide && moa.status === 'Signed' && <>
                         <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setModal({ kind: 'moaScan', placementId: p.id })}>
                             {moa.signedFileId ? 'Replace signed scan…' : 'Upload signed scan…'}
                         </button>
                         {p.status === 'Preparing' && <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => setModal({ kind: 'ready', placementId: p.id })}>Mark ready…</button>}
                     </>}
                     <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setModal({ kind: 'schedule', placement: p })}>Duty hours…</button>
-                    {p.status === 'Ready' && <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => setModal({ kind: 'terminate', placementId: p.id })}>Terminate…</button>}
-                    {p.terminationRequest && !p.terminationRequest.remarks && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setModal({ kind: 'declineTerm', placementId: p.id })}>Decline request…</button>}
+                    {canDecide && p.status === 'Ready' && <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => setModal({ kind: 'terminate', placementId: p.id })}>Terminate…</button>}
+                    {canDecide && p.terminationRequest && !p.terminationRequest.remarks && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setModal({ kind: 'declineTerm', placementId: p.id })}>Decline request…</button>}
                 </div>
             )}
 
-            {(moa.signedFileId || p.documents.length > 0 || p.termination?.fileId) && (
+            {(moa.signedFileId || p.documents.length > 0 || (canDecide && p.termination?.fileId)) && (
                 <ul className="sx-punches" style={{ marginTop: '0.8rem' }}>
                     {moa.signedFileId && <li><span>{moa.status === 'AgencySubmitted' ? 'Agency’s MOA, to check' : moa.fromAgency ? 'Agency’s signed MOA' : 'Signed MOA scan'}</span><button type="button" className="link-btn" onClick={() => openFile(ojtFile, moa.signedFileId)}>View</button></li>}
-                    {p.termination?.fileId && <li><span>Termination support</span><button type="button" className="link-btn" onClick={() => openFile(ojtFile, p.termination.fileId)}>View</button></li>}
+                    {canDecide && p.termination?.fileId && <li><span>Termination support</span><button type="button" className="link-btn" onClick={() => openFile(ojtFile, p.termination.fileId)}>View</button></li>}
                     {p.documents.filter(d => d.fileId !== moa.signedFileId).map(d => (
                         <li key={d.id}>
                             <span>{humanize(d.type)}{d.coverMonth ? ` · ${d.coverMonth}` : ''} <span className="sx-muted">{fmtWhen(d.uploadedAtUtc)}</span></span>
-                            <button type="button" className="link-btn" onClick={() => openFile(ojtFile, d.fileId)}>View</button>
+                            {canDecide || d.type !== 'MedicalCertificate'
+                                ? <button type="button" className="link-btn" onClick={() => openFile(ojtFile, d.fileId)}>View</button>
+                                : <span className="sx-muted">On file. Only the Academic Head opens it.</span>}
                         </li>
                     ))}
                 </ul>
@@ -437,7 +440,7 @@ function ActionModal({ modal, data, onClose, run, busy }) {
     const configs = {
         complete: {
             title: 'Mark OJT completed', label: 'Mark completed', textLabel: 'Final grade (optional)', textInput: true,
-            hint: `${data.student.name} has ${fmtHours(data.hours.approvedHours)} approved of ${fmtHours(data.hours.requiredHours)}. Their DTR and journal become read-only, and any “OJT incomplete” clearance deficiency is settled.`,
+            hint: `${data.student.name} has ${fmtHours(data.hours.approvedHours)} approved of ${fmtHours(data.hours.requiredHours)}. Their DTR and journal become read-only.`,
             action: () => completeOjt(data.id, text || null)
         },
         return: { title: `Return ${modal.dayIds?.length} day(s)`, label: 'Return to student', textLabel: 'What to correct', action: () => reviewDays(modal.dayIds, 'return', text), needText: true },

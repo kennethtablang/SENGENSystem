@@ -87,6 +87,7 @@ export default function MyClearancePage() {
             </header>
 
             {data.enrollmentBlock && <div className="sx-note is-danger">{data.enrollmentBlock}</div>}
+            {data.ojtNote && <div className="sx-note">{data.ojtNote}</div>}
 
             {severalTypes && (
                 <div className="sx-tabs" role="tablist" aria-label="Clearance">

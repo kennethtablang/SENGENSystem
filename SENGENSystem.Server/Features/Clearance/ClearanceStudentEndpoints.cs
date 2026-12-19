@@ -156,6 +156,7 @@ namespace SENGENSystem.Server.Features.Clearance
                 isEarlierTerm = term.Id != semester.Id,
                 isLateRequest = isLate,
                 enrollmentBlock = await ClearanceHolds.BlockerForStudentAsync(db, semester, registration!.Id, ct),
+                ojtNote = chosen is null ? null : await ClearanceOjtNote.ForStudentAsync(db, registration, chosen.SemesterId, ct),
                 periodId = chosen?.Id,
                 typeId = chosen?.ClearanceTypeId,
                 types = periods.Select(p => new
@@ -207,7 +208,7 @@ namespace SENGENSystem.Server.Features.Clearance
                     proofNote = d.ProofNote,
                     reviewRemarks = d.ReviewRemarks,
                     createdAtUtc = ClearanceCommon.Utc(d.CreatedAtUtc),
-                    canUploadProof = d.Status == DeficiencyStatus.Open && d.Source != DeficiencySource.Ojt
+                    canUploadProof = d.Status == DeficiencyStatus.Open
                 }).ToList()
             });
         }
@@ -298,7 +299,6 @@ namespace SENGENSystem.Server.Features.Clearance
             var deficiency = await db.Deficiencies.Include(d => d.Office)
                 .FirstOrDefaultAsync(d => d.Id == id && d.StudentRegistrationId == registration!.Id, ct);
             if (deficiency is null) return Results.NotFound(new { message = "Deficiency not found." });
-            if (deficiency.Source == DeficiencySource.Ojt) return Conflict("This is resolved automatically when your OJT is marked Completed.");
             if (deficiency.Status != DeficiencyStatus.Open) return Conflict("This deficiency is not waiting for proof.");
 
             var (stored, refusal) = await FileUploads.ReadAsync(file, ClearanceCommon.UserId(principal)!.Value, ct);

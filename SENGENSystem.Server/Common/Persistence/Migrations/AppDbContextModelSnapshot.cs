@@ -1294,6 +1294,34 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                     b.ToTable("Notifications");
                 });
 
+            modelBuilder.Entity("SENGENSystem.Server.Domain.OjtCoordinator", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AssignedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("AssignedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Program")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Program")
+                        .IsUnique();
+
+                    b.ToTable("OjtCoordinators");
+                });
+
             modelBuilder.Entity("SENGENSystem.Server.Domain.OjtDocument", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1965,6 +1993,33 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("ResumeProfiles");
+                });
+
+            modelBuilder.Entity("SENGENSystem.Server.Domain.RoleFunctionRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Allowed")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Function")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Function", "Role")
+                        .IsUnique();
+
+                    b.ToTable("RoleFunctionRules");
                 });
 
             modelBuilder.Entity("SENGENSystem.Server.Domain.Room", b =>
@@ -3673,6 +3728,17 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                 });
 
             modelBuilder.Entity("SENGENSystem.Server.Domain.Notification", b =>
+                {
+                    b.HasOne("SENGENSystem.Server.Domain.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SENGENSystem.Server.Domain.OjtCoordinator", b =>
                 {
                     b.HasOne("SENGENSystem.Server.Domain.User", "User")
                         .WithMany()

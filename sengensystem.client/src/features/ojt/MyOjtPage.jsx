@@ -74,6 +74,12 @@ export default function MyOjtPage() {
                 </div>
             </header>
 
+            {data.coordinators.length > 0 && (
+                <p className="sx-muted" style={{ marginBottom: '0.8rem' }}>
+                    Your OJT Coordinator at school: {data.coordinators.map((c, i) => <span key={c.email}>{i > 0 && ', '}{c.name} (<a href={`mailto:${c.email}`}>{c.email}</a>)</span>)}
+                </p>
+            )}
+
             {data.isEarlierTerm && (
                 <div className="sx-note">
                     This is your OJT of {data.semester.name}.{data.ojt.status === 'Completed' ? ' It is finished; you can still read and print it.' : ' It stays open until you finish your hours.'}
@@ -204,7 +210,7 @@ function MoaSteps({ placement }) {
     const moaRank = { None: 0, Cancelled: 0, Generated: 1, ReleasedAtAdminOffice: 2, AgencyTermsSubmitted: 1, AgencyTermsAccepted: 2, AgencySubmitted: 2.5, Signed: 3, Terminated: 3 }[moa] ?? 0;
     const steps = [
         { label: 'Details sent', done: est !== 'Draft', hold: est === 'Returned', sub: est === 'Returned' ? 'Returned — correct them' : fmtWhen(placement.establishmentSubmittedAtUtc) },
-        { label: 'Details confirmed', done: est === 'Confirmed', sub: 'by the Academic Head' },
+        { label: 'Details confirmed', done: est === 'Confirmed', sub: 'by the school' },
         ...(placement.moa.fromAgency ? [
             { label: 'Agency’s terms sent', done: moaRank >= 1, sub: 'instead of the school’s MOA' },
             { label: 'Terms accepted', done: moaRank >= 2, sub: moaRank >= 2 ? 'by the school' : 'the school is reading them' }
@@ -254,7 +260,7 @@ function Overview({ data, onChanged }) {
                     </div>
                     <Progress percent={hours.progressPercent} />
                     <p className="sx-muted" style={{ marginTop: '0.5rem' }}>
-                        Only days the Academic Head approves count, up to {data.maxHoursPerDay} h a day.{data.placements.length > 1 && ' Hours from your earlier agency are included.'}
+                        Only approved days count, up to {data.maxHoursPerDay} h a day.{data.placements.length > 1 && ' Hours from your earlier agency are included.'}
                     </p>
                 </section>
 
@@ -302,7 +308,7 @@ function CurrentAgency({ data }) {
                     <dt>Address</dt><dd>{e.address}</dd>
                     {e.headName && <><dt>Head</dt><dd>{e.headName}{e.headTitle ? `, ${e.headTitle}` : ''}</dd></>}
                     {e.contactNo && <><dt>Contact</dt><dd>{e.contactNo}</dd></>}
-                    {e.supervisorName && <><dt>Coordinator</dt><dd>{e.supervisorName}{e.supervisorContact ? ` · ${e.supervisorContact}` : ''}</dd></>}
+                    {e.supervisorName && <><dt>Agency coordinator</dt><dd>{e.supervisorName}{e.supervisorContact ? ` · ${e.supervisorContact}` : ''}</dd></>}
                     {current.startDate && <><dt>Dates</dt><dd>{fmtDate(current.startDate)} – {current.endDate ? fmtDate(current.endDate) : 'present'}</dd></>}
                     {current.dutySchedule.length > 0 && <><dt>Duty hours</dt><dd><DutyHours schedule={current.dutySchedule} /></dd></>}
                 </dl>
@@ -415,7 +421,7 @@ function ManualTimeModal({ onClose, onSaved, presetDate }) {
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>Save entry</button>
             </>}>
             <p className="modal-hint">
-                Manual entries are marked for the Academic Head. Leave the time in blank to close a time in you forgot to time out of.
+                Manual entries are marked for the reviewer. Leave the time in blank to close a time in you forgot to time out of.
             </p>
             <div className="field">
                 <label htmlFor="mt-date">Duty date</label>
@@ -471,7 +477,7 @@ function FixTimeModal({ punch, remove, onClose, onSaved }) {
             </>}>
             <p className="modal-hint">
                 Recorded: {fmtSpan(punch.timeInUtc, punch.timeOutUtc, 'still timed in')}.
-                {' '}The Academic Head sees this original time and your reason.
+                {' '}The reviewer sees this original time and your reason.
             </p>
             {!remove && (
                 <div className="field-row">
@@ -607,7 +613,7 @@ function DayDrawer({ dayId, onClose, onChanged }) {
                     </div>
                     <label className="sx-check">
                         <input type="checkbox" checked={upload.allowed} onChange={e => setUpload(u => ({ ...u, allowed: e.target.checked }))} />
-                        The company allows this photo to be taken and shared with the school. It is visible only to me and the Academic Head.
+                        The company allows this photo to be taken and shared with the school. It is visible only to me, the Academic Head and my program’s OJT Coordinator.
                     </label>
                     <button type="button" className="btn btn-sm" disabled={busy || !upload.file || !upload.allowed}
                         onClick={() => run(() => addJournalImage(dayId, upload.file, upload.caption, upload.allowed),
@@ -623,7 +629,7 @@ function DayDrawer({ dayId, onClose, onChanged }) {
                         onClick={async () => {
                             const ok = await confirmAction({
                                 title: 'Send this day for review?',
-                                message: 'Your journal is saved first. You cannot change the day while the Academic Head reviews it.',
+                                message: 'Your journal is saved first. You cannot change the day while it is being reviewed.',
                                 confirmLabel: 'Send for review'
                             });
                             if (!ok) return;
@@ -738,7 +744,7 @@ function Agency({ data, onChanged }) {
                     {live && <StatusChip status={live.establishmentStatus} />}
                 </div>
                 {live?.establishmentStatus === 'Returned' && live.establishmentRemarks && (
-                    <div className="sx-note is-danger">Returned by the Academic Head: {live.establishmentRemarks}</div>
+                    <div className="sx-note is-danger">Returned by the school: {live.establishmentRemarks}</div>
                 )}
                 {!editable && live && (
                     <div className="sx-note">
@@ -785,7 +791,7 @@ function Agency({ data, onChanged }) {
                     <p className="sx-muted" style={{ marginTop: '0.6rem' }}>
                         {data.canEditDutySchedule
                             ? 'The hours you agreed with your agency. You can change them until you are marked ready for OJT.'
-                            : 'To change these hours, ask the Academic Head.'}
+                            : 'To change these hours, ask your OJT Coordinator or the Academic Head.'}
                     </p>
                 </section>
             )}

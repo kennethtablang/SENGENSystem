@@ -11,7 +11,7 @@ namespace SENGENSystem.Server.Features.Ojt
     /// <list type="bullet">
     /// <item>A student who forgot to time out is told once, while they still remember the time.</item>
     /// <item>A student with duty days not sent for review for <see cref="WaitDays"/> days is reminded, at most once a week.</item>
-    /// <item>The Academic Head gets what has waited on them that long, at most once a week.</item>
+    /// <item>The Academic Head, and each OJT Coordinator for their programs, gets what has waited on them that long, at most once a week.</item>
     /// </list>
     /// </summary>
     internal static class OjtReminders
@@ -100,46 +100,70 @@ namespace SENGENSystem.Server.Features.Ojt
                 }
             }
 
-            await RemindAcademicHeadsAsync(db, notifier, waitedSince, week, baseUrl, SendOnceAsync, ct);
+            await RemindReviewersAsync(db, notifier, waitedSince, week, baseUrl, SendOnceAsync, ct);
 
             if (queued > 0) await db.SaveChangesAsync(ct);
             return queued;
         }
 
-        private static async Task RemindAcademicHeadsAsync(AppDbContext db, Notifier notifier, DateTime waitedSince,
-            string week, string baseUrl, Func<string, string, string, string, string, Task<bool>> send, CancellationToken ct)
+        /// <summary>What has waited too long on the Academic Head, or on a coordinator of <paramref name="programs"/>.</summary>
+        private static async Task<string[]> WaitingAsync(AppDbContext db, DateTime waitedSince, List<ProgramTrack>? programs, CancellationToken ct)
         {
+            var allDays = db.DutyDays.AsNoTracking();
             var placements = db.OjtPlacements.AsNoTracking();
-            var days = await db.DutyDays.CountAsync(d => d.Status == DutyDayStatus.Submitted && d.SubmittedAtUtc < waitedSince, ct);
+            if (programs is not null)
+            {
+                allDays = allDays.Where(d => programs.Contains(d.Placement!.StudentOjt!.StudentRegistration!.Program));
+                placements = placements.Where(p => programs.Contains(p.StudentOjt!.StudentRegistration!.Program));
+            }
+            var days = await allDays.CountAsync(d => d.Status == DutyDayStatus.Submitted && d.SubmittedAtUtc < waitedSince, ct);
             var agencies = await placements.CountAsync(p => p.Status == PlacementStatus.Preparing
                 && p.EstablishmentStatus == EstablishmentReview.Submitted && p.EstablishmentSubmittedAtUtc < waitedSince, ct);
-            var ends = await placements.CountAsync(p => (p.Status == PlacementStatus.Preparing || p.Status == PlacementStatus.Ready)
-                && p.TerminationRequestedAtUtc < waitedSince && p.TerminationRequestRemarks == null, ct);
-
-            var moas = await placements.CountAsync(p => p.Status == PlacementStatus.Preparing && (p.MoaStatus == MoaStatus.AgencySubmitted || p.MoaStatus == MoaStatus.AgencyTermsSubmitted)
-                && !p.Documents.Any(d => (d.Type == OjtDocumentType.AgencyMoa || d.Type == OjtDocumentType.AgencyTerms) && d.UploadedAtUtc >= waitedSince), ct);
-
-            string[] waiting =
+            string[] daily =
             [
                 .. days > 0 ? [$"{days} duty day{(days == 1 ? string.Empty : "s")} to review"] : Array.Empty<string>(),
-                .. agencies > 0 ? [$"{agencies} agency detail{(agencies == 1 ? string.Empty : "s")} to confirm"] : Array.Empty<string>(),
+                .. agencies > 0 ? [$"{agencies} agency detail{(agencies == 1 ? string.Empty : "s")} to confirm"] : Array.Empty<string>()
+            ];
+            if (programs is not null) return daily; // the rest is the Academic Head's to decide
+
+            var ends = await placements.CountAsync(p => (p.Status == PlacementStatus.Preparing || p.Status == PlacementStatus.Ready)
+                && p.TerminationRequestedAtUtc < waitedSince && p.TerminationRequestRemarks == null, ct);
+            var moas = await placements.CountAsync(p => p.Status == PlacementStatus.Preparing && (p.MoaStatus == MoaStatus.AgencySubmitted || p.MoaStatus == MoaStatus.AgencyTermsSubmitted)
+                && !p.Documents.Any(d => (d.Type == OjtDocumentType.AgencyMoa || d.Type == OjtDocumentType.AgencyTerms) && d.UploadedAtUtc >= waitedSince), ct);
+            return
+            [
+                .. daily,
                 .. moas > 0 ? [$"{moas} agency MOA{(moas == 1 ? string.Empty : "s")} to check"] : Array.Empty<string>(),
                 .. ends > 0 ? [$"{ends} request{(ends == 1 ? string.Empty : "s")} to end a placement"] : Array.Empty<string>()
             ];
-            if (waiting.Length == 0) return;
+        }
 
-            const string subject = "OJT items waiting for you";
-            var heads = await db.Users.AsNoTracking().Where(u => u.IsActive && u.Role == UserRole.AcademicHead).ToListAsync(ct);
-            foreach (var head in heads)
+        private static async Task RemindReviewersAsync(AppDbContext db, Notifier notifier, DateTime waitedSince,
+            string week, string baseUrl, Func<string, string, string, string, string, Task<bool>> send, CancellationToken ct)
+        {
+            async Task TellAsync(User reviewer, string[] waiting)
             {
-                if (await send($"ojt-review:{head.Id}:{week}", head.Email, head.FullName, subject,
+                if (waiting.Length == 0) return;
+                const string subject = "OJT items waiting for you";
+                if (await send($"ojt-review:{reviewer.Id}:{week}", reviewer.Email, reviewer.FullName, subject,
                         $"<h2>{subject}</h2><p>These have waited {WaitDays} days or more:</p><ul>" +
                         string.Concat(waiting.Select(w => $"<li>{w}</li>")) + "</ul>" +
                         $"<p><a href=\"{EmailLayout.Escape(baseUrl)}/ojt/monitoring\">Open OJT monitoring</a></p>"))
                 {
-                    notifier.Notify(head.Id, NotificationKind.Ojt, subject,
+                    notifier.Notify(reviewer.Id, NotificationKind.Ojt, subject,
                         $"Waiting {WaitDays} days or more: {string.Join(", ", waiting)}.", "/ojt/monitoring");
                 }
+            }
+
+            var all = await WaitingAsync(db, waitedSince, null, ct);
+            if (all.Length == 0) return;
+            foreach (var head in await db.Users.AsNoTracking().Where(u => u.IsActive && u.Role == UserRole.AcademicHead).ToListAsync(ct))
+            {
+                await TellAsync(head, all);
+            }
+            foreach (var coordinator in (await OjtCoordinators.Active(db).Include(c => c.User).ToListAsync(ct)).GroupBy(c => c.UserId))
+            {
+                await TellAsync(coordinator.First().User!, await WaitingAsync(db, waitedSince, coordinator.Select(c => c.Program).ToList(), ct));
             }
         }
     }

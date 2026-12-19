@@ -3,6 +3,7 @@ import { getOjtSetup, saveRequirement, flagSubject, getMoaTemplate, saveMoaTempl
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 import { fmtWhen } from './format';
+import CoordinatorsCard from './CoordinatorsCard';
 import '../registration/registration.css';
 import './ojt.css';
 
@@ -71,6 +72,8 @@ export default function OjtSetupPage() {
                     <RequirementCard key={p.program} program={p} bsitMinimum={data.bsitMinimumHours} onSaved={() => setReload(v => v + 1)} />
                 ))}
             </div>
+
+            <CoordinatorsCard />
 
             <section className="card sx-card">
                 <div className="sx-card-head">

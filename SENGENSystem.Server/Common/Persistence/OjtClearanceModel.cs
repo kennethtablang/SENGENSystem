@@ -19,6 +19,12 @@ namespace SENGENSystem.Server.Common.Persistence
                 file.Property(f => f.Content).IsRequired();
             });
 
+            modelBuilder.Entity<RoleFunctionRule>(r =>
+            {
+                r.Property(x => x.Function).HasMaxLength(60).IsRequired();
+                r.Property(x => x.Role).HasConversion<string>().HasMaxLength(30);
+                r.HasIndex(x => new { x.Function, x.Role }).IsUnique();
+            });
             modelBuilder.Entity<FileBackup>(b =>
             {
                 b.Property(x => x.Name).HasMaxLength(60).IsRequired();
@@ -45,6 +51,12 @@ namespace SENGENSystem.Server.Common.Persistence
 
             modelBuilder.Entity<Subject>().Property(s => s.IsInternship).HasDefaultValue(false);
 
+            modelBuilder.Entity<OjtCoordinator>(c =>
+            {
+                c.Property(x => x.Program).HasConversion<string>().HasMaxLength(10);
+                c.HasIndex(x => new { x.UserId, x.Program }).IsUnique();
+                c.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            });
             modelBuilder.Entity<OjtRequirement>(req =>
             {
                 req.Property(r => r.Program).HasConversion<string>().HasMaxLength(10);

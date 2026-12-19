@@ -303,9 +303,10 @@ function SigningDrawer({ requestId, office, onClose, onDone }) {
             </ol>
 
             {data.ojt && (
-                <div className={`sx-note${data.ojt.status === 'Completed' ? ' is-ok' : ' is-danger'}`}>
-                    OJT: {data.ojt.status === 'Completed' ? 'Completed' : 'not completed'}
+                <div className={`sx-note${data.ojt.status === 'Completed' ? ' is-ok' : ''}`}>
+                    OJT: {data.ojt.status === 'Completed' ? 'Completed' : 'not finished yet'}
                     {data.ojt.hours && ` · ${fmtHours(data.ojt.hours.approvedHours)} of ${fmtHours(data.ojt.hours.requiredHours)} approved`}
+                    {data.ojt.status !== 'Completed' && '. This does not hold the clearance.'}
                 </div>
             )}
 

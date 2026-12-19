@@ -937,6 +937,7 @@ function FacultyDashboard() {
                     <p>Your weekly timetable with per-section seat counts for {sched.semesterName ?? 'the active semester'}.</p>
                 </Link>
             </div>
+            <SubsystemCards />
         </>
     );
 }

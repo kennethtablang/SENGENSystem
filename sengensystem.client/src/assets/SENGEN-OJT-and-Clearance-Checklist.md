@@ -5,7 +5,7 @@ Tick a box when the item is done **and** checked in the running app.
 
 **Legend:** `[x]` done · `[~]` partly done (see note) · `[ ]` not started · `n/a` does not apply yet
 
-_Last reviewed: December 19, 2026, eighth pass (branch `version-2.0`). All 429 automated tests pass._
+_Last reviewed: December 19, 2026, tenth pass (branch `version-2.0`). All 440 automated tests pass._
 
 ---
 
@@ -24,8 +24,8 @@ _Last reviewed: December 19, 2026, eighth pass (branch `version-2.0`). All 429 a
 - [ ] **Phone check on a real phone** (NFR-06): time in/out, journal photo upload, proof upload. _Layout at 360 px is done and a photo was uploaded on an Android emulator; a real phone has not been tried, and neither has an update of the student app on one._
 - [x] **Apply the migrations** `OjtPlacementAgencyDetails` and `OjtMoaTemplate` to the dev database (done Dec 17, 2026; the live server applies them on its next start).
 - [ ] **Set `Files:EncryptionKey` on the live server** (the publish script now stops on a placeholder or wrong-length key and warns if it is missing) before students upload medical certificates (see `deploy/deploymentplan.md` §3.6 S2 and §5). Without it, medical certificate uploads are refused. Back the key up with the database.
-- [ ] **Publish the site**, so the student app has a server with these pages and its release to download. Back up the app signing key first (`student-app/README.md`).
-- [ ] **Push the sixth to eighth passes** to GitHub. They are committed on `version-2.0`; the earlier passes are already pushed.
+- [ ] **Publish the site** (the last package, `deploy/publish.zip`, is from Dec 15, before both subsystems), so the student app has a server with these pages and its release to download. Back up the app signing key first (`student-app/README.md`).
+- [x] **Commit and push** every pass to `version-2.0` on GitHub (Dec 19, 2026).
 
 ### B. Confirm with the school (decisions made on their behalf)
 
@@ -41,11 +41,32 @@ _Last reviewed: December 19, 2026, eighth pass (branch `version-2.0`). All 429 a
 - [ ] Whether there is more than one **clearance type** (e.g. graduation vs. semester). Both ways now work; add a type under Clearance setup only if the school uses one.
 - [ ] Whether to switch on **idle sign-out** (NFR-09 asks for 15 minutes). It is built but off, because it applies to all of SEN-GEN, not only OJT and clearance.
 
+- [x] Whether an **unfinished OJT holds the clearance**: no (Dec 19, 2026). It shows as a note with the hours left, to the student and to the Academic Head and School Admin. Graduating students can still be held by hand: hold the signature or post a deficiency.
+- [ ] What an **OJT Coordinator** may do (tenth pass, above), and whether they should also open medical certificates. As built, they see only that one is on file.
+- [ ] Whether **approved hours count after a termination for misconduct**. As built, approved hours always count.
+- [ ] Whether a **promissory note clears the Cashier's item**. As built, it does.
+- [ ] Whether the **MOA must be notarized before the student starts**, and whether **one MOA may cover several students** at one agency. The paper has the notary block, but the system only checks for a signed copy, and makes one MOA per student.
+- [ ] How long to keep **resumes, and medical certificates** left out of the backups. These are not removed automatically.
+
 ### C. Requirements not built yet
 
 | Priority | ID | What is missing |
 | --- | --- | --- |
-| — | — | Every Must requirement is built. What remains is in A, B and E. |
+| — | — | Every OJT, clearance, shared and integration requirement is built (checked against the specification again on Dec 19, 2026). What remains is in A, B, D and E. |
+
+### Done in the tenth pass (Dec 19, 2026)
+
+- [x] **OJT Coordinator**: under OJT hours & subjects, the Academic Head assigns faculty members to one or more programs, and can end it at any time. Several may share a program.
+  - A coordinator gets OJT monitoring for those programs only: attendance, duty days, journals, agency details, duty hours, the report and the printed papers.
+  - These stay with the Academic Head: the MOA and the agency's terms, marking ready, terminating, completing and grading, OJT setup, file backups, medical certificates and termination papers.
+  - Students see who their coordinator is. Assignments and every review are in the audit trail under the coordinator's own name.
+- [x] The agency's contact person is now labeled **Agency coordinator**, so the two are not confused.
+
+### Done in the ninth pass (Dec 19, 2026)
+
+- [x] INT-05 — **An unfinished OJT is a note, not a hold.** Holds it had already posted are lifted by the database update; the student's list keeps them as settled.
+- [x] **Role access** (School Admin, Super Admin): a page of checkboxes that sets which functions each role has. It covers all of SEN-GEN. The server refuses a function that is turned off, and every change is in the audit trail.
+  - Cannot be given away: the Super Admin's functions, a student's own pages, and OJT monitoring, OJT hours & subjects and File backups (they open medical certificates). Students never get an office function.
 
 ### Done in the eighth pass (Dec 19, 2026)
 
@@ -53,7 +74,6 @@ _Last reviewed: December 19, 2026, eighth pass (branch `version-2.0`). All 429 a
 - [x] **Academic Head override**: Clearance requests → Cannot enroll yet lists the students blocked. The Academic Head allows one or several for this term only, with a reason, and can withdraw it. The student is told and it is in the audit trail. The clearance stays open.
 - [x] OJT-11 — **The agency's terms come first**: the student or the Academic Head uploads the agency's terms, the school accepts or returns them, and only then can the MOA signed by the agency and the school be uploaded.
 - [x] **File backups** (Academic Head): every day, week or month the system gathers finished files into a ZIP with a folder for each term, program, section and student, files named after the student, and an Excel index. After a complete download, the files are removed from the system (7 days later by default; 0 to 90, or only by hand). Records stay, and a search tells which ZIP holds a file. Files that someone still has to act on are never taken.
-
 - [x] **OJT is taken once**: a student who enrolls in the OJT subject again continues the same OJT, with its agency and hours, instead of starting an empty one. A completed OJT is never opened a second time.
 - [x] OJT-40 — **One agency card for the student** in place of the list of agencies. The Academic Head still sees the full history.
 
@@ -122,10 +142,10 @@ _Last reviewed: December 19, 2026, eighth pass (branch `version-2.0`). All 429 a
 
 ### E. Testing and release (NFRs — no code, but must be done)
 
-- [x] NFR-01 Black-box test case for every Must requirement. _69 cases, all passed._
+- [x] NFR-01 Black-box test case for every Must requirement. _Every Must requirement has one; 80 cases, all passed._
 - [x] NFR-02 Load test: 95% of pages within 3 s with 200 users. _95% within 0.53 s, slowest 2.91 s, no errors, on the development PC; not measured on the live host._
 - [x] NFR-03 Approve 200 clearance requests in one action within 10 s. _Automated test: 1.3 s on the development PC; not measured on the live host._
-- [ ] NFR-04 Latest two versions of Chrome, Edge, Firefox, Safari.
+- [ ] NFR-04 Latest two versions of Chrome, Edge, Firefox, Safari. _Only Chrome has been used so far._
 - [ ] NFR-05 First-time student finds the holding office within 1 minute (9 of 10 trials).
 - [ ] NFR-07 99% availability during clearance periods.
 - [ ] NFR-08 Daily backups restore within 4 hours (drill each term).
@@ -282,9 +302,9 @@ _Last reviewed: December 19, 2026, eighth pass (branch `version-2.0`). All 429 a
 | [x] | INT-02 | Students in an internship subject are eligible | `IsInternship` flag on subjects |
 | [x] | INT-03 | OJT duty times → scheduler | Weekly duty schedule on the placement, with overlap warnings. The generator plans blocks before students enlist, so the times are checked against the student's classes instead of inside it |
 | [x] | INT-04 | Final internship grade → academic record | Passed verdict + grade in remarks |
-| [x] | INT-05 | OJT-incomplete deficiency, resolved on completion | Tested |
+| [x] | INT-05 | Unfinished OJT shown as a note on the clearance; it holds nothing (changed Dec 19, 2026) | Tested |
 | [x] | INT-06 | Clearance status for enrollment staff for the next term | Term picker on Clearance status |
-| [x] | INT-07 | No OJT deficiency without an OJT subject | |
+| [x] | INT-07 | No OJT note without an OJT subject | Tested |
 
 ---
 

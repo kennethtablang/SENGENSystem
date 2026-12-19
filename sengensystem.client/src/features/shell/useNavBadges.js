@@ -3,6 +3,7 @@ import { getToken } from './token';
 import { subscribeToReports } from '../reports/live';
 import { NOTIFICATIONS_CHANGED } from '../notifications/meta';
 import { bellRefreshMs } from '../settings/prefs';
+import { setAccess } from './nav';
 
 // Role-scoped outstanding-work counts the sidebar renders next to a function. Shares the bell's
 // 60s cadence and refreshes the moment a relevant SignalR area pushes (notifications / enlistment /
@@ -33,6 +34,7 @@ export function useNavBadges() {
                 });
                 if (!response.ok) return;
                 const data = await response.json();
+                setAccess(data.roleAccess); // an admin may have changed this role's functions
                 if (active) setBadges(data);
             } catch {
                 // Badges are best-effort; the pages surface real errors.

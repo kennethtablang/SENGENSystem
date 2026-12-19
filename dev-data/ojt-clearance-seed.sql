@@ -148,7 +148,7 @@ SELECT NEWID(), i.Id, o.OfficeId, @period, q.Base + ROW_NUMBER() OVER (PARTITION
 INSERT ClearanceCertificates (Id, ClearanceId, ReferenceNo, IssuedAtUtc)
 SELECT NEWID(), Id, 'CLR-2026-SAMPLE2', DATEADD(hour, 124, Asked) FROM @c WHERE K = 'G';
 
--- Deficiencies: a held one, a missing paper, one covered by a promissory note, and the system's own "OJT incomplete".
+-- Deficiencies: a held one, a missing paper, and one covered by a promissory note.
 INSERT Deficiencies (Id, StudentRegistrationId, OfficeId, SemesterId, Category, Details, Amount, DueDate, HowToSettle, Status, Source, CreatedByUserId, CreatedAtUtc, ResolvedByUserId, ResolvedAtUtc)
 SELECT x.Id, w.Id, o.OfficeId, @term, x.Cat, x.Det, x.Amt, x.Due, x.How, x.St, x.Src, o.UserId, x.At, CASE x.St WHEN 'PromissoryNote' THEN o.UserId END, CASE x.St WHEN 'PromissoryNote' THEN x.At END
   FROM (VALUES
@@ -158,13 +158,6 @@ SELECT x.Id, w.Id, o.OfficeId, @term, x.Cat, x.Det, x.Amt, x.Due, x.How, x.St, x
   ) x (Id, K, N, Cat, Det, Amt, Due, How, St, Src, At) JOIN @w w ON w.K = x.K JOIN @o o ON o.N = x.N;
 INSERT PromissoryNotes (Id, DeficiencyId, Amount, DueDate, ApprovedByUserId, ApprovedByName, CreatedAtUtc)
 SELECT NEWID(), '5EED0000-0000-4000-8005-000000000003', 1500.00, '2027-01-29', UserId, Who, '2026-12-10T02:00:00' FROM @o WHERE N = 1;
-INSERT Deficiencies (Id, StudentRegistrationId, OfficeId, SemesterId, Category, Details, HowToSettle, Status, Source, CreatedByUserId, CreatedAtUtc)
-SELECT NEWID(), w.Id, o.OfficeId, @term, 'OJT incomplete', CONCAT('OJT incomplete: ', t.H, ' of ', @hours, ' hours approved, ', @hours - t.H, ' hours remaining.'),
-       'Resolved automatically when the Academic Head marks your OJT Completed.', 'Open', 'Ojt', @head, DATEADD(hour, 3, c.Asked)
-  FROM @c c JOIN @w w ON w.K = c.K JOIN @o o ON o.N = 4
-  CROSS APPLY (SELECT COUNT(*) * 8 H FROM @d d WHERE d.K = c.K AND d.St = 'Approved') t
- WHERE c.K IN ('K','B','A');
-
 INSERT ClearanceNoteTemplates (Id, OfficeId, Title, Message, CreatedByUserId, CreatedAtUtc)
 SELECT CASE N WHEN 1 THEN '5EED0000-0000-4000-8006-000000000001' ELSE '5EED0000-0000-4000-8006-000000000002' END, OfficeId,
        CASE N WHEN 1 THEN 'Unpaid balance' ELSE 'Missing Form 138' END,

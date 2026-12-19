@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getSubsystemCards } from './api';
 import { Meter } from './charts';
+import { isTurnedOff } from '../shell/nav';
 
 /* OJT Monitoring and Student Clearance on the dashboard: what each has for the person signed in. The
    server decides the cards, so a role with nothing there shows nothing. A failure hides the row: the
@@ -12,7 +13,7 @@ export default function SubsystemCards({ refreshTick = 0, children }) {
     useEffect(() => {
         let active = true;
         getSubsystemCards()
-            .then(data => { if (active) setCards(data.cards); })
+            .then(data => { if (active) setCards(data.cards.filter(c => !isTurnedOff(c.to.split('?')[0]))); })
             .catch(() => {});
         return () => { active = false; };
     }, [refreshTick]);

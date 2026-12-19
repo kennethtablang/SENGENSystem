@@ -98,7 +98,7 @@ namespace SENGENSystem.Server.Common.Auth
             });
 
         /// <summary>The role claims the token itself carried — not those added locally after sign-in.</summary>
-        private static IEnumerable<string> TokenRoles(ClaimsPrincipal user) =>
+        internal static IEnumerable<string> TokenRoles(ClaimsPrincipal user) =>
             user.Identities
                 .SelectMany(i => i.FindAll(i.RoleClaimType))
                 .Where(c => c.Issuer != ClaimsIdentity.DefaultIssuer)

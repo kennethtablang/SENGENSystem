@@ -274,12 +274,6 @@ namespace SENGENSystem.Server.Tests.Integration
                     ojt.Status = status;
                     registrationId = ojt.StudentRegistrationId;
                     db.StudentOjts.Add(new StudentOjt { StudentRegistrationId = registrationId, SemesterId = active.Id }); // an empty one made before this rule
-                    db.Deficiencies.Add(new Deficiency
-                    {
-                        StudentRegistrationId = registrationId, SemesterId = past.Id, Category = "OJT incomplete", Details = "Hours remaining", Source = DeficiencySource.Ojt,
-                        OfficeId = await db.ClearanceOffices.Where(o => o.Kind == ClearanceOfficeKind.AcademicHead).Select(o => o.Id).SingleAsync(),
-                        CreatedByUserId = ojt.StudentRegistration!.UserId!.Value
-                    });
                     await db.SaveChangesAsync();
                     await s.RequestAsync(ojt.StudentRegistration!, section, SlotRequestStatus.Approved);
                 }
@@ -303,12 +297,7 @@ namespace SENGENSystem.Server.Tests.Integration
                     await db.SaveChangesAsync();
                 }
 
-                // Completing it clears what it left open in the earlier term's clearance.
                 await JsonAsync(await head.PostAsJsonAsync($"/api/ojt/admin/students/{ojtId}/complete", new { finalGrade = "1.25" }));
-                await using (var scope = app.Scope(out var db))
-                {
-                    Assert.Equal(DeficiencyStatus.Settled, (await db.Deficiencies.SingleAsync(d => d.StudentRegistrationId == registrationId)).Status);
-                }
             }
         }
 

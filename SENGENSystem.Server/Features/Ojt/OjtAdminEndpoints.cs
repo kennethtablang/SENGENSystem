@@ -60,29 +60,29 @@ namespace SENGENSystem.Server.Features.Ojt
             group.MapPost("templates/moa/preview", PreviewMoaTemplateAsync);
             group.MapGet("papers", GetPaperDetailsAsync);
             group.MapPut("papers", SavePaperDetailsAsync);
-            group.MapGet("placements/{id:guid}/endorsement/pdf", EndorsementPdfAsync);
-            group.MapGet("students/{ojtId:guid}/consent/pdf", ConsentPdfAsync);
-            group.MapGet("students/{ojtId:guid}/resume/pdf", ResumePdfAsync);
-            group.MapGet("students", ListStudentsAsync);
-            group.MapGet("students/{ojtId:guid}", GetStudentAsync);
-            group.MapGet("attendance", AttendanceAsync);
-            group.MapGet("days/{dayId:guid}", GetDayAsync);
-            group.MapPost("days/review", ReviewDaysAsync);
-            group.MapPost("days/{dayId:guid}/reopen", ReopenDayAsync);
-            group.MapPost("placements/{id:guid}/establishment", DecideEstablishmentAsync);
+            group.MapGet("placements/{id:guid}/endorsement/pdf", EndorsementPdfAsync).CoordinatorsToo();
+            group.MapGet("students/{ojtId:guid}/consent/pdf", ConsentPdfAsync).CoordinatorsToo();
+            group.MapGet("students/{ojtId:guid}/resume/pdf", ResumePdfAsync).CoordinatorsToo();
+            group.MapGet("students", ListStudentsAsync).CoordinatorsToo();
+            group.MapGet("students/{ojtId:guid}", GetStudentAsync).CoordinatorsToo();
+            group.MapGet("attendance", AttendanceAsync).CoordinatorsToo();
+            group.MapGet("days/{dayId:guid}", GetDayAsync).CoordinatorsToo();
+            group.MapPost("days/review", ReviewDaysAsync).CoordinatorsToo();
+            group.MapPost("days/{dayId:guid}/reopen", ReopenDayAsync).CoordinatorsToo();
+            group.MapPost("placements/{id:guid}/establishment", DecideEstablishmentAsync).CoordinatorsToo();
             group.MapPost("placements/{id:guid}/moa/generate", GenerateMoaAsync);
-            group.MapGet("placements/{id:guid}/moa/pdf", MoaPdfAsync);
+            group.MapGet("placements/{id:guid}/moa/pdf", MoaPdfAsync).CoordinatorsToo();
             group.MapPost("placements/{id:guid}/moa/released", MoaReleasedAsync);
             group.MapPost("placements/{id:guid}/moa/signed", MoaSignedAsync);
             group.MapPost("placements/{id:guid}/moa/scan", MoaScanAsync).DisableAntiforgery();
             group.MapPost("placements/{id:guid}/moa/cancel", MoaCancelAsync);
-            group.MapPut("placements/{id:guid}/duty-schedule", SaveDutyScheduleAsync);
+            group.MapPut("placements/{id:guid}/duty-schedule", SaveDutyScheduleAsync).CoordinatorsToo();
             group.MapPost("placements/{id:guid}/ready", MarkReadyAsync);
             group.MapPost("placements/{id:guid}/terminate", TerminateAsync).DisableAntiforgery();
             group.MapPost("placements/{id:guid}/termination-request/decline", DeclineTerminationAsync);
             group.MapPost("students/{ojtId:guid}/complete", CompleteAsync);
-            group.MapGet("report", ReportAsync);
-            group.MapGet("students/{ojtId:guid}/journal/pdf", JournalPdfAsync);
+            group.MapGet("report", ReportAsync).CoordinatorsToo();
+            group.MapGet("students/{ojtId:guid}/journal/pdf", JournalPdfAsync).CoordinatorsToo();
             return app;
         }
 
@@ -236,7 +236,7 @@ namespace SENGENSystem.Server.Features.Ojt
 
         // GET /api/ojt/admin/students?program=&block=&status=&semesterId= — OJT-05/28/30. The active term
         // also lists earlier terms' OJTs that are not finished: their hours and reviews go on.
-        private static async Task<IResult> ListStudentsAsync(string? program, string? block, string? status, Guid? semesterId, AppDbContext db, CancellationToken ct)
+        private static async Task<IResult> ListStudentsAsync(string? program, string? block, string? status, Guid? semesterId, OjtScope scope, AppDbContext db, CancellationToken ct)
         {
             var semester = await TermAsync(db, semesterId, ct);
             if (semester is null) return Results.Ok(new { semester = (object?)null, students = Array.Empty<object>() });
@@ -253,6 +253,7 @@ namespace SENGENSystem.Server.Features.Ojt
                     || (active && o.SemesterId != semester.Id && o.Status != OjtStatus.Completed
                         && o.Placements.Any(p => p.Status == PlacementStatus.Preparing || p.Status == PlacementStatus.Ready
                             || p.DutyDays.Any(d => d.Status == DutyDayStatus.Submitted))), ct);
+            ojts = ojts.Where(o => scope.Covers(o.StudentRegistration!)).ToList();
             var terms = await db.Semesters.AsNoTracking()
                 .Where(s => s.IsActive || s.Id == semester.Id || db.StudentOjts.Any(o => o.SemesterId == s.Id && o.Placements.Any()))
                 .OrderByDescending(s => s.StartDate).Select(s => new { id = s.Id, name = s.Name, isActive = s.IsActive }).ToListAsync(ct);
@@ -303,13 +304,14 @@ namespace SENGENSystem.Server.Features.Ojt
             {
                 semester = new { id = semester.Id, name = semester.Name },
                 terms,
-                blocks = blocks.Values.Distinct().OrderBy(b => b).ToList(),
+                coordinates = scope.Programs?.Select(p => p.ToString()).Order(),
+                blocks = blocks.Where(b => !scope.IsCoordinator || ojts.Any(o => o.StudentRegistrationId == b.Key)).Select(b => b.Value).Distinct().OrderBy(b => b).ToList(),
                 students = rows
             });
         }
 
         // GET /api/ojt/admin/students/{id} — one student's agencies, MOA, days and documents (OJT-40).
-        private static async Task<IResult> GetStudentAsync(Guid ojtId, AppDbContext db, CancellationToken ct)
+        private static async Task<IResult> GetStudentAsync(Guid ojtId, OjtScope scope, AppDbContext db, CancellationToken ct)
         {
             var ojt = await OjtCommon.LoadAsync(db, o => o.Id == ojtId, ct);
             if (ojt is null) return Results.NotFound(new { message = "Student OJT not found." });
@@ -328,6 +330,7 @@ namespace SENGENSystem.Server.Features.Ojt
             return Results.Ok(new
             {
                 id = ojt.Id,
+                canDecide = !scope.IsCoordinator, // the MOA, the start and the end of an OJT are the Academic Head's
                 student = new
                 {
                     name = reg.FullName,
@@ -364,7 +367,7 @@ namespace SENGENSystem.Server.Features.Ojt
 
         // GET /api/ojt/admin/attendance?date= — everyone expected on duty that day: who is in, who is
         // out, who has not timed in, and which records to look at twice.
-        private static async Task<IResult> AttendanceAsync(string? date, AppDbContext db, CancellationToken ct)
+        private static async Task<IResult> AttendanceAsync(string? date, OjtScope scope, AppDbContext db, CancellationToken ct)
         {
             var today = OjtCommon.Today;
             var on = today;
@@ -387,6 +390,7 @@ namespace SENGENSystem.Server.Features.Ojt
                 .Include(p => p.StudentOjt).ThenInclude(o => o!.StudentRegistration)
                 .Where(p => (p.StartDate != null && p.StartDate <= on && (p.EndDate == null || p.EndDate >= on)) || withRecord.Contains(p.Id))
                 .ToListAsync(ct);
+            placements.RemoveAll(p => !scope.Covers(p.StudentOjt!.StudentRegistration!));
             var changes = await OjtTimeLog.ChangesAsync(db, placements.Select(p => p.Id).ToList(), on, ct);
 
             var rows = placements.Select(p =>
@@ -436,7 +440,7 @@ namespace SENGENSystem.Server.Features.Ojt
 
         // POST /api/ojt/admin/days/review — approve or return one or several days (OJT-26/27, BR-O8).
         private static async Task<IResult> ReviewDaysAsync(
-            DayReviewRequest request, ClaimsPrincipal principal, AppDbContext db, AuditLog audit, Notifier notifier, CancellationToken ct)
+            DayReviewRequest request, ClaimsPrincipal principal, OjtScope scope, AppDbContext db, AuditLog audit, Notifier notifier, CancellationToken ct)
         {
             var ids = request.DayIds?.Distinct().ToList() ?? [];
             if (ids.Count == 0) return Bad("Choose at least one duty day.");
@@ -451,6 +455,10 @@ namespace SENGENSystem.Server.Features.Ojt
                 .Include(d => d.Placement).ThenInclude(p => p!.StudentOjt).ThenInclude(o => o!.StudentRegistration)
                 .Where(d => ids.Contains(d.Id))
                 .ToListAsync(ct);
+            if (days.Any(d => !scope.Covers(d.Placement!.StudentOjt!.StudentRegistration!)))
+            {
+                return Results.NotFound(new { message = "Not found among the students you coordinate." });
+            }
             var caps = new Dictionary<(ProgramTrack, Guid), int>();
             var reviewer = OjtCommon.UserId(principal)!.Value;
             var done = 0;
@@ -958,7 +966,7 @@ namespace SENGENSystem.Server.Features.Ojt
             {
                 audit.Record(AuditAction.OjtDutyScheduleSaved, $"Changed {reg.FullName}'s duty schedule at {p.HostEstablishment?.Name}: {before} → {after}.",
                     nameof(OjtPlacement), p.Id.ToString());
-                Tell(notifier, p, "Your duty schedule was changed", $"The Academic Head set it to: {after}.");
+                Tell(notifier, p, "Your duty schedule was changed", $"The school set it to: {after}.");
             }
             await db.SaveChangesAsync(ct);
             var overlaps = await OjtDutySchedule.ClassOverlapsAsync(db, [reg.Id], (await ActiveSemesterAsync(db, ct))?.Id ?? p.StudentOjt.SemesterId, ct);
@@ -996,7 +1004,7 @@ namespace SENGENSystem.Server.Features.Ojt
 
         // ------------------------------------------------------------------ completion & termination
 
-        // POST /api/ojt/admin/students/{id}/complete — OJT-32, INT-05 (resolves the clearance hold).
+        // POST /api/ojt/admin/students/{id}/complete — OJT-32.
         private static async Task<IResult> CompleteAsync(Guid ojtId, CompleteOjtRequest request, ClaimsPrincipal principal, AppDbContext db, AuditLog audit, Notifier notifier, CancellationToken ct)
         {
             var ojt = await OjtCommon.LoadAsync(db, o => o.Id == ojtId, ct);
@@ -1025,18 +1033,16 @@ namespace SENGENSystem.Server.Features.Ojt
                 p.EndDate = OjtCommon.Today;
             }
 
-            var resolved = await ClearanceOjtLink.ResolveOjtDeficienciesAsync(db, reg.Id, ojt.CompletedByUserId, ct);
             var posted = await PostToAcademicRecordAsync(db, ojt, reg, ct);
             audit.Record(AuditAction.OjtCompleted,
                 $"Marked {reg.FullName}'s OJT Completed with {hours.ApprovedHours} of {ojt.RequiredHours} h approved"
                     + (ojt.FinalGrade is null ? "." : $", grade {ojt.FinalGrade}.")
-                    + (resolved > 0 ? " The OJT clearance deficiency was resolved." : string.Empty)
                     + (posted.Count > 0 ? $" Recorded Passed in the academic record for {string.Join(", ", posted)}." : string.Empty),
                 nameof(StudentOjt), ojt.Id.ToString());
             if (reg.UserId is { } u)
             {
                 notifier.Notify(u, NotificationKind.Ojt, "OJT completed",
-                    "Congratulations! Your OJT is marked Completed." + (resolved > 0 ? " Its clearance hold was lifted." : string.Empty), "/ojt");
+                    "Congratulations! Your OJT is marked Completed.", "/ojt");
             }
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { message = "OJT marked Completed." });
@@ -1173,7 +1179,7 @@ namespace SENGENSystem.Server.Features.Ojt
 
         // GET /api/ojt/admin/report — Excel: students with MOA status, hours and completion (OJT-33),
         // and terminations by agency, program and reason (OJT-41).
-        private static async Task<IResult> ReportAsync(Guid? semesterId, AppDbContext db, CancellationToken ct)
+        private static async Task<IResult> ReportAsync(Guid? semesterId, OjtScope scope, AppDbContext db, CancellationToken ct)
         {
             var semester = await TermAsync(db, semesterId, ct);
             if (semester is null) return Conflict("There is no active term.");
@@ -1187,7 +1193,7 @@ namespace SENGENSystem.Server.Features.Ojt
             string[] head = ["Student no.", "Name", "Program", "Agency", "Placement", "MOA no.", "MOA status", "Start", "Required h", "Approved h", "Pending h", "Remaining h", "Status", "Grade"];
             for (var i = 0; i < head.Length; i++) sheet.Cell(1, i + 1).Value = head[i];
             var row = 2;
-            foreach (var o in ojts.OrderBy(o => o.StudentRegistration!.Program).ThenBy(o => o.StudentRegistration!.LastName))
+            foreach (var o in ojts.Where(o => scope.Covers(o.StudentRegistration!)).OrderBy(o => o.StudentRegistration!.Program).ThenBy(o => o.StudentRegistration!.LastName))
             {
                 var reg = o.StudentRegistration!;
                 var hours = OjtCommon.Hours(o, Cap(caps, o.SemesterId, reg.Program));

@@ -211,7 +211,7 @@ namespace SENGENSystem.Server.Tests.Integration
                 var ids = clearances.Select(c => c.Id).ToList();
                 Assert.Equal(200, await db.Clearances.CountAsync(c => ids.Contains(c.Id) && c.Status == ClearanceStatus.Open));
                 var students = registrations.Select(r => r.Id).ToList();
-                Assert.Equal(100, await db.Deficiencies.CountAsync(d => students.Contains(d.StudentRegistrationId) && d.Source == DeficiencySource.Ojt));
+                Assert.False(await db.Deficiencies.AnyAsync(d => students.Contains(d.StudentRegistrationId))); // an unfinished OJT holds nobody
                 Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10), $"Took {clock.Elapsed.TotalSeconds:0.0} s.");
             }
             finally

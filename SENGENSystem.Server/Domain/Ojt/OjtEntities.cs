@@ -1,5 +1,22 @@
 namespace SENGENSystem.Server.Domain
 {
+    /// <summary>A faculty member the Academic Head put in charge of one program's OJT students. One row per program.</summary>
+    public class OjtCoordinator
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+
+        /// <summary>The faculty member.</summary>
+        public Guid UserId { get; set; }
+
+        public User? User { get; set; }
+
+        public ProgramTrack Program { get; set; }
+
+        public Guid AssignedByUserId { get; set; }
+
+        public DateTime AssignedAtUtc { get; set; } = DateTime.UtcNow;
+    }
+
     /// <summary>
     /// The required OJT hours for one program in one term (OJT-01/02, BR-O1). Never fixed in code:
     /// a program without a row cannot start OJT (OJT-03).

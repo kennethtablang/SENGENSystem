@@ -4,7 +4,7 @@ namespace SENGENSystem.Server.Domain
 
     /// <summary>
     /// What an office means to the system, beyond its name. Most offices only sign; three carry
-    /// rules: the Cashier records promissory notes, the Academic Head receives the OJT deficiency
+    /// rules: the Cashier records promissory notes, the Academic Head sees the OJT hours left
     /// (INT-05), and the School Admin office gives the final "Fully Cleared" approval (CLR-12).
     /// </summary>
     public enum ClearanceOfficeKind
@@ -86,7 +86,7 @@ namespace SENGENSystem.Server.Domain
         /// <summary>Raised from a hold note, so every hold has an open deficiency behind it (BR-C3).</summary>
         Hold = 1,
 
-        /// <summary>Posted by the system while the student's OJT is incomplete (INT-05).</summary>
+        /// <summary>Old rows only: an unfinished OJT used to hold the clearance. It is a note now (INT-05).</summary>
         Ojt = 2
     }
 

@@ -141,11 +141,10 @@ namespace SENGENSystem.Server.Features.Clearance
             !string.IsNullOrWhiteSpace(r.User?.Email) ? r.User!.Email : r.Email;
 
         /// <summary>
-        /// Builds the items for approved clearances and posts the OJT deficiency where the student has an
-        /// incomplete OJT this term (BR-C10, INT-05, INT-07). Takes the whole batch, so approving 200 at
-        /// once reads the offices and the OJTs once, not 200 times (NFR-03).
+        /// Builds the items for approved clearances (BR-C10). Takes the whole batch, so approving 200 at
+        /// once reads the offices once, not 200 times (NFR-03).
         /// </summary>
-        public static async Task OpenAsync(AppDbContext db, IReadOnlyCollection<Domain.Clearance> clearances, Guid semesterId, Guid actorId, CancellationToken ct)
+        public static async Task OpenAsync(AppDbContext db, IReadOnlyCollection<Domain.Clearance> clearances, CancellationToken ct)
         {
             var offices = await db.ClearanceOffices.AsNoTracking().Where(o => o.IsActive).OrderBy(o => o.SignOrder).ToListAsync(ct);
             var periodIds = clearances.Select(c => c.PeriodId).Distinct().ToList();
@@ -166,7 +165,6 @@ namespace SENGENSystem.Server.Features.Clearance
                 clearance.Status = ClearanceStatus.Open;
                 Recompute(clearance);
             }
-            await ClearanceOjtLink.PostOjtDeficienciesAsync(db, clearances.Select(c => c.StudentRegistrationId).ToList(), semesterId, actorId, ct);
         }
 
         public static object ItemDto(ClearanceItem i, ClearanceOffice office, SigningRequest? openRequest, SigningRequest? lastHold, int ahead,
@@ -194,75 +192,28 @@ namespace SENGENSystem.Server.Features.Clearance
     }
 
     /// <summary>
-    /// The link between OJT Monitoring and the clearance (INT-05, INT-07): while a student's OJT this
-    /// term is incomplete, the Academic Head office carries a deficiency listing what is missing; it
-    /// is resolved the moment the OJT is marked Completed. Students with no OJT subject get none.
+    /// What a clearance says about an OJT (INT-05, INT-07). An unfinished OJT is a note and holds nothing:
+    /// its hours may run past the term, and a held clearance would keep the student from enrolling to finish them.
     /// </summary>
-    internal static class ClearanceOjtLink
+    internal static class ClearanceOjtNote
     {
-        public const string Category = "OJT incomplete";
-
-        /// <summary>Posts the deficiency for each of these students whose OJT this term is not complete.</summary>
-        public static async Task PostOjtDeficienciesAsync(AppDbContext db, IReadOnlyCollection<Guid> registrationIds, Guid semesterId, Guid actorId, CancellationToken ct)
+        /// <summary>The student's OJT if they took an OJT subject in that term, with its hours; null if they did not.</summary>
+        public static async Task<(string Status, OjtHoursDto? Hours)?> FindAsync(AppDbContext db, StudentRegistration student, Guid semesterId, CancellationToken ct)
         {
-            var enrolled = await OjtCommon.EnrolledRegistrationIds(db, semesterId).Where(id => registrationIds.Contains(id)).ToListAsync(ct);
-            if (enrolled.Count == 0) return; // INT-07
-            var office = await db.ClearanceOffices.AsNoTracking().FirstOrDefaultAsync(o => o.Kind == ClearanceOfficeKind.AcademicHead && o.IsActive, ct);
-            if (office is null) return;
-
-            var ojts = await OjtCommon.OneEachAsync(db, enrolled, ct);
-            var caps = await db.OjtRequirements.AsNoTracking().Where(r => r.SemesterId == semesterId)
-                .ToDictionaryAsync(r => r.Program, r => r.MaxHoursPerDay, ct);
-            var posted = (await db.Deficiencies.Where(d => enrolled.Contains(d.StudentRegistrationId) && d.SemesterId == semesterId
-                    && d.Source == DeficiencySource.Ojt && (d.Status == DeficiencyStatus.Open || d.Status == DeficiencyStatus.ProofSubmitted))
-                .Select(d => d.StudentRegistrationId).ToListAsync(ct)).ToHashSet();
-
-            foreach (var registrationId in enrolled)
-            {
-                var ojt = ojts.GetValueOrDefault(registrationId);
-                if (ojt?.Status == OjtStatus.Completed || posted.Contains(registrationId)) continue;
-
-                string details;
-                if (ojt is null)
-                {
-                    details = "OJT has not started. Complete the required OJT hours.";
-                }
-                else
-                {
-                    var hours = OjtCommon.Hours(ojt, caps.GetValueOrDefault(ojt.StudentRegistration!.Program, OjtCommon.FallbackMaxHoursPerDay));
-                    details = ojt.RequiredHours > 0
-                        ? $"OJT incomplete: {hours.ApprovedHours} of {ojt.RequiredHours} hours approved, {hours.RemainingHours} hours remaining."
-                        : "OJT incomplete: the required hours are still to be completed.";
-                }
-
-                db.Deficiencies.Add(new Deficiency
-                {
-                    StudentRegistrationId = registrationId,
-                    OfficeId = office.Id,
-                    SemesterId = semesterId,
-                    Category = Category,
-                    Details = details,
-                    HowToSettle = "Resolved automatically when the Academic Head marks your OJT Completed.",
-                    Source = DeficiencySource.Ojt,
-                    CreatedByUserId = actorId
-                });
-            }
+            if (!await OjtCommon.IsEnrolledAsync(db, student.Id, semesterId, ct)) return null;
+            if ((await OjtCommon.OneEachAsync(db, [student.Id], ct)).GetValueOrDefault(student.Id) is not { } ojt) return (nameof(OjtStatus.NotStarted), null);
+            var cap = (await OjtCommon.RequirementAsync(db, student.Program, semesterId, ct))?.MaxHoursPerDay ?? OjtCommon.FallbackMaxHoursPerDay;
+            return (ojt.Status.ToString(), OjtCommon.Hours(ojt, cap));
         }
 
-        /// <summary>Settles the OJT deficiencies of a completed OJT, in every term it ran through. Returns how many were resolved.</summary>
-        public static async Task<int> ResolveOjtDeficienciesAsync(AppDbContext db, Guid registrationId, Guid? actorId, CancellationToken ct)
+        /// <summary>The note on the student's own clearance page; null when there is nothing left to finish.</summary>
+        public static async Task<string?> ForStudentAsync(AppDbContext db, StudentRegistration student, Guid semesterId, CancellationToken ct)
         {
-            var rows = await db.Deficiencies.Where(d => d.StudentRegistrationId == registrationId
-                && d.Source == DeficiencySource.Ojt && (d.Status == DeficiencyStatus.Open || d.Status == DeficiencyStatus.ProofSubmitted))
-                .ToListAsync(ct);
-            foreach (var d in rows)
-            {
-                d.Status = DeficiencyStatus.Settled;
-                d.ResolvedAtUtc = DateTime.UtcNow;
-                d.ResolvedByUserId = actorId;
-                d.ReviewRemarks = "OJT marked Completed.";
-            }
-            return rows.Count;
+            if (await FindAsync(db, student, semesterId, ct) is not { } ojt || ojt.Status == nameof(OjtStatus.Completed)) return null;
+            var progress = ojt.Hours is { RequiredHours: > 0 } h
+                ? $"Your OJT is not finished: {h.ApprovedHours:0.##} of {h.RequiredHours} hours approved, {h.RemainingHours:0.##} remaining."
+                : "Your OJT is not finished.";
+            return progress + " This does not hold your clearance, but you must finish it before you graduate.";
         }
     }
 

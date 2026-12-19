@@ -7,7 +7,7 @@ hand from the steps alone.
 **B** = clicked through in a real browser (Chrome, driven by a script with real mouse and keyboard input) on a copy of
 the development database, signed in as that role.
 
-_Last run: December 19, 2026. 76 cases, all passed. 429 automated tests pass. A person has not yet repeated them by hand._
+_Last run: December 19, 2026. 80 cases, all passed. 440 automated tests pass. A person has not yet repeated them by hand._
 
 ## Shared
 
@@ -93,10 +93,10 @@ _Last run: December 19, 2026. 76 cases, all passed. 429 automated tests pass. A 
 | --- | --- | --- | --- | --- |
 | INT-01 | Compare a student's details in OJT and clearance with Registration. | The same record, not a copy. | A, B | Passed |
 | INT-02 | Approve a student's place in an OJT subject. | The student appears in OJT monitoring. | A, B | Passed |
-| INT-05 | Ask the Academic Head to sign with the OJT unfinished; then complete it. | Blocked, with the hours missing; settled by completion. | A, B | Passed |
+| INT-05 | Ask every office to sign with the OJT unfinished. | All can sign and the student becomes Fully Cleared. The student, the Academic Head and the School Admin see the hours left. | A, B | Passed |
 | INT-06 | Enrollment staff: open Clearance status and choose a term. | Status and open deficiencies for that term. | A, B | Passed |
 | INT-06 (a) | Activate the next term while a student's OJT and clearance are unfinished. | Both stay open to the student and the offices, with the name of their term. | A, B | Passed |
-| INT-07 | Clear a student with no OJT subject. | No OJT deficiency. | A | Passed |
+| INT-07 | Clear a student with no OJT subject. | No OJT note. | A | Passed |
 
 ## Added by the school's request (Dec 19, 2026)
 
@@ -109,3 +109,7 @@ _Last run: December 19, 2026. 76 cases, all passed. 429 automated tests pass. A 
 | ADD-05 | Try to remove files before the ZIP is downloaded, or after an incomplete download. | Refused; every file is still in the system. | A | Passed |
 | ADD-06 | Remove the files after a download, then open the student's journal and one of the files. | The record opens and says the photo is in the school's backup. The Academic Head sees which ZIP holds it. | A, B | Passed |
 | ADD-07 | Enroll a student with an unfinished OJT in the OJT subject again next term. | The same OJT continues, with its agency and hours. After completion, enrolling again opens no second OJT. | A | Passed |
+| ADD-08 | As the School Admin or Super Admin, open Role access, clear Enlistment approvals for the Registrar and save. | The Registrar no longer sees the page, and the server refuses it. Ticking it again brings it back. | A, B | Passed |
+| ADD-09 | On Role access, tick Audit trail for the Cashier and save. | The Cashier can open the audit trail and nothing else new. The change is in the audit trail. | A, B | Passed |
+| ADD-10 | As the Academic Head, open OJT hours & subjects → OJT Coordinators, add a faculty member and tick ITP. Sign in as them. | OJT monitoring appears and lists ITP students only. They can review days and agency details; the MOA, ready, terminate and complete buttons are absent and the server refuses them. | A, B | Passed |
+| ADD-11 | Clear the tick while the coordinator is signed in. | The server refuses them at once and the page leaves their sidebar. | A, B | Passed |

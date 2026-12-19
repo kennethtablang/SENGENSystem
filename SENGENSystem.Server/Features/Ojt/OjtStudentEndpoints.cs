@@ -216,6 +216,8 @@ namespace SENGENSystem.Server.Features.Ojt
                     finalGrade = m.Ojt.FinalGrade,
                     completedAtUtc = OjtCommon.Utc(m.Ojt.CompletedAtUtc)
                 },
+                coordinators = (await OjtCoordinators.Active(db).Where(c => c.Program == r.Program).Select(c => c.User!).ToListAsync(ct))
+                    .OrderBy(u => u.LastName).Select(u => new { name = u.FullName, email = u.Email }),
                 hours = OjtCommon.Hours(m.Ojt, m.Cap),
                 live = live is null ? null : OjtCommon.PlacementDto(live),
                 placements = m.Ojt.Placements.OrderBy(p => p.PlacementNo).Select(OjtCommon.PlacementDto).ToList(),
@@ -271,7 +273,7 @@ namespace SENGENSystem.Server.Features.Ojt
             if (OjtCommon.Live(m.Ojt) is not { } live) return Conflict("Save your agency details first.");
             if (live.Status != PlacementStatus.Preparing)
             {
-                return Conflict("Your duty schedule was accepted when you were marked ready. Ask the Academic Head to change it.");
+                return Conflict("Your duty schedule was accepted when you were marked ready. Ask your OJT Coordinator or the Academic Head to change it.");
             }
             var (hours, refusal) = OjtDutySchedule.Parse(request);
             if (refusal is not null) return Bad(refusal);
@@ -325,7 +327,7 @@ namespace SENGENSystem.Server.Features.Ojt
             if (live is not null && !EstablishmentEditable(live))
             {
                 return Conflict(live.EstablishmentStatus == EstablishmentReview.Confirmed && live.MoaStatus is MoaStatus.None or MoaStatus.Cancelled
-                    ? "The Academic Head has confirmed these details. Ask them to return the details if something must change."
+                    ? "The school has confirmed these details. Ask them to return the details if something must change."
                     : "These details are locked because the MOA has been generated. A correction needs the Academic Head to cancel that MOA first.");
             }
 
@@ -360,8 +362,7 @@ namespace SENGENSystem.Server.Features.Ojt
             {
                 live.EstablishmentStatus = EstablishmentReview.Submitted;
                 live.EstablishmentSubmittedAtUtc = DateTime.UtcNow;
-                var heads = await AcademicHeadIdsAsync(db, ct);
-                notifier.NotifyMany(heads, NotificationKind.Ojt,
+                notifier.NotifyMany(await OjtCoordinators.ReviewerIdsAsync(db, m.Registration.Program, ct), NotificationKind.Ojt,
                     "OJT establishment details to confirm",
                     $"{m.Registration.FullName} sent the details of {name} for confirmation.",
                     "/ojt/monitoring");
@@ -378,7 +379,7 @@ namespace SENGENSystem.Server.Features.Ojt
             return Results.Ok(new
             {
                 message = request.Submit
-                    ? "Sent to the Academic Head for confirmation."
+                    ? "Sent to the school for confirmation."
                     : "Draft saved."
             });
         }
@@ -538,7 +539,7 @@ namespace SENGENSystem.Server.Features.Ojt
                 $"{m.Registration.FullName} corrected a time on {day.WorkDate:yyyy-MM-dd}: {before} → {after}. Reason: {reason}",
                 nameof(DtrPunch), punch.Id.ToString());
             await db.SaveChangesAsync(ct);
-            return Results.Ok(new { message = "Time corrected. The Academic Head sees the original time and your reason." });
+            return Results.Ok(new { message = "Time corrected. The reviewer sees the original time and your reason." });
         }
 
         // POST /api/ojt/me/punches/{id}/remove — a session that never happened (a wrong click found late).
@@ -560,7 +561,7 @@ namespace SENGENSystem.Server.Features.Ojt
                 nameof(DtrPunch), punch.Id.ToString());
             db.DtrPunches.Remove(punch);
             await db.SaveChangesAsync(ct);
-            return Results.Ok(new { message = "Time removed. It stays in the day's history for the Academic Head." });
+            return Results.Ok(new { message = "Time removed. It stays in the day's history for the reviewer." });
         }
 
         private static readonly string OutBeforeIn =
@@ -676,7 +677,7 @@ namespace SENGENSystem.Server.Features.Ojt
                     + $"{(inTime is null ? "(open)" : inTime.Value.ToString("HH:mm"))}–{outTime:HH:mm}. Reason: {reason}",
                 nameof(DtrPunch), punch.Id.ToString());
             await db.SaveChangesAsync(ct);
-            return Results.Ok(new { message = "Manual entry saved. It is marked as manual for the Academic Head." });
+            return Results.Ok(new { message = "Manual entry saved. It is marked as manual for the reviewer." });
         }
 
         private static bool TryTime(string? value, out TimeOnly time) =>
@@ -745,7 +746,7 @@ namespace SENGENSystem.Server.Features.Ojt
                     + $"({OjtCommon.Round(OjtCommon.WorkedMinutes(day, mine.Cap) / 60.0)} h) for review.",
                 nameof(DutyDay), day.Id.ToString());
             await db.SaveChangesAsync(ct);
-            return Results.Ok(new { message = "Sent to the Academic Head for review." });
+            return Results.Ok(new { message = "Sent for review." });
         }
 
         // POST /api/ojt/me/days/{id}/images — multipart: file, caption, confirmAllowed (OJT-24, BR-O11).
@@ -1075,9 +1076,17 @@ namespace SENGENSystem.Server.Features.Ojt
 
             var belongsToOjt = ownerUserId is not null
                 || await db.OjtPlacements.AsNoTracking().AnyAsync(p => p.MoaSignedFileId == fileId || p.TerminationFileId == fileId, ct);
-            if (!belongsToOjt || (!isHead && ownerUserId != userId))
+            if (!belongsToOjt) return Results.NotFound();
+            if (!isHead && ownerUserId != userId)
             {
-                return Results.NotFound();
+                // An OJT Coordinator opens their programs' files, except medical certificates and what supports a termination.
+                var programs = await OjtCoordinators.ProgramsAsync(db, userId, ct);
+                if (programs.Count == 0 || !await db.StudentRegistrations.AnyAsync(r => r.UserId == ownerUserId && programs.Contains(r.Program), ct)
+                    || await db.StoredFiles.AnyAsync(f => f.Id == fileId && f.IsSensitive, ct)
+                    || await db.OjtPlacements.AnyAsync(p => p.TerminationFileId == fileId, ct))
+                {
+                    return Results.NotFound();
+                }
             }
 
             var file = await db.StoredFiles.AsNoTracking().FirstOrDefaultAsync(f => f.Id == fileId, ct);

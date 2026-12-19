@@ -18,14 +18,14 @@ Tuition payment is outside the system and stays with the Cashier's office.
 | **Student clearance** | Clearance requests, a signing queue for each office, deficiencies (with Excel import), automatic photo compression for proofs, deadline reminders, a block on enrolling next term until it is finished (with an Academic Head override), and a certificate anyone can verify by QR code |
 | **File backups** | Finished OJT and clearance files gathered daily, weekly or monthly into a ZIP with named folders. They are removed from the system only after it is downloaded |
 | **Student app** | An Android app for students only, with automatic updates, camera photos for the OJT journal and saved PDFs. Students download it at `/get-app` |
-| **Administration** | Reports (PDF and Excel), user management, system parameters, email outbox, audit trail, bug reports, ISO/IEC 25010 rating survey |
+| **Administration** | Reports (PDF and Excel), user management, role access, system parameters, email outbox, audit trail, bug reports, ISO/IEC 25010 rating survey |
 
 ## Roles
 
 | Role | Main work |
 |---|---|
 | Student | SIS, enlistment, schedule, My OJT (only while enrolled in an OJT subject), My clearance |
-| Faculty Member | Teaching schedule |
+| Faculty Member | Teaching schedule; OJT monitoring for a program when the Academic Head makes them its OJT Coordinator |
 | Admission Officer | Document requirements, term activations, student numbers, transferee evaluation |
 | Registrar | Registrations, enlistment approvals, academic records, schedule publishing |
 | Academic Head | Scheduling, faculty load, curricula, OJT monitoring, clearance requests, file backups |
@@ -34,6 +34,8 @@ Tuition payment is outside the system and stays with the Cashier's office.
 | Super Admin | Everything, including user management and the rating survey |
 
 Clearance signatories are set per office on **Clearance setup**, not fixed to a role.
+
+These are the defaults. The School Admin and the Super Admin can turn functions on or off for each role on **Role access**.
 
 ## Built with
 

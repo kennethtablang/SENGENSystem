@@ -277,6 +277,49 @@ namespace SENGENSystem.Server.Tests.Integration
             mine.GetProperty("clearance").GetProperty("items").EnumerateArray().Single(i => i.GetProperty("signOrder").GetInt32() == order);
 
         [SqlFact]
+        public async Task An_unfinished_OJT_is_a_note_on_the_clearance_and_holds_nothing()
+        {
+            var s = new EnlistmentScenario(app);
+            var term = await s.ActiveTermAsync();
+            await OpenClearancePeriodAsync(term);
+            var (registration, student) = await OjtStudentAsync(s, term);
+            var head = await app.SignedInAsync(AcademicHead, StaffPassword);
+            await JsonAsync(await student.PostAsync("/api/clearance/me/request", null));
+            var mine = await GetJsonAsync(student, "/api/clearance/me");
+            await JsonAsync(await head.PostAsJsonAsync("/api/clearance/requests/decide",
+                new { clearanceIds = new[] { mine.GetProperty("clearance").GetProperty("id").GetGuid() }, action = "approve" }));
+
+            foreach (var (order, account) in new[] { (1, Cashier), (2, AdmissionOfficer), (3, Registrar), (4, AcademicHead), (5, SchoolAdmin) })
+            {
+                var signer = await app.SignedInAsync(account, account == SchoolAdmin ? SchoolAdminPassword : StaffPassword);
+                var itemId = Item(await GetJsonAsync(student, "/api/clearance/me"), order).GetProperty("id").GetGuid();
+                await JsonAsync(await student.PostAsync($"/api/clearance/me/items/{itemId}/request-signing", null));
+                var request = await WaitingRequestIdAsync(itemId);
+
+                // The two offices that judge the whole student see it; the others do not.
+                var ojt = (await GetJsonAsync(signer, $"/api/clearance/staff/signing/{request}")).GetProperty("ojt");
+                Assert.Equal(order >= 4, ojt.ValueKind == JsonValueKind.Object);
+                if (order >= 4) Assert.NotEqual("Completed", ojt.GetProperty("status").GetString());
+
+                await JsonAsync(order == 5 ? await signer.PostAsJsonAsync($"/api/clearance/staff/signing/{request}/fully-cleared", new { confirm = true })
+                    : await signer.PostAsync($"/api/clearance/staff/signing/{request}/sign", null));
+            }
+
+            mine = await GetJsonAsync(student, "/api/clearance/me");
+            Assert.Equal("FullyCleared", mine.GetProperty("clearance").GetProperty("status").GetString());
+            Assert.Contains("does not hold your clearance", mine.GetProperty("ojtNote").GetString());
+            await using (var scope = app.Scope(out var db))
+            {
+                Assert.False(await db.Deficiencies.AnyAsync(d => d.StudentRegistrationId == registration.Id));
+            }
+
+            // A student with no OJT subject gets no note (INT-07).
+            var (_, otherEmail) = await s.StudentAsync(term);
+            var other = await app.SignedInAsync(otherEmail, EnlistmentScenario.StudentPassword);
+            Assert.Equal(JsonValueKind.Null, (await GetJsonAsync(other, "/api/clearance/me")).GetProperty("ojtNote").ValueKind);
+        }
+
+        [SqlFact]
         public async Task A_clearance_goes_from_request_through_every_office_in_order_to_a_verifiable_certificate()
         {
             var s = new EnlistmentScenario(app);
@@ -374,51 +417,6 @@ namespace SENGENSystem.Server.Tests.Integration
             Assert.Contains((await stranger.GetAsync($"/api/clearance/certificates/{certificateId}/pdf")).StatusCode,
                 new[] { HttpStatusCode.NotFound, HttpStatusCode.Forbidden });
             Assert.NotEqual(Guid.Empty, registration.Id);
-        }
-
-        [SqlFact]
-        public async Task An_unfinished_OJT_holds_the_Academic_Head_office_until_the_OJT_is_completed()
-        {
-            var s = new EnlistmentScenario(app);
-            var term = await s.ActiveTermAsync();
-            await OpenClearancePeriodAsync(term);
-            var (registration, student) = await OjtStudentAsync(s, term);
-            var head = await app.SignedInAsync(AcademicHead, StaffPassword);
-
-            await JsonAsync(await student.PostAsync("/api/clearance/me/request", null));
-            var clearanceId = (await GetJsonAsync(student, "/api/clearance/me")).GetProperty("clearance").GetProperty("id").GetGuid();
-            await JsonAsync(await head.PostAsJsonAsync("/api/clearance/requests/decide", new { clearanceIds = new[] { clearanceId }, action = "approve" }));
-
-            var ojtDeficiency = (await GetJsonAsync(student, "/api/clearance/me")).GetProperty("deficiencies").EnumerateArray()
-                .Single(d => d.GetProperty("source").GetString() == "Ojt");
-            Assert.Equal("Open", ojtDeficiency.GetProperty("status").GetString());
-            Assert.False(ojtDeficiency.GetProperty("canUploadProof").GetBoolean());
-
-            // Completing the OJT settles it. Arranged directly: an approved day that meets a small requirement.
-            Guid ojtId;
-            await GetJsonAsync(student, "/api/ojt/me"); // the student's OJT record is made on first visit
-            await using (var scope = app.Scope(out var db))
-            {
-                ojtId = (await db.StudentOjts.SingleAsync(o => o.StudentRegistrationId == registration.Id)).Id;
-            }
-            await using (var scope = app.Scope(out var db))
-            {
-                var placement = new OjtPlacement
-                {
-                    StudentOjtId = ojtId, PlacementNo = 1, Status = PlacementStatus.Ready, StartDate = InstitutionClock.Today.AddDays(-3),
-                    MoaStatus = MoaStatus.Signed, EstablishmentStatus = EstablishmentReview.Confirmed,
-                    HostEstablishment = new HostEstablishment { Name = $"Done {Guid.NewGuid():N}"[..18], Address = "Lucap" }
-                };
-                placement.DutyDays.Add(new DutyDay { WorkDate = InstitutionClock.Today.AddDays(-2), Status = DutyDayStatus.Approved, ApprovedMinutes = 120, Activities = "Work" });
-                db.OjtPlacements.Add(placement);
-                (await db.StudentOjts.SingleAsync(o => o.Id == ojtId)).RequiredHours = 2;
-                await db.SaveChangesAsync();
-            }
-            await JsonAsync(await head.PostAsJsonAsync($"/api/ojt/admin/students/{ojtId}/complete", new { finalGrade = (string?)null }));
-
-            var after = (await GetJsonAsync(student, "/api/clearance/me")).GetProperty("deficiencies").EnumerateArray()
-                .Single(d => d.GetProperty("id").GetGuid() == ojtDeficiency.GetProperty("id").GetGuid());
-            Assert.Equal("Settled", after.GetProperty("status").GetString());
         }
 
         [SqlFact]

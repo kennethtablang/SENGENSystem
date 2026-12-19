@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { loginAccount, verifyTwoFactor, resendTwoFactor } from './api';
+import { fetchRoleAccess, loginAccount, verifyTwoFactor, resendTwoFactor } from './api';
 import { useAuth } from './useAuth';
 import AuthLayout from './AuthLayout';
 import PasswordInput from './PasswordInput';
@@ -22,8 +22,8 @@ function LoginPage() {
 
     const justRegistered = location.state?.registered;
 
-    function finish(token, user) {
-        login(token, user);
+    async function finish(token, user) {
+        login(token, user, await fetchRoleAccess(token));
         navigate('/', { replace: true });
     }
 
@@ -38,7 +38,7 @@ function LoginPage() {
                 setChallengeToken(result.challengeToken);
                 setCode('');
             } else {
-                finish(result.token, result.user);
+                await finish(result.token, result.user);
             }
         } catch (err) {
             setError(err.message);
@@ -54,7 +54,7 @@ function LoginPage() {
         setSubmitting(true);
         try {
             const { token, user } = await verifyTwoFactor({ challengeToken, code: code.trim() });
-            finish(token, user);
+            await finish(token, user);
         } catch (err) {
             setError(err.message);
             notifyError(err.message);

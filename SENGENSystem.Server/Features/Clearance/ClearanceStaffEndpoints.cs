@@ -181,7 +181,7 @@ namespace SENGENSystem.Server.Features.Clearance
             {
                 foreach (var term in clearances.GroupBy(c => c.Period!.SemesterId))
                 {
-                    await ClearanceCommon.OpenAsync(db, term.ToList(), term.Key, actor, ct);
+                    await ClearanceCommon.OpenAsync(db, term.ToList(), ct);
                 }
             }
             foreach (var c in clearances)
@@ -443,14 +443,9 @@ namespace SENGENSystem.Server.Features.Clearance
             var openAnywhere = deficiencies.Count(d => d.IsOpen);
             var openHere = deficiencies.Count(d => d.IsOpen && d.OfficeId == r.OfficeId);
 
-            object? ojt = null;
-            if (r.Item.Office.Kind == ClearanceOfficeKind.AcademicHead && await OjtCommon.IsEnrolledAsync(db, reg.Id, semesterId, ct))
-            {
-                var row = (await OjtCommon.OneEachAsync(db, [reg.Id], ct)).GetValueOrDefault(reg.Id);
-                var cap = (await OjtCommon.RequirementAsync(db, reg.Program, semesterId, ct))?.MaxHoursPerDay ?? OjtCommon.FallbackMaxHoursPerDay;
-                ojt = row is null ? new { status = "NotStarted", hours = (OjtHoursDto?)null }
-                    : new { status = row.Status.ToString(), hours = (OjtHoursDto?)OjtCommon.Hours(row, cap) };
-            }
+            // Shown to the two offices that judge the whole student. It never holds the signature.
+            var ojt = (isFinal || r.Item.Office.Kind == ClearanceOfficeKind.AcademicHead) && await ClearanceOjtNote.FindAsync(db, reg, semesterId, ct) is { } note
+                ? new { status = note.Status, hours = note.Hours } : null;
 
             var type = ClearanceCommon.TypeLabel(await ClearanceCommon.PeriodsAsync(db, semesterId, ct), c.PeriodId);
             return Results.Ok(new
@@ -895,7 +890,6 @@ namespace SENGENSystem.Server.Features.Clearance
             var (d, error) = await LoadDeficiencyAsync(id, principal, db, ct);
             if (error is not null) return error;
             if (!d!.IsOpen) return Conflict("This deficiency is already resolved.");
-            if (d.Source == DeficiencySource.Ojt) return Conflict("The OJT deficiency is resolved when the OJT is marked Completed.");
             var before = d.Status;
             var remarks = (request.Remarks ?? string.Empty).Trim();
             Resolve(d, DeficiencyStatus.Settled, ClearanceCommon.UserId(principal)!.Value, remarks.Length == 0 ? "Settled at the office." : remarks);

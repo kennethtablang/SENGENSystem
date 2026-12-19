@@ -287,6 +287,13 @@ export const navGroups = [
                 desc: 'Create, update, and deactivate accounts across all roles.'
             },
             {
+                to: '/role-access',
+                label: 'Role access',
+                icon: 'shield',
+                roles: [],
+                desc: 'Choose which functions each role can use.'
+            },
+            {
                 to: '/survey-admin',
                 label: 'Rating survey',
                 icon: 'star',
@@ -372,7 +379,7 @@ export const navGroups = [
                 icon: 'clock',
                 roles: ['AcademicHead'],
                 hideFor: ['SchoolAdmin'],
-                desc: 'Required OJT hours and the daily limit for each program, and which subjects are OJT subjects.'
+                desc: 'Required OJT hours and the daily limit for each program, which subjects are OJT subjects, and the faculty who are OJT Coordinators.'
             },
             {
                 to: '/file-backups',
@@ -470,6 +477,18 @@ export const navMinor = [
     }
 ];
 
+/* The pages an admin turned on or off for this user's role (Role access page), as the server reports
+   them. Only the signed-in role's, so it applies whenever canSee is asked about that role. */
+const NO_CHANGES = { on: [], off: [] };
+let access = NO_CHANGES;
+
+export function setAccess(next) {
+    access = next?.on && next?.off ? next : NO_CHANGES;
+}
+
+/* A page turned off for this role: typing its address leads back to the dashboard. */
+export const isTurnedOff = (path) => access.off.includes(path);
+
 /* `badges` is the live count map from useNavBadges. It is optional: callers that don't have it
    simply won't see the badge-gated items, which is the safe default for a personal, transient
    entry nobody should be pointed at speculatively. */
@@ -480,7 +499,8 @@ export function canSee(item, role, badges = null) {
     if (item.onlyWhenBadge && !(badges?.[item.onlyWhenBadge] > 0)) return false;
     // Super Admin and School Admin both reach every function (Super Admin also the super-admin-only
     // items, which are kept from School Admin with hideFor).
-    return role === 'SuperAdmin' || role === 'SchoolAdmin' || item.roles.includes(role);
+    if (role === 'SuperAdmin' || role === 'SchoolAdmin') return true;
+    return !isTurnedOff(item.to) && (item.roles.includes(role) || access.on.includes(item.to));
 }
 
 export function visibleGroups(role, badges = null) {

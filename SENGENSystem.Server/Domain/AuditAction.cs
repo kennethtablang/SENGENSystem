@@ -245,6 +245,12 @@ namespace SENGENSystem.Server.Domain
         FileBackupPrepared = 121,
         FileBackupDownloaded = 122,
         FileBackupFilesRemoved = 123,
-        FileBackupSettingsChanged = 124
+        FileBackupSettingsChanged = 124,
+
+        /// <summary>A function was turned on or off for a role.</summary>
+        RoleAccessChanged = 125,
+
+        /// <summary>The Academic Head made a faculty member an OJT Coordinator, or ended it.</summary>
+        OjtCoordinatorChanged = 126
     }
 }

@@ -231,6 +231,8 @@ namespace SENGENSystem.Server
             // claim so every RequireRole endpoint accepts them (FR-AUTH-08).
             builder.Services.AddSingleton<Microsoft.AspNetCore.Authentication.IClaimsTransformation, SchoolAdminClaimsTransformation>();
             builder.Services.AddAuthorization();
+            builder.Services.AddSingleton<SENGENSystem.Server.Common.Auth.RoleAccess>();
+            builder.Services.AddScoped<SENGENSystem.Server.Features.Ojt.OjtScope>();
 
             // Brute-force defence, part one: cap sign-in attempts per source address. This is the
             // half that stops one attacker working through many accounts; LoginThrottle is the half
@@ -349,6 +351,10 @@ namespace SENGENSystem.Server
             // After authentication (it needs the user) and before authorization and the endpoints:
             // a must-change-password account reaches only what the first-login screen needs.
             app.UsePasswordChangeGate();
+            // Functions an admin turned on or off for a role (the Role access page).
+            app.UseRoleAccess();
+            // Faculty members the Academic Head made OJT Coordinators, for their own programs' students.
+            app.UseOjtCoordinators();
             app.UseAuthorization();
 
             app.MapControllers();
@@ -466,6 +472,7 @@ namespace SENGENSystem.Server
             app.MapUpdateUser();
             app.MapSetUserActive();
             app.MapResetUserPassword();
+            SENGENSystem.Server.Features.RoleAccess.RoleAccessEndpoints.MapRoleAccess(app);
 
             // Dashboard slice — live semester-scoped metrics + scheduling transparency (FR-DASH)
             app.MapDashboardMetrics();
@@ -504,6 +511,7 @@ namespace SENGENSystem.Server
             // journal; the Academic Head's hours, MOA, reviews, completion and terminations (OJT-*)
             app.MapOjtStudent();
             app.MapOjtAdmin();
+            app.MapOjtCoordinators();
             app.MapOjtAgencyMoa();
             app.MapSubsystemCards();
             app.MapFileBackups();

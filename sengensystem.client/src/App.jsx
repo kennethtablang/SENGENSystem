@@ -10,7 +10,7 @@ import IdleSignOut from './features/auth/IdleSignOut';
 import AppLayout from './features/shell/AppLayout';
 import ComingSoon from './features/shell/ComingSoon';
 import ConsentNotice from './features/legal/ConsentNotice';
-import { allNavItems, canSee, searchableItems } from './features/shell/nav';
+import { allNavItems, canSee, isTurnedOff, searchableItems } from './features/shell/nav';
 import { getPrefs } from './features/settings/prefs';
 import './App.css';
 
@@ -69,6 +69,7 @@ const FeedbackAdminPage = lazy(() => import('./features/feedback/FeedbackAdminPa
 const MyOjtPage = lazy(() => import('./features/ojt/MyOjtPage'));
 const OjtMonitoringPage = lazy(() => import('./features/ojt/OjtMonitoringPage'));
 const OjtSetupPage = lazy(() => import('./features/ojt/OjtSetupPage'));
+const RoleAccessPage = lazy(() => import('./features/roleAccess/RoleAccessPage'));
 const FileBackupsPage = lazy(() => import('./features/fileBackups/FileBackupsPage'));
 const MyClearancePage = lazy(() => import('./features/clearance/MyClearancePage'));
 const ClearanceRequestsPage = lazy(() => import('./features/clearance/ClearanceRequestsPage'));
@@ -89,7 +90,7 @@ const builtRoutes = new Set([
     '/publishing', '/documents', '/pre-authorization', '/enlistment', '/approvals', '/pre-enrollment', '/reports',
     '/settings', '/help', '/notifications', '/reports/faculty-load', '/analytics/room-utilization',
     '/survey-admin', '/survey-recipients', '/survey', '/outbox', '/feedback', '/feedback-admin',
-    '/ojt', '/ojt/monitoring', '/ojt/setup', '/file-backups',
+    '/role-access', '/ojt', '/ojt/monitoring', '/ojt/setup', '/file-backups',
     '/student-app', '/clearance', '/clearance/requests', '/clearance/queue', '/clearance/overview', '/clearance/setup'
 ]);
 
@@ -103,6 +104,8 @@ function RequireAuth({ children }) {
     // A student on a system-generated temporary password must set their own before reaching
     // anything else (mirrors the server's MustChangePassword flag).
     if (user.mustChangePassword) return <FirstLoginPasswordChange />;
+    // An admin turned this page off for the role (Role access). The server refuses its calls as well.
+    if (isTurnedOff(pathname)) return <Navigate to="/" replace />;
     return <>{children}<IdleSignOut onSignOut={logout} /></>;
 }
 
@@ -184,6 +187,7 @@ function App() {
                 <Route path="/prospectus" element={<ProspectusPage />} />
                 <Route path="/my-subjects" element={<MySubjectsPage />} />
                 <Route path="/users" element={<RequireNavAccess path="/users"><UserManagementPage /></RequireNavAccess>} />
+                <Route path="/role-access" element={<RequireNavAccess path="/role-access"><RoleAccessPage /></RequireNavAccess>} />
                 {/* Operational visibility over transactional email — what went out,
                     what failed, and a way to requeue it */}
                 <Route path="/outbox" element={<OutboxPage />} />

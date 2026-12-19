@@ -72,6 +72,8 @@ export const downloadDtr = (month) => apiDownload(`/api/ojt/me/dtr/pdf?month=${e
 // ---- Academic Head
 export const saveDutySchedule = (placementId, days) => apiFetch(`/api/ojt/admin/placements/${placementId}/duty-schedule`, { method: 'PUT', body: { days } });
 export const getOjtSetup = () => apiFetch('/api/ojt/admin/setup');
+export const getCoordinators = () => apiFetch('/api/ojt/admin/coordinators');
+export const saveCoordinator = (userId, programs) => apiFetch(`/api/ojt/admin/coordinators/${userId}`, { method: 'PUT', body: { programs } });
 export const getPaperDetails = () => apiFetch('/api/ojt/admin/papers');
 export const savePaperDetails = (body) => apiFetch('/api/ojt/admin/papers', { method: 'PUT', body });
 export const downloadEndorsement = (placementId) => apiDownload(`/api/ojt/admin/placements/${placementId}/endorsement/pdf`, 'endorsement.pdf');

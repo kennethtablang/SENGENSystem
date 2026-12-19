@@ -59,3 +59,13 @@ export async function fetchCurrentUser() {
     if (!response.ok) return null;
     return response.json();
 }
+
+/** The pages an admin turned on or off for the signed-in role. Best effort: without it the role keeps its defaults. */
+export async function fetchRoleAccess(token = getToken()) {
+    try {
+        const response = await fetch('/api/role-access/mine', { headers: { Authorization: `Bearer ${token}` } });
+        return response.ok ? await response.json() : null;
+    } catch {
+        return null;
+    }
+}

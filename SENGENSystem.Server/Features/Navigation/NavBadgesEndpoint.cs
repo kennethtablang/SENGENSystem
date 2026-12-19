@@ -11,7 +11,7 @@ namespace SENGENSystem.Server.Features.Navigation
     // gets a number for a function it can actually open — so the payload never leaks other queues.
     public record NavBadgesDto(
         int Notifications, int Approvals, int Registrations, int TermActivations, int Survey, int Evaluations,
-        int Feedback, int Ojt, int OjtReview, int ClearanceRequests, int ClearanceQueue, int FileBackups);
+        int Feedback, int Ojt, int OjtReview, int ClearanceRequests, int ClearanceQueue, int FileBackups, object RoleAccess);
 
     public static class NavBadgesEndpoint
     {
@@ -22,7 +22,7 @@ namespace SENGENSystem.Server.Features.Navigation
         }
 
         private static async Task<IResult> HandleAsync(
-            ClaimsPrincipal principal, AppDbContext db, CancellationToken cancellationToken)
+            ClaimsPrincipal principal, AppDbContext db, Common.Auth.RoleAccess access, CancellationToken cancellationToken)
         {
             var notifications = 0;
             var survey = 0;
@@ -111,6 +111,15 @@ namespace SENGENSystem.Server.Features.Navigation
                         || await db.OjtPlacements.AsNoTracking().AnyAsync(p => p.StudentOjt!.StudentRegistration!.UserId == userId, cancellationToken) ? 1 : 0;
                 }
 
+                // An OJT Coordinator counts their own programs' days and agencies, the part they decide.
+                if (principal.IsInRole(nameof(UserRole.FacultyMember)) && !isAdmin && await Ojt.OjtCoordinators.ProgramsAsync(db, userId, cancellationToken) is { Count: > 0 } programs)
+                {
+                    ojtReview = await db.DutyDays.AsNoTracking().CountAsync(d => d.Status == DutyDayStatus.Submitted
+                            && programs.Contains(d.Placement!.StudentOjt!.StudentRegistration!.Program), cancellationToken)
+                        + await db.OjtPlacements.AsNoTracking().CountAsync(p => (p.Status == PlacementStatus.Preparing || p.Status == PlacementStatus.Ready)
+                            && p.EstablishmentStatus == EstablishmentReview.Submitted && programs.Contains(p.StudentOjt!.StudentRegistration!.Program), cancellationToken);
+                }
+
                 if (isAcademicHead || isAdmin)
                 {
                     ojtReview = await db.DutyDays.AsNoTracking().CountAsync(d => d.Status == DutyDayStatus.Submitted, cancellationToken)
@@ -137,7 +146,8 @@ namespace SENGENSystem.Server.Features.Navigation
 
             return Results.Ok(new NavBadgesDto(
                 notifications, approvals, registrations, termActivations, survey, evaluations, feedback,
-                ojt, ojtReview, clearanceRequests, clearanceQueue, fileBackups));
+                ojt, ojtReview, clearanceRequests, clearanceQueue, fileBackups,
+                await access.ForUserAsync(principal, db, cancellationToken)));
         }
     }
 }

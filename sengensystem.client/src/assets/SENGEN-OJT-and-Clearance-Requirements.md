@@ -261,9 +261,9 @@ The subsystems read core data and write back three results: duty hours, the inte
 | INT-02 | SEN-GEN core | OJT | List students enrolled in an internship subject as eligible for placement. | Must |
 | INT-03 | OJT | Scheduling | Pass approved OJT duty days and times to the generative scheduler as unavailable time for that student. | Should |
 | INT-04 | OJT | SEN-GEN core | Post the final internship grade after the Academic Head confirms it. | Should |
-| INT-05 | OJT | Clearance | Post a deficiency under the Academic Head while a student's OJT is incomplete, listing what is missing, and resolve it when the OJT is Completed. | Must |
+| INT-05 | OJT | Clearance | Show an unfinished OJT on the clearance as a note with the hours remaining. It does not hold the clearance. _(Changed Dec 19, 2026; it was a deficiency under the Academic Head.)_ | Must |
 | INT-06 | Clearance | Enrollment | Show the student's clearance status and open deficiencies to enrollment staff for the next term. | Must |
-| INT-07 | Clearance | Clearance | Post no OJT deficiency for students with no OJT subject in the covered term. | Must |
+| INT-07 | Clearance | Clearance | Show no OJT note for students with no OJT subject in the covered term. | Must |
 
 ## Data requirements
 

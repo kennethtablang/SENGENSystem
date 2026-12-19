@@ -80,10 +80,14 @@ namespace SENGENSystem.Server.Common.Persistence
 
         // ---- Shared files (OJT + Clearance) ----
         public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
+        public DbSet<RoleFunctionRule> RoleFunctionRules => Set<RoleFunctionRule>();
+
         public DbSet<FileBackup> FileBackups => Set<FileBackup>();
         public DbSet<FileBackupItem> FileBackupItems => Set<FileBackupItem>();
 
         // ---- OJT Monitoring subsystem ----
+        public DbSet<OjtCoordinator> OjtCoordinators => Set<OjtCoordinator>();
+
         public DbSet<OjtRequirement> OjtRequirements => Set<OjtRequirement>();
         public DbSet<OjtTemplate> OjtTemplates => Set<OjtTemplate>();
         public DbSet<OjtPaperDetails> OjtPaperDetails => Set<OjtPaperDetails>();

@@ -49,7 +49,7 @@ const subsystems = [
         title: 'OJT monitoring',
         sub: 'For students enrolled in an OJT subject.',
         steps: [
-            'Enter your agency’s details under My OJT and submit them. The Academic Head confirms or returns them.',
+            'Enter your agency’s details under My OJT and submit them. The Academic Head or your OJT Coordinator confirms or returns them.',
             'The Academic Head generates the MOA. Pick it up at the admin office and have your agency sign it. If your agency uses its own MOA and terms, upload them under My OJT first. The school must accept the terms; then the agency and the school sign, and you upload the signed copy.',
             'Once the Academic Head marks you ready, time in and time out each duty day, write the day’s journal, and submit the day for review.',
             'Approved hours add up until you reach the required total. An OJT not finished this term stays open next term.'
@@ -75,7 +75,7 @@ const roles = [
     },
     {
         name: 'Faculty Member',
-        text: 'Sets time preferences, and views their assigned teaching load and weekly schedule once published.'
+        text: 'Sets time preferences, and views their assigned teaching load and weekly schedule once published. If the Academic Head makes you an OJT Coordinator, you also review the attendance, duty days and journals of your program’s OJT students.'
     },
     {
         name: 'Admission Officer',
@@ -138,7 +138,7 @@ const faqs = [
     },
     {
         q: 'Why don’t I see a module someone else has?',
-        a: 'Navigation is role-based — you only see the functions your role is allowed to use. If you believe you’re missing something, ask the School Admin to review your account’s role.'
+        a: 'Navigation is role-based — you only see the functions your role is allowed to use. If you believe you’re missing something, ask the School Admin, who sets what each role can use on the Role access page.'
     },
     {
         q: 'I forgot my password. What do I do?',

@@ -40,6 +40,14 @@ namespace SENGENSystem.Server.Features.Dashboard
 
             var isAdmin = role is UserRole.SchoolAdmin or UserRole.SuperAdmin;
             if (role == UserRole.AcademicHead || isAdmin) await AddOjtAsync(cards, role == UserRole.AcademicHead, db, ct);
+            if (role == UserRole.FacultyMember && await OjtCoordinators.ProgramsAsync(db, userId, ct) is { Count: > 0 } programs)
+            {
+                var days = await db.DutyDays.AsNoTracking().CountAsync(d => d.Status == DutyDayStatus.Submitted && programs.Contains(d.Placement!.StudentOjt!.StudentRegistration!.Program), ct);
+                var agencies = await db.OjtPlacements.AsNoTracking().CountAsync(p => (p.Status == PlacementStatus.Preparing || p.Status == PlacementStatus.Ready)
+                    && p.EstablishmentStatus == EstablishmentReview.Submitted && programs.Contains(p.StudentOjt!.StudentRegistration!.Program), ct);
+                cards.Add(new("OJT monitoring", $"{days + agencies} to review",
+                    $"{List((days, "day", null), (agencies, "agency", "agencies")) ?? "Nothing is waiting"}. You coordinate {string.Join(", ", programs.Order())}.", OjtCoordinators.Page, days + agencies > 0));
+            }
             if (role == UserRole.AcademicHead) await AddRequestsAsync(cards, semester, db, ct);
             await AddQueueAsync(cards, userId, db, ct);
             if (isAdmin) await AddProgressAsync(cards, semester, db, ct);
