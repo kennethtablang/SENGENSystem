@@ -36,7 +36,7 @@ export default function MyRegistrationPage() {
         return () => { active = false; };
     }, []);
 
-    if (error) return <div className="setup-page"><div className="alert" role="alert"><p>{error}</p></div></div>;
+    if (error) return <div className="setup-page"><header className="setup-head"><div><h2>My Student Information Sheet</h2></div></header><div className="alert" role="alert"><p>{error}</p></div></div>;
     if (!record || !form) return <div className="setup-page"><p className="setup-empty">Loading…</p></div>;
 
     const changed = changedDetails(form, pickDetails(record));

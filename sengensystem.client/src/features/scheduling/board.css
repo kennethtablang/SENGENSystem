@@ -385,7 +385,7 @@
 }
 
 .board-track-val.is-done {
-  color: var(--up);
+  color: var(--up-ink);
 }
 
 .board-track-val.is-over {
@@ -433,7 +433,7 @@
 }
 
 .board-track-note.is-done-note {
-  color: var(--up);
+  color: var(--up-ink);
 }
 
 .board-track-note.is-over-note {
@@ -530,6 +530,8 @@
 
 .ev-code {
   font: 700 0.74rem/1.1 var(--mono, monospace);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ev-meta {
@@ -648,13 +650,6 @@
   border-top: 1px dashed var(--line);
   font: 600 0.7rem/1.3 var(--sans);
   color: var(--sti-gold-ink, #8a6d00);
-}
-
-@media (prefers-color-scheme: dark) {
-  .board-tooltip-tag.is-published {
-    color: hsl(152 55% 75%);
-    background: hsl(152 40% 20%);
-  }
 }
 
 :root[data-theme='dark'] .board-tooltip-tag.is-published {

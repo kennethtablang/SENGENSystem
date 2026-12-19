@@ -238,7 +238,7 @@
 
 .sched-rule-tag.hard {
   background: var(--down-dim);
-  color: var(--down);
+  color: var(--down-ink);
 }
 
 .sched-rule-tag.soft {

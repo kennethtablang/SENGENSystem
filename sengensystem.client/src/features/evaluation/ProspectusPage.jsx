@@ -77,7 +77,7 @@ export default function ProspectusPage() {
                                     <h3>{program.programCode}</h3>
                                     <p>{program.programName}</p>
                                 </div>
-                                {program.isActive && <span className="chip chip-blue">Active</span>}
+                                {program.isActive && <span className="chip chip-active">Active</span>}
                             </header>
 
                             {program.years.length === 0 ? (

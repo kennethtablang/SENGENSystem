@@ -323,7 +323,7 @@ function EnlistmentPage() {
                                         <td>
                                             {row.status === 'Requested' && (
                                                 <button
-                                                    className="btn enl-cancel" type="button"
+                                                    className="btn btn-sm enl-cancel" type="button"
                                                     disabled={busyId === row.requestId}
                                                     onClick={() => withdraw(row)}
                                                 >Cancel</button>
@@ -332,7 +332,7 @@ function EnlistmentPage() {
                                                 approved seat is given up. */}
                                             {row.status === 'Approved' && (
                                                 <button
-                                                    className="btn enl-cancel" type="button"
+                                                    className="btn btn-sm enl-cancel" type="button"
                                                     disabled={busyId === row.requestId}
                                                     title="Give this seat back to the section"
                                                     onClick={() => withdraw(row)}

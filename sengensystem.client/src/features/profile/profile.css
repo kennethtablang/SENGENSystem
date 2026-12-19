@@ -13,6 +13,7 @@
 }
 
 .profile-avatar {
+  flex: none;
   width: 72px;
   height: 72px;
   font-size: 1.3rem;
@@ -139,7 +140,6 @@
 
 .profile-head h2 {
   font-size: 1.35rem;
-  font-weight: 700;
   color: var(--sti-blue);
   margin-bottom: 0.25rem;
 }
@@ -147,10 +147,13 @@
 .profile-head p {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.6rem;
 }
 
 .profile-email {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--text-3);
   font-size: 0.85rem;
 }

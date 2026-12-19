@@ -292,4 +292,4 @@
 
 .rua-card.tone-critical .rua-status { color: var(--down); }
 .rua-card.tone-low .rua-status { color: var(--amber-text); }
-.rua-card.tone-optimal .rua-status { color: var(--up); }
+.rua-card.tone-optimal .rua-status { color: var(--up-ink); }

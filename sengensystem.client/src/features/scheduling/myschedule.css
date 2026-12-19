@@ -95,6 +95,18 @@
   }
 }
 
+/* Six day columns do not fit a phone: the headings ran into each other. Keep a readable width and
+   let the timetable scroll sideways inside its card. The day list below needs no scrolling. */
+@media (max-width: 640px) {
+  .myx-grid .board-cal {
+    overflow-x: auto;
+  }
+
+  .myx-grid .board-cal .fc {
+    min-width: 38rem;
+  }
+}
+
 .myx-list {
   display: flex;
   flex-direction: column;
@@ -115,6 +127,8 @@
 
 .myx-day-list {
   list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 0.55rem;

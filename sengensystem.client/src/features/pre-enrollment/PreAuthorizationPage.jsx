@@ -356,7 +356,7 @@ function PreAuthorizationPage() {
                                                 </span>
                                             )}
                                             {!row.isPreAuthorized && missingRequired(row).length > 0 && (
-                                                <div className="reg-when">
+                                                <div className="reg-when reg-wrap">
                                                     Waiting on {missingRequired(row).join(', ')}
                                                 </div>
                                             )}
@@ -364,13 +364,13 @@ function PreAuthorizationPage() {
                                         <td>
                                             {row.isPreAuthorized ? (
                                                 <button
-                                                    className="btn" type="button"
+                                                    className="btn btn-sm" type="button"
                                                     disabled={bulkBusy || busyId === row.registrationId}
                                                     onClick={() => revoke(row)}
                                                 >Revoke</button>
                                             ) : (
                                                 <button
-                                                    className="btn btn-primary" type="button"
+                                                    className="btn btn-sm btn-primary" type="button"
                                                     disabled={bulkBusy || busyId === row.registrationId || state !== 'Eligible'}
                                                     title={state !== 'Eligible' ? blockers(row).join(' · ') : undefined}
                                                     onClick={() => grant(row)}

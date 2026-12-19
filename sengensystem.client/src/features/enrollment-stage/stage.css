@@ -54,7 +54,7 @@
 .stage-step.is-done .stage-mark {
   background: var(--sti-blue);
   border-color: transparent;
-  color: #fff;
+  color: var(--on-blue);
 }
 
 .stage-step.is-current .stage-mark {

@@ -109,7 +109,7 @@ function AssignStudentNumberPage() {
                             type="search"
                             value={search}
                             onChange={e => setSearch(e.target.value)}
-                            placeholder="Registration no., name, or student no.…"
+                            placeholder="Registration no., name, or student no.…" size={37}
                         />
                     </form>
                     <label className="reg-filter">
@@ -121,7 +121,7 @@ function AssignStudentNumberPage() {
                 </div>
             </header>
 
-            <p className="reg-sub" style={{ marginTop: '-0.6rem' }}>
+            <p className="reg-sub" style={{ margin: '-0.6rem 0 0.9rem' }}>
                 {query
                     ? `Showing every registration matching “${query}”, numbered or not.`
                     : view === 'numbered'

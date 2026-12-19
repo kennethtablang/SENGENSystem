@@ -558,8 +558,8 @@
 .sx-week .sx-check { flex: 0 0 8rem; align-items: center; margin: 0; }
 .sx-week-hours { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.35rem 0; }
 .sx-photo { display: flex; gap: 1rem; align-items: center; margin: 0.4rem 0 1rem; }
-.sx-photo-box { flex: none; width: 7rem; height: 7rem; border: 1px dashed var(--line); border-radius: 0.6rem; background: #fff; display: grid; place-items: center; overflow: hidden; text-align: center; font-size: 0.75rem; color: var(--text-3); }
-.sx-photo-box img { width: 100%; height: 100%; object-fit: contain; }
+.sx-photo-box { flex: none; width: 7rem; height: 7rem; border: 1px dashed var(--line); border-radius: 0.6rem; background: var(--surface-2); display: grid; place-items: center; overflow: hidden; text-align: center; font-size: 0.75rem; color: var(--text-3); }
+.sx-photo-box img { width: 100%; height: 100%; object-fit: contain; background: #fff; } /* the photo's own white ground, in both themes */
 .sx-fieldset { border: 0; padding: 0; margin: 0 0 0.6rem; min-width: 0; }
 .sx-fieldset legend { padding: 0; margin-bottom: 0.5rem; font-weight: 600; }
 .sx-week-hours input { width: auto; min-height: 2.4rem; padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--bg-wash); color: var(--text-1, inherit); font: inherit; font-size: 0.88rem; }

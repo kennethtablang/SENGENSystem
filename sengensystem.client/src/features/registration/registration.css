@@ -482,6 +482,7 @@
   border-radius: var(--radius-sm);
   padding: 0.5rem 0.75rem;
   min-width: 15rem;
+  max-width: 100%;
   outline: none;
 }
 
@@ -573,7 +574,8 @@ td > .reg-when {
 /* A longer note that may wrap instead of stretching its column. */
 td > .reg-when.reg-wrap {
   white-space: normal;
-  max-width: 13rem;
+  min-width: 11rem;
+  max-width: 15rem;
 }
 
 /* Inline student-number entry in the Admission Officer's assign table. */
@@ -981,7 +983,8 @@ td.reg-actions > * + * { margin-left: 0.4rem; }
   padding: 0.6rem 0.9rem;
   border: 1px solid var(--sti-yellow, #FFD700);
   border-radius: 10px;
-  background: #fffbe6;
+  background: var(--sti-gold-soft);
+  color: var(--text-1);
   font-size: 0.85rem;
 }
 

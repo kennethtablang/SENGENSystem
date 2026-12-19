@@ -41,7 +41,7 @@ function ReviewSchedulePage() {
                     <p className="sched-sub">
                         The generated timetable for
                         {semesterName ? <> <strong>{semesterName}</strong></> : ' the active semester'},
-                        grouped by student block. Manual overrides arrive in an upcoming build.
+                        grouped by student block. To move a class, use the Schedule board.
                     </p>
                 </div>
                 {rows.length > 0 && (

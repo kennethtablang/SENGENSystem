@@ -110,7 +110,7 @@
   max-width: 32rem;
 }
 
-/* Sample week: a white card that reads as a real timetable (times, rooms, lab vs lecture). */
+/* Sample week: a card that reads as a real timetable (times, rooms, lab vs lecture). */
 .landing-week {
   margin: 0;
   background: #fff;
@@ -298,6 +298,36 @@
 .landing-week-block.tone-b { background: #fff6cc; border-color: #e0b800; color: #6b5500; }
 .landing-week-block.tone-c { background: #e2f4fa; border-color: #1c95bd; color: #0b5e7a; }
 .landing-week-block.tone-d { background: #e6f6ef; border-color: #0a9e63; color: #077a4c; }
+
+/* Dark theme: the card sits on a blue hero, so white glared. Navy card, deep-tint classes with
+   light text, the same recipe the schedule board uses for its subject colours. */
+:root[data-theme='dark'] .landing-week { background: var(--surface); color: var(--text-1); }
+:root[data-theme='dark'] .landing-week-day,
+:root[data-theme='dark'] .landing-week-status { color: var(--text-2); }
+:root[data-theme='dark'] .landing-week-time { color: var(--text-3); }
+:root[data-theme='dark'] .landing-week-grid {
+  background-image: linear-gradient(var(--line) 1px, transparent 1px);
+}
+:root[data-theme='dark'] .landing-week-badge { color: var(--up-ink); background: var(--up-dim); }
+:root[data-theme='dark'] .landing-week-badge.is-conflict { color: var(--down); background: var(--down-dim); }
+:root[data-theme='dark'] .landing-week-status.is-conflict { color: var(--down); }
+:root[data-theme='dark'] .landing-week-reset { color: var(--sti-blue-bright); }
+:root[data-theme='dark'] .landing-week-reset:hover { background: var(--sti-blue-dim); }
+:root[data-theme='dark'] .landing-week-reset:focus-visible,
+:root[data-theme='dark'] .landing-week-block:focus-visible { outline-color: var(--sti-blue-bright); }
+:root[data-theme='dark'] .landing-week-drop { border-color: var(--sti-blue-bright); background: var(--sti-blue-dim); }
+:root[data-theme='dark'] .landing-week-drop.is-conflict { border-color: var(--down); background: var(--down-dim); }
+:root[data-theme='dark'] .landing-week-block { color: var(--text-1); }
+:root[data-theme='dark'] .landing-week-block.tone-a { background: hsl(222 42% 24%); border-color: hsl(222 80% 68%); }
+:root[data-theme='dark'] .landing-week-block.tone-b { background: hsl(46 42% 20%); border-color: hsl(46 75% 55%); }
+:root[data-theme='dark'] .landing-week-block.tone-c { background: hsl(196 42% 21%); border-color: hsl(196 65% 58%); }
+:root[data-theme='dark'] .landing-week-block.tone-d { background: hsl(155 42% 19%); border-color: hsl(155 55% 50%); }
+/* After the tones and more specific than them, so a clash still shows red. */
+:root[data-theme='dark'] .landing-week-grid .landing-week-block.is-conflict {
+  background: repeating-linear-gradient(135deg, rgba(255, 123, 156, 0.3) 0 5px, rgba(255, 123, 156, 0.14) 5px 10px), var(--surface);
+  border-color: var(--down);
+  color: var(--text-1);
+}
 
 /* ---------- White surface on the timetable grid ---------- */
 

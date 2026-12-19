@@ -116,7 +116,7 @@ export default function FacultyLoadPage() {
                                         </td>
                                         <td>
                                             <button
-                                                className="btn"
+                                                className="btn btn-sm"
                                                 type="button"
                                                 title="Preferred teaching windows (soft input to the CSP engine)"
                                                 onClick={e => { e.stopPropagation(); setPrefsFor(f); }}

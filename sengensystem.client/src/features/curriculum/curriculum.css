@@ -49,7 +49,7 @@
   border: none;
   border-radius: var(--radius-pill);
   background: var(--sti-blue);
-  color: #fff;
+  color: var(--on-blue);
   font-size: 1.15rem;
   line-height: 1;
   cursor: pointer;

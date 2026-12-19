@@ -23,8 +23,9 @@
 
 .table-search input {
   min-width: 12rem;
-  padding: 0.4rem 0.6rem;
-  background: var(--surface);
+  max-width: 100%;
+  padding: 0.5rem 0.75rem;
+  background: var(--bg-wash);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   color: var(--text-1);
@@ -51,9 +52,11 @@
 
 /* ---------- Sortable headers ---------- */
 
-/* The button fills the cell, so the whole header is the hit target rather than just its text. */
-th.th-sort {
-  padding: 0;
+/* The button fills the cell's height, so the header is an easy target. The side padding stays with
+   the <th>: each table gives its <th> and <td> the same one, which keeps a heading in line with the
+   column under it. (Doubled class: the table stylesheets can load after this one.) */
+th.th-sort.th-sort {
+  padding-block: 0;
 }
 
 .th-sort-btn {
@@ -61,7 +64,7 @@ th.th-sort {
   align-items: center;
   gap: 0.35rem;
   width: 100%;
-  padding: 0.7rem 0.9rem;
+  padding: 0.7rem 0;
   background: none;
   border: none;
   cursor: pointer;
@@ -102,6 +105,12 @@ th.th-sort {
   margin-top: 0.9rem;
   font-size: 0.8rem;
   color: var(--text-3);
+}
+
+/* Directly inside a table card, line the pager up with the cells instead of the card's edge. */
+:is(.reg-table-wrap, .setup-table-wrap, .users-table-wrap, .audit-table-wrap, .fl-table-wrap) > .table-pager {
+  margin-top: 0.4rem;
+  padding: 0.4rem 0.9rem;
 }
 
 .table-pager-size {

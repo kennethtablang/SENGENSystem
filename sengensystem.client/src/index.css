@@ -19,7 +19,7 @@
   /* Text — shades of STI Blue, never black */
   --text-1: #0e2a66;
   --text-2: #3d548f;
-  --text-3: #7386b3;
+  --text-3: #566898;
 
   /* STI brand */
   --sti-blue: #003399;
@@ -29,6 +29,8 @@
   --sti-blue-deep: #002270;
   --sti-blue-bright: #1a4db3;
   --sti-blue-dim: rgba(0, 51, 153, 0.08);
+  /* Text on a --sti-blue fill. The dark theme's blue is light, so white on it read 3.2:1. */
+  --on-blue: #ffffff;
   --sti-yellow: #ffd700;
   --sti-yellow-hover: #ffc400;
   --sti-yellow-dim: rgba(255, 215, 0, 0.25);
@@ -44,7 +46,9 @@
   /* Semantics */
   --up: #0a9e63;
   /* Green TEXT on a pale green chip: --up itself read 2.9:1 there. */
-  --up-ink: #077a4c;
+  --up-ink: #066d44;
+  /* Red TEXT on the pale red alert: --down itself read 4.1:1 there. */
+  --down-ink: #b4234a;
   --up-dim: rgba(10, 158, 99, 0.1);
   --down: #d6365a;
   --down-dim: rgba(214, 54, 90, 0.08);
@@ -103,7 +107,7 @@
   --sti-blue-dim-2: rgba(0, 51, 153, 0.12);
 
   /* Amber "caution" text that stays readable on both themes (draft chips, low-slots) */
-  --amber-text: #9a7b00;
+  --amber-text: #7d6300;
 
   color-scheme: light;
   font: 15px/1.5 var(--sans);
@@ -481,7 +485,7 @@ select option {
 .alert {
   border: 1px solid rgba(214, 54, 90, 0.35);
   background: var(--down-dim);
-  color: var(--down);
+  color: var(--down-ink);
   border-radius: var(--radius-sm);
   padding: 0.6rem 0.8rem;
   font-size: 0.85rem;
@@ -492,7 +496,7 @@ select option {
 .alert-success {
   border-color: rgba(10, 158, 99, 0.35);
   background: var(--up-dim);
-  color: var(--up);
+  color: var(--up-ink);
 }
 
 /* ---------- Chips / badges ---------- */
@@ -506,6 +510,11 @@ select option {
   border-radius: var(--radius-pill);
 }
 
+/* Short status labels in tables stay on one line ("Waiting on 2", "LEC-LAB"). */
+:is(.reg-table, .curr-table, .sched-table, .enl-table) td .chip {
+  white-space: nowrap;
+}
+
 .chip-blue {
   background: var(--sti-blue-dim);
   color: var(--sti-blue);
@@ -516,15 +525,55 @@ select option {
   color: var(--sti-blue);
 }
 
+:root[data-theme='dark'] .chip-yellow {
+  color: var(--sti-gold-ink);
+}
+
+:root[data-theme='dark'] .chip-lab {
+  color: var(--sti-blue-bright);
+}
+
 /* A finished state (e.g. "Enrolled") — the same success tokens as .alert-success. */
 .chip-green {
   background: var(--up-dim);
-  color: var(--up);
+  color: var(--up-ink);
 }
 
 .chip-muted {
   background: var(--bg-wash);
   color: var(--text-3);
+}
+
+/* ---------- Page headers ---------- */
+
+/* One size for every control beside a page title. Pages mixed full-size and .btn-sm buttons with
+   inputs of three heights, so the same "New ..." button changed size from page to page. */
+:is(.reg-head, .setup-head, .users-head, .audit-head, .enl-head, .fl-head, .sched-head, .curr-main-head, .notif-head) .btn {
+  min-height: 2.4rem;
+  padding: 0.5rem 1.1rem;
+  font-size: 0.85rem;
+}
+
+:is(.reg-head, .setup-head, .users-head, .audit-head, .enl-head, .fl-head, .sched-head, .curr-main-head)
+  :is(input[type='search'], input[type='date'], select) {
+  min-height: 2.4rem;
+}
+
+/* A placeholder too long for its box ends in "…" instead of being cut mid-letter. */
+input:placeholder-shown {
+  text-overflow: ellipsis;
+}
+
+/* The browser's grey "Choose File" button, in the app's own button style. */
+input[type='file']::file-selector-button {
+  font: 600 0.8rem/1 var(--sans);
+  margin-right: 0.7rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg-wash);
+  color: var(--sti-blue);
+  cursor: pointer;
 }
 
 /* ---------- Cards ---------- */
@@ -834,12 +883,13 @@ select option {
 
   --text-1: #e9efff;
   --text-2: #b3c0e4;
-  --text-3: #8291bd;
+  --text-3: #8d9cc6;
 
   /* Interactive blue lightens for contrast on navy; the solid brand blue stays. */
-  --sti-blue: #5f8bfa;
+  --sti-blue: #7099fb;
   --sti-blue-bright: #86aaff;
-  --sti-blue-dim: rgba(95, 139, 250, 0.16);
+  --sti-blue-dim: rgba(112, 153, 251, 0.16);
+  --on-blue: #0a1128;
   --sti-yellow-dim: rgba(255, 215, 0, 0.14);
   --sti-gold-soft: rgba(255, 215, 0, 0.12);
   --sti-gold-ink: #ffd95a;
@@ -847,6 +897,7 @@ select option {
 
   --up: #34c98e;
   --up-ink: #34c98e;
+  --down-ink: #ff7b9c;
   --up-dim: rgba(52, 201, 142, 0.14);
   --down: #ff7b9c;
   --down-dim: rgba(255, 123, 156, 0.14);
@@ -890,12 +941,14 @@ select option {
   --sti-blue: #6d54d6;
   --sti-blue-bright: #8b74f0;
   --sti-blue-dim: rgba(109, 84, 214, 0.15);
+  --on-blue: #ffffff;
 }
 
 :root[data-accent='crimson'] {
   --sti-blue: #d33b62;
   --sti-blue-bright: #e85c80;
   --sti-blue-dim: rgba(211, 59, 98, 0.14);
+  --on-blue: #ffffff;
 }
 
 :root[data-accent='teal'] { --sti-blue-dim-2: rgba(13, 148, 136, 0.26); }

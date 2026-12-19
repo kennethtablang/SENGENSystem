@@ -105,7 +105,7 @@
    toggling `.is-open` expands it with the grid-template-rows 0fr → 1fr technique (which, unlike
    max-height, animates to the content's true height) plus a fade. The <td> carries no padding so
    the row collapses fully — the padding lives on the inner pad. */
-.doc-expand-row > td {
+.reg-table .doc-expand-row > td {
   padding: 0;
   border-bottom: none;
   background: var(--bg-wash);
@@ -139,6 +139,12 @@
 
 .doc-expand-row.is-open .doc-expand-pad {
   padding: 0.9rem 1rem 1.1rem;
+}
+
+/* Every second row is a detail row, so the app-wide even-row striping would only ever colour those.
+   Stripe every second enrollee instead. */
+:root[data-stripes='on'] .reg-table:has(.doc-expand-row) tbody tr.reg-row:nth-child(4n + 3) > td {
+  background: var(--bg-wash);
 }
 
 /* The detail row never participates in the row-hover highlight. */

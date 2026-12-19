@@ -21,7 +21,7 @@
 
 .live-chip.on {
   background: var(--up-dim);
-  color: var(--up);
+  color: var(--up-ink);
 }
 
 .live-chip.on .live-dot {

@@ -192,6 +192,21 @@ function AppLayout() {
         return () => window.removeEventListener('sengen:sidebar', sync);
     }, []);
 
+    // The menu is taller than most screens for an admin, so a page opened by reload, search or link
+    // could leave its own entry out of sight. Scrolls the sidebar only, never the page.
+    const { pathname } = useLocation();
+    const sidebarRef = useRef(null);
+    useEffect(() => {
+        const bar = sidebarRef.current;
+        const active = bar?.querySelector('.nav-item.active');
+        if (!active) return;
+        const item = active.getBoundingClientRect();
+        const box = bar.getBoundingClientRect();
+        if (item.top < box.top || item.bottom > box.bottom) {
+            bar.scrollTop += item.top - box.top - (box.height - item.height) / 2;
+        }
+    }, [pathname]);
+
     const toggleCollapsed = () => {
         setCollapsed(prev => {
             writeItem('sengen.sidebar', prev ? 'expanded' : 'collapsed');
@@ -219,7 +234,7 @@ function AppLayout() {
         <div className="shell">
             {navOpen && <div className="shell-scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />}
 
-            <aside className={`sidebar${navOpen ? ' open' : ''}${collapsed ? ' collapsed' : ''}`}>
+            <aside ref={sidebarRef} className={`sidebar${navOpen ? ' open' : ''}${collapsed ? ' collapsed' : ''}`}>
                 <div className="sidebar-brand">
                     <Wordmark light />
                     <button

@@ -14,6 +14,7 @@ export function TableSearch({ value, onChange, placeholder = 'Filter…', label 
                 type="search"
                 value={value}
                 placeholder={placeholder}
+                size={Math.max(20, placeholder.length)}
                 onChange={e => onChange(e.target.value)}
             />
         </label>

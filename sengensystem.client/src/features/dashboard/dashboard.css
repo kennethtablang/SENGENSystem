@@ -107,7 +107,7 @@
 
 .dash-progress .step.is-done .step-num {
   background: var(--sti-blue);
-  color: #fff;
+  color: var(--on-blue);
   border: none;
 }
 
@@ -743,7 +743,16 @@
   font-family: var(--mono);
   font-size: 0.6rem;
   color: var(--text-1);
-  opacity: 0.75;
+}
+
+/* On the deepest blues the number turns white. */
+/* Dark keeps light numbers and a shallower ramp instead. */
+.heat-cell.is-hot .heat-num {
+  color: #fff;
+}
+
+:root[data-theme='dark'] .heat-cell {
+  background: color-mix(in srgb, var(--sti-blue) calc(var(--heat, 0) * 58%), var(--bg-wash));
 }
 
 /* ---------- Ranked bars ---------- */

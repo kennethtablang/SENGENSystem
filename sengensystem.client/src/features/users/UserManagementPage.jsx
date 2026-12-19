@@ -274,7 +274,7 @@ function UserManagementPage() {
                 <div>
                     <h2>User management</h2>
                     <p className="users-sub">
-                        Create, edit, and deactivate accounts across all six roles, and reset passwords
+                        Create, edit, and deactivate accounts across all roles, and reset passwords
                         for locked-out users.
                     </p>
                 </div>
@@ -326,7 +326,7 @@ function UserManagementPage() {
                                     <td>{u.email}</td>
                                     <td><span className="chip chip-blue">{roleLabel(u.role)}</span></td>
                                     <td>
-                                        <span className={u.isActive ? 'chip chip-muted' : 'chip chip-inactive'}>
+                                        <span className={u.isActive ? 'chip chip-active' : 'chip chip-inactive'}>
                                             {u.isActive ? 'Active' : 'Inactive'}
                                         </span>
                                     </td>

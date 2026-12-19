@@ -50,7 +50,7 @@
 /* Class sections separated into one card per course, still listed within each card. */
 .cs-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(27rem, 100%), 1fr));
   gap: 1rem;
   align-items: start;
 }
@@ -82,6 +82,11 @@
 
 .cs-card-table {
   font-size: 0.83rem;
+}
+
+.cs-card-table .setup-num,
+.cs-card-table .setup-muted {
+  white-space: nowrap;
 }
 
 .cs-card-table tbody tr:last-child td {
