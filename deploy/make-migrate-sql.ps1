@@ -29,25 +29,50 @@ if ($exit -ne 0 -or -not (Test-Path $raw)) { throw 'dotnet ef migrations script 
 $text = [System.IO.File]::ReadAllText($raw).Replace("`r`n", "`n")
 Remove-Item $raw -Force
 
-# One block per statement:
+# EF writes one batch per migration: BEGIN TRANSACTION, one block per statement, COMMIT, where a block is
 #   IF NOT EXISTS (SELECT * FROM [__EFMigrationsHistory] WHERE [MigrationId] = N'...')
 #   BEGIN
 #       <statement>
 #   END;
-# followed by a blank line and the next block or the migration's COMMIT.
-$header = "IF NOT EXISTS \(\n    SELECT \* FROM \[__EFMigrationsHistory\]\n    WHERE \[MigrationId\] = N'[^']+'\n\)\nBEGIN\n"
-$blockPattern = "(?s)(?<head>$header)(?<body>.*?)(?<tail>\nEND;\n)(?=\n(?:IF NOT EXISTS \(|COMMIT;))"
+# and the last statement records the migration. Rewritten here as one check per migration, with every
+# statement in EXEC. Three reasons, all seen in SSMS:
+#   - "Invalid column name 'Hours'": see the top of this file.
+#   - "Invalid column name 'MigrationId'": the check itself named a column SQL Server (and the SSMS
+#     editor) couldn't find. It now runs as dynamic SQL, after the checks in $intro have passed.
+#   - EF's layout carries on after an error and still records the migration as applied. XACT_ABORT
+#     rolls the failed migration back, and the @@ERROR line skips everything after it.
+$header = "IF NOT EXISTS \(\n    SELECT \* FROM \[__EFMigrationsHistory\]\n    WHERE \[MigrationId\] = N'(?<id>[^']+)'\n\)\nBEGIN\n"
+$blockPattern = "(?s)$header(?<body>.*?)\nEND;\n(?=\n(?:IF NOT EXISTS \(|COMMIT;))"
 $expected = ([regex]::Matches($text, $header)).Count
 $wrapped = 0
-$text = [regex]::Replace($text, $blockPattern, {
-    param($m)
-    $script:wrapped++
-    $body = $m.Groups['body'].Value
-    $m.Groups['head'].Value + "    EXEC(N'" + $body.Replace("'", "''") + "');" + $m.Groups['tail'].Value
-})
-if ($wrapped -ne $expected -or $expected -eq 0) {
-    throw "Wrapped $wrapped of $expected statements - the EF script layout has changed; check $target by hand."
+$ids = @()
+$tables = @()
+$migrations = New-Object System.Text.StringBuilder
+
+foreach ($batch in [regex]::Split($text.TrimStart([char]0xFEFF), '(?m)^GO[ \t]*$')) {
+    $batch = $batch.Trim()
+    # The first batch creates the history table; $intro does that.
+    if (-not $batch -or $batch.StartsWith("IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL")) { continue }
+    $blocks = [regex]::Matches("$batch`n", $blockPattern)
+    $batchIds = @($blocks | ForEach-Object { $_.Groups['id'].Value } | Select-Object -Unique)
+    if (-not $batch.StartsWith('BEGIN TRANSACTION;') -or $batchIds.Count -ne 1) {
+        throw 'The EF script layout has changed: expected one transaction per migration.'
+    }
+    $id = $batchIds[0]
+    $ids += $id
+    [void]$migrations.Append("-- $id`nDECLARE @Run bit;`nEXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',`n    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'$id';`nIF @Run = 1`nBEGIN`nBEGIN TRANSACTION;`n")
+    foreach ($block in $blocks) {
+        $body = $block.Groups['body'].Value
+        foreach ($m in [regex]::Matches($body, 'CREATE TABLE \[(\w+)\]')) { $tables += $m.Groups[1].Value }
+        [void]$migrations.Append("EXEC(N'" + $body.Replace("'", "''") + "');`n")
+        $wrapped++
+    }
+    [void]$migrations.Append("COMMIT;`nPRINT N'Applied $id';`nEND;`nGO`nIF @@ERROR <> 0 SET NOEXEC ON;`nGO`n`n")
 }
+if ($wrapped -ne $expected -or $expected -eq 0) {
+    throw "Wrapped $wrapped of $expected statements - the EF script layout has changed."
+}
+$tableList = ($tables | Sort-Object -Unique | ForEach-Object { "N'$_'" }) -join ', '
 
 $intro = @'
 /*
@@ -62,9 +87,17 @@ $intro = @'
          This script has no USE statement, so it runs against whatever database is selected.
       3. Open this file and press Execute (F5). It takes under a minute.
 
-    SAFE TO RE-RUN. Each migration checks __EFMigrationsHistory and is skipped if it is already
-    applied, and each one runs in its own transaction. Running it after the app has migrated
-    itself does nothing.
+    THE RESULT GRID says whether it finished. If it says NOT FINISHED, read the first red message in
+    the Messages tab.
+
+    SAFE TO RE-RUN. Migrations already applied are skipped, so running it after the app has migrated
+    itself does nothing. Each migration runs in its own transaction. If one fails it is rolled back,
+    the rest are skipped, and the next run carries on from there.
+
+    IT CHECKS THE DATABASE FIRST, and stops without changing anything if it is a system database,
+    belongs to another application, or has SEN-GEN tables with no record of how they got there.
+    A __EFMigrationsHistory table with the wrong columns ("Invalid column name 'MigrationId'") in a
+    database with no SEN-GEN tables is renamed, not deleted, and a correct one is created.
 
     WHAT IT DOES NOT DO: it creates the tables only. The Super Admin and School Admin accounts,
     the system-parameters row and the STI programs are created by the app on its first start,
@@ -74,14 +107,95 @@ $intro = @'
     comment at the top of deploy\make-migrate-sql.ps1 for why.
 */
 
+SET NOEXEC OFF;   -- in case an earlier run in this window stopped partway
+GO
 -- Filtered indexes in this schema require QUOTED_IDENTIFIER ON. SSMS sets both by default;
 -- they are stated here so the script also runs from tools that don't.
 SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
+SET XACT_ABORT ON;   -- an error rolls its migration back
+SET NOCOUNT ON;
+GO
+
+-- CHECK THE DATABASE
+DECLARE @Db nvarchar(128) = DB_NAME(), @Message nvarchar(2000), @Found nvarchar(1000);
+DECLARE @HasHistory bit = CASE WHEN OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL THEN 0 ELSE 1 END;
+DECLARE @Usable bit = CASE WHEN COL_LENGTH(N'[__EFMigrationsHistory]', N'MigrationId') IS NULL
+                             OR COL_LENGTH(N'[__EFMigrationsHistory]', N'ProductVersion') IS NULL THEN 0 ELSE 1 END;
+DECLARE @Rows int = 0, @Ours int = 0;
+
+IF DB_ID() <= 4
+BEGIN
+    SET @Message = N'"' + @Db + N'" is a system database. Pick the SEN-GEN database in the toolbar dropdown and run this again. Nothing was changed.';
+    THROW 50000, @Message, 1;
+END;
+
+IF @Usable = 1
+    EXEC sp_executesql N'SELECT @Rows = COUNT(*), @Ours = COUNT(CASE WHEN [MigrationId] = N''{{FIRST}}'' THEN 1 END) FROM [__EFMigrationsHistory]',
+        N'@Rows int OUTPUT, @Ours int OUTPUT', @Rows OUTPUT, @Ours OUTPUT;
+
+IF @Rows > 0 AND @Ours = 0
+BEGIN
+    SET @Message = N'"' + @Db + N'" belongs to another application. Pick the SEN-GEN database in the toolbar dropdown and run this again. Nothing was changed.';
+    THROW 50000, @Message, 1;
+END;
+
+IF @Ours = 0
+BEGIN
+    SELECT @Found = LEFT(STRING_AGG(CAST(name AS nvarchar(max)), N', '), 1000)
+    FROM sys.tables
+    WHERE schema_id = SCHEMA_ID()
+      AND name IN ({{TABLES}});
+    IF @Found IS NOT NULL
+    BEGIN
+        SET @Message = N'"' + @Db + N'" already has tables that SEN-GEN creates, but no record of which updates made them: ' + @Found
+            + N'. Use an empty database, or find out where these came from first. Nothing was changed.';
+        THROW 50000, @Message, 1;
+    END;
+END;
+
+IF @HasHistory = 1 AND @Usable = 0
+BEGIN
+    DECLARE @Suffix nvarchar(30) = N'_old_' + FORMAT(SYSUTCDATETIME(), 'yyyyMMddHHmmss');
+    DECLARE @Table nvarchar(300) = QUOTENAME(SCHEMA_NAME()) + N'.[__EFMigrationsHistory]';
+    DECLARE @Key nvarchar(300) = QUOTENAME(SCHEMA_NAME()) + N'.[PK___EFMigrationsHistory]';
+    DECLARE @NewTable sysname = N'__EFMigrationsHistory' + @Suffix, @NewKey sysname = N'PK___EFMigrationsHistory' + @Suffix;
+    BEGIN TRANSACTION;
+    IF OBJECT_ID(@Key) IS NOT NULL EXEC sp_rename @Key, @NewKey, N'OBJECT';
+    EXEC sp_rename @Table, @NewTable;
+    COMMIT;
+    PRINT N'Renamed a __EFMigrationsHistory table with the wrong columns to ' + @NewTable + N'.';
+END;
+
+IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
+    CREATE TABLE [__EFMigrationsHistory] (
+        [MigrationId] nvarchar(150) NOT NULL,
+        [ProductVersion] nvarchar(32) NOT NULL,
+        CONSTRAINT [PK___EFMigrationsHistory] PRIMARY KEY ([MigrationId])
+    );
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
 '@
 
-$final = ($intro.Replace("`r`n", "`n") + $text.TrimStart([char]0xFEFF)).Replace("`n", "`r`n")
+$outro = @'
+SET NOEXEC OFF;
+GO
+-- RESULT
+DECLARE @Applied int = 0;
+IF COL_LENGTH(N'[__EFMigrationsHistory]', N'MigrationId') IS NOT NULL
+    EXEC sp_executesql N'SELECT @Applied = COUNT(*) FROM [__EFMigrationsHistory] WHERE [MigrationId] IN ({{IDS}})',
+        N'@Applied int OUTPUT', @Applied OUTPUT;
+SELECT CASE WHEN @Applied = {{COUNT}} THEN N'DONE: the database is up to date.'
+            ELSE N'NOT FINISHED: read the first red message in the Messages tab.' END AS Result,
+       DB_NAME() AS DatabaseName, @Applied AS UpdatesApplied, {{COUNT}} AS UpdatesInScript;
+GO
+'@
+$idList = ($ids | ForEach-Object { "N''$_''" }) -join ', '
+
+$final = ($intro.Replace("`r`n", "`n").Replace('{{FIRST}}', $ids[0]).Replace('{{TABLES}}', $tableList) `
+    + $migrations.ToString() `
+    + $outro.Replace("`r`n", "`n").Replace('{{IDS}}', $idList).Replace('{{COUNT}}', [string]$ids.Count)).Replace("`n", "`r`n")
 [System.IO.File]::WriteAllText($target, $final, (New-Object System.Text.UTF8Encoding($true)))
-Write-Host "Wrote $target ($wrapped statements wrapped)." -ForegroundColor Green
+Write-Host "Wrote $target ($($ids.Count) migrations, $wrapped statements)." -ForegroundColor Green

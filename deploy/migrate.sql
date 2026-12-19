@@ -4461,3 +4461,86 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218230301_RoleAccess'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [RoleFunctionRules] (
+        [Id] uniqueidentifier NOT NULL,
+        [Function] nvarchar(60) NOT NULL,
+        [Role] nvarchar(30) NOT NULL,
+        [Allowed] bit NOT NULL,
+        CONSTRAINT [PK_RoleFunctionRules] PRIMARY KEY ([Id])
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218230301_RoleAccess'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_RoleFunctionRules_Function_Role] ON [RoleFunctionRules] ([Function], [Role]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218230301_RoleAccess'
+)
+BEGIN
+    EXEC(N'    UPDATE Deficiencies
+       SET Status = ''Settled'', ResolvedAtUtc = SYSUTCDATETIME(),
+           ReviewRemarks = ''An unfinished OJT no longer holds the clearance.''
+     WHERE Source = ''Ojt'' AND Status IN (''Open'', ''ProofSubmitted'');');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218230301_RoleAccess'
+)
+BEGIN
+    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261218230301_RoleAccess'', N''10.0.9'');');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219031510_OjtCoordinators'
+)
+BEGIN
+    EXEC(N'    CREATE TABLE [OjtCoordinators] (
+        [Id] uniqueidentifier NOT NULL,
+        [UserId] uniqueidentifier NOT NULL,
+        [Program] nvarchar(10) NOT NULL,
+        [AssignedByUserId] uniqueidentifier NOT NULL,
+        [AssignedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_OjtCoordinators] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_OjtCoordinators_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+    );');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219031510_OjtCoordinators'
+)
+BEGIN
+    EXEC(N'    CREATE UNIQUE INDEX [IX_OjtCoordinators_UserId_Program] ON [OjtCoordinators] ([UserId], [Program]);');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219031510_OjtCoordinators'
+)
+BEGIN   
+    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261219031510_OjtCoordinators'', N''10.0.9'');');
+END;
+
+COMMIT;
+GO
+

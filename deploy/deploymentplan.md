@@ -209,12 +209,15 @@ values or the ready-made connection string. SEN-GEN creates the tables on first 
 
 **Optional, create the tables from SSMS 2022:** run `deploy\migrate.sql` against the database
 (SQL Server Authentication, Encryption = Mandatory, database selected in the toolbar dropdown,
-then F5). It contains all 58 migrations as one idempotent script, so it's safe to re-run and does
+then F5). It contains all 60 migrations as one idempotent script, so it's safe to re-run and does
 nothing once the site has migrated itself. Use it if the first start times out, or to check the
 schema before going live. It creates tables only: the admin accounts and STI programs still come
 from the first start. **Verified 2026-12-19** on an empty database and on a
 copy of the development database: two runs succeed on each, no rows are lost, and both end with the
-same schema (669 columns, 168 indexes, 73 foreign keys).
+same schema (678 columns, 172 indexes, 74 foreign keys).
+The result grid must say **DONE**. If an update fails it is rolled back and the rest are skipped, so
+fix the first red message and run the script again. "Invalid column name 'MigrationId'" came from a
+version of this script generated before 2026-12-19: open the current file instead.
 Back up a database that already holds data before running it. Regenerate it with `.\deploy\make-migrate-sql.ps1` after adding a migration. Plain
 `dotnet ef migrations script` output **fails** in SSMS (Msg 207, "Invalid column name 'Hours'"),
 which is why the generator script exists.

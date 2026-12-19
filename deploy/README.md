@@ -125,6 +125,10 @@ watch it happen, run `deploy\migrate.sql` in **SSMS 2022** before Step 6:
 2. Select your database in the toolbar dropdown. The script has no `USE` line.
 3. Open `deploy\migrate.sql` and press **Execute** (F5).
 
+The result grid says **DONE** or **NOT FINISHED**. If it isn't finished, read the first red message in
+the **Messages** tab. The script stops without changing anything if you picked a system database,
+another application's database, or one with SEN-GEN tables but no record of which updates made them.
+
 It's safe to run more than once, and it does nothing if the site already created the tables. It
 creates tables only. The two admin accounts and the STI programs are still added by the site on
 its first start. After adding a new migration, regenerate it with `.\deploy\make-migrate-sql.ps1`.
