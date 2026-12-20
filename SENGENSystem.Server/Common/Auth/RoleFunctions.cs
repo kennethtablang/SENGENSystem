@@ -66,7 +66,7 @@ namespace SENGENSystem.Server.Common.Auth
             Office("/pre-enrollment", "Pre-enrollment import", "Enrollment", [Registrar], "/api/pre-enrollment/**"),
             Office("/pre-authorization", "Pre-authorization", "Enrollment", [AdmissionOfficer, Registrar], "/api/pre-authorization/**"),
 
-            Own("/enlistment", "Subject enlistment", "Enlistment", Student, "/api/enlistment/sections", "/api/enlistment/requests/**") with { SchoolAdminHasIt = true },
+            Own("/enlistment", "Subject enlistment", "Enlistment", Student, "/api/enlistment/sections", "/api/enlistment/recommended", "/api/enlistment/requests/**") with { SchoolAdminHasIt = true },
             Own("/my-subjects", "My subjects", "Enlistment", Student, "/api/prospectus/me/**") with { SchoolAdminHasIt = true },
             Office("/approvals", "Enlistment approvals", "Enlistment", [Registrar], "/api/enlistment/approvals/**", "/api/enlistment/seat-counts/**"),
 

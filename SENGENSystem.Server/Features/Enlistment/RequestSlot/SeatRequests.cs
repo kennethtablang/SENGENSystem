@@ -15,8 +15,8 @@ namespace SENGENSystem.Server.Features.Enlistment.RequestSlot
         SlotRequest? Request, bool Approved, int StatusCode, string Message, IReadOnlyList<string> Reasons, bool RequiresConfirmation = false);
 
     /// <summary>
-    /// Asks for one seat for one student. The single "Request seat" button and the whole-block button both come
-    /// through here, so a block is never a weaker check than asking for each subject in turn.
+    /// Asks for one seat for one student. The single "Request seat" button and the recommended subjects both come
+    /// through here, so asking for all of them is never a weaker check than asking for each subject in turn.
     /// </summary>
     internal static class SeatRequests
     {
@@ -196,7 +196,7 @@ namespace SENGENSystem.Server.Features.Enlistment.RequestSlot
             catch (DbUpdateException)
             {
                 // The unique (student, section) live-request index caught a race. Let go of the rows, so a
-                // block request can carry on with the next subject.
+                // request for several can carry on with the next subject.
                 db.Entry(slotRequest).State = EntityState.Detached;
                 foreach (var entry in db.ChangeTracker.Entries<AuditEntry>().Where(e => e.State == EntityState.Added).ToList())
                 {
@@ -214,7 +214,7 @@ namespace SENGENSystem.Server.Features.Enlistment.RequestSlot
 
             // The same approval the Registrar's button runs, with its own re-checks and seat count. The lock
             // goes first: the approval retries a lost race for the seat, which needs each save to stand alone,
-            // and a section must not stay locked while the rest of a block is requested.
+            // and a section must not stay locked while the rest of the list is requested.
             await studentLock.DisposeAsync();
             var (approved, reason) = await ApprovalsEndpoints.TryApproveAsync(slotRequest, null, db, audit, notifier, cancellationToken);
             return new SeatRequestOutcome(slotRequest, approved, StatusCodes.Status201Created,

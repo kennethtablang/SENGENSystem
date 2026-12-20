@@ -865,7 +865,7 @@ function StudentDashboard() {
                     ? `${mine.completion.coveredSubjects}/${mine.completion.plannedSubjects} subjects approved — still to enlist: ${mine.completion.missingCodes.join(', ')}`
                     : mine.approvedUnits > 0
                         ? `${mine.approvedUnits} units approved`
-                        : 'Browse published sections and reserve your seats.',
+                        : 'See your recommended subjects and enroll in them.',
             done: mine.completion ? mine.completion.state === 'Enrolled' : mine.approvedUnits > 0,
             to: '/enlistment'
         }
@@ -893,7 +893,7 @@ function StudentDashboard() {
                 <Link className="card dash-tile" to="/enlistment">
                     <div className="tile-head"><span className="tile-mark">EN</span></div>
                     <h3>Subject enlistment</h3>
-                    <p>Browse published sections with live slot counts and reserve your seats.</p>
+                    <p>See the subjects recommended for you this term and enroll in them.</p>
                 </Link>
                 <Link className="card dash-tile" to="/schedule">
                     <div className="tile-head"><span className="tile-mark">MS</span></div>

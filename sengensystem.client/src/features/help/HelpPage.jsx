@@ -26,7 +26,7 @@ const steps = [
     {
         icon: 'listcheck',
         title: 'Enlist in subjects',
-        text: 'Request every subject you need in one click with your block’s classes, or pick sections one by one with live seat counts. Every request is conflict-checked, and seats are first-come, first-served. The Registrar approves requests, or the system does at once if the school has turned that on.'
+        text: 'The page recommends the subjects your curriculum asks for this term, each with a class that does not overlap the others. Enroll in all of them in one click, or reserve seats one by one. Every request is conflict-checked, and seats are first-come, first-served. The Registrar approves requests, or the system does at once if the school has turned that on.'
     },
     {
         icon: 'bolt',
@@ -121,6 +121,14 @@ const faqs = [
     {
         q: 'I studied here before — how do I enroll for the new term?',
         a: 'Use the term activation request with your student number and last name. The Admission Office validates it and you’ll get a confirmation email once you’re active for the semester.'
+    },
+    {
+        q: 'How do I know which subjects to take?',
+        a: 'Open Subject enlistment. Your recommended subjects come from your curriculum, for your year level and the current term, plus any subject you have to take again. Subjects you have passed are left out, and one that needs another subject first says which. My subjects shows your whole curriculum.'
+    },
+    {
+        q: 'Am I a regular or an irregular student?',
+        a: 'You are irregular if you transferred from another school. The Registrar evaluates your previous subjects, credits the ones that count here, and you take the rest. Your list can then mix subjects and blocks of different years. Every other student is regular. The enlistment page says which one you are.'
     },
     {
         q: 'Why can’t I request a slot in a section?',

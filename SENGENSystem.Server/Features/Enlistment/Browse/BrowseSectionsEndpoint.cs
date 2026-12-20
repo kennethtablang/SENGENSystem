@@ -206,10 +206,6 @@ namespace SENGENSystem.Server.Features.Enlistment.Browse
                     units = plan.Subjects.Sum(s => s.Units),
                     subjects = planned
                 },
-                // What the whole-block button can ask for; null when there is no plan to read it from.
-                blocks = eligibility.Registration is { } student
-                    ? await EnlistmentBlocks.ForStudentAsync(db, student, plan, semester, cancellationToken)
-                    : null,
                 autoApprove = (await db.GetSettingsAsync(cancellationToken)).AutoApproveSeats,
                 count = visible.Count,
                 totalCount = sections.Count,

@@ -19,6 +19,9 @@ The student Android app has its own number, because it is released separately (`
 
 ### Students
 
+- **Recommended subjects:** Subject enlistment shows what to take this term from your curriculum, why, and one class for each that does not overlap the others. Enroll in all of them at once, or reserve seats one by one. This replaces the whole-block request.
+- The page says if you are a regular or an irregular student. Transferees are irregular: their list follows the Registrar's credit evaluation and can mix blocks and years.
+- A subject you cannot take yet says why before you ask for it.
 - Long forms, such as the Student Information Sheet, ask before you leave with something not saved.
 - The Help page now says how to set a new password yourself with "Forgot password?".
 

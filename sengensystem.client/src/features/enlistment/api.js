@@ -23,9 +23,14 @@ export function requestSlot(sectionId, acceptOjtOverlap = false) {
     return authRequest('/api/enlistment/requests', { method: 'POST', body: { sectionId, acceptOjtOverlap } });
 }
 
-/** Asks for every subject still needed, in one block's sections. The answer lists each subject's outcome. */
-export function requestBlock(block) {
-    return authRequest('/api/enlistment/requests/block', { method: 'POST', body: { block } });
+/** The subjects the student should take this term, with a class for each (FR-ENL-24). `block` is the one they prefer. */
+export function recommendedSubjects(block) {
+    return authRequest(`/api/enlistment/recommended${block ? `?block=${encodeURIComponent(block)}` : ''}`);
+}
+
+/** Asks for a seat in each of these classes. The answer lists each subject's outcome. */
+export function requestRecommended(sectionIds) {
+    return authRequest('/api/enlistment/requests/recommended', { method: 'POST', body: { sectionIds } });
 }
 
 export function myEnlistment() {

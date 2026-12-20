@@ -35,6 +35,7 @@ using SENGENSystem.Server.Features.Enlistment.Approvals;
 using SENGENSystem.Server.Features.Enlistment.SeatCounts;
 using SENGENSystem.Server.Features.Enlistment.Browse;
 using SENGENSystem.Server.Features.Enlistment.MyEnlistment;
+using SENGENSystem.Server.Features.Enlistment.Recommended;
 using SENGENSystem.Server.Features.Enlistment.RequestSlot;
 using SENGENSystem.Server.Features.FacultyLoad;
 using SENGENSystem.Server.Features.FacultyLoad.Preferences;
@@ -470,6 +471,7 @@ namespace SENGENSystem.Server
 
             // Enlistment slice — student slot selection + Registrar approvals (FR-ENL)
             app.MapBrowseSections();
+            app.MapRecommendedSubjects();
             app.MapRequestSlot();
             app.MapMyEnlistment();
             app.MapEnlistmentApprovals();

@@ -416,3 +416,110 @@
   font-size: 0.9rem;
   color: var(--text-1);
 }
+
+/* ---------- Recommended subjects (FR-ENL-24/25) ---------- */
+
+.enl-standing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  margin-bottom: 0.8rem;
+  font-size: 0.84rem;
+  color: var(--text-2);
+}
+
+.enl-block-pick {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.74rem;
+  color: var(--text-3);
+}
+
+/* The reason a subject is listed or cannot be taken is a sentence, so these cells wrap. */
+.enl-rec td {
+  white-space: normal;
+  vertical-align: top;
+}
+
+.enl-rec td:nth-child(1),
+.enl-rec td:nth-child(3) {
+  min-width: 13rem;
+}
+
+.enl-rec td:nth-child(n + 4) {
+  white-space: nowrap;
+}
+
+.enl-rec-why,
+.enl-rec-meeting {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--text-3);
+}
+
+.enl-rec-meeting {
+  color: var(--text-2);
+}
+
+/* The Units heading says it in the table; the phone layout has no headings. */
+.enl-rec-units {
+  display: none;
+}
+
+.enl-rec-note {
+  margin-top: 0.8rem;
+  font-size: 0.82rem;
+  color: var(--text-2);
+}
+
+/* On a phone the class and its time are what matters, and a sideways scroll hid them: each subject
+   becomes a small stack instead of a row. */
+@media (max-width: 640px) {
+  .enl-rec,
+  .enl-rec tbody {
+    display: block;
+  }
+
+  .enl-rec thead {
+    display: none;
+  }
+
+  .enl-rec tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.45rem 0.8rem;
+    align-items: start;
+    padding: 0.8rem 0.4rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .enl-rec td,
+  .enl-rec td:nth-child(1),
+  .enl-rec td:nth-child(3) {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  /* The striped-tables preference paints cells; here the whole stack takes the stripe. */
+  :root[data-stripes='on'] .enl-rec tbody tr:nth-child(even) {
+    background: var(--bg-wash);
+  }
+
+  :root[data-stripes='on'] .enl-rec tbody tr:nth-child(even) > td {
+    background: none;
+  }
+
+  .enl-rec-units {
+    display: inline;
+  }
+
+  .enl-rec td:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  .enl-rec td:empty {
+    display: none;
+  }
+}

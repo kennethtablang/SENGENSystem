@@ -12,7 +12,7 @@ namespace SENGENSystem.Server.Tests.Integration
 {
     /// <summary>
     /// The steps the system can take by itself: approving a seat that passes every check, clearing a student who
-    /// is ready, requesting a whole block, and filling in a term's passes. Each test also holds the other side:
+    /// is ready, and filling in a term's passes. Each test also holds the other side:
     /// what must still wait for a person. The settings are turned off again, because the database is shared.
     /// </summary>
     [Collection(AppCollection.Name)]
@@ -23,8 +23,6 @@ namespace SENGENSystem.Server.Tests.Integration
         private readonly EnlistmentScenario scenario = new(app);
 
         private static readonly (DayOfWeek, int, int) Monday8To10 = (DayOfWeek.Monday, 8 * 60, 10 * 60);
-        private static readonly (DayOfWeek, int, int) Monday9To11 = (DayOfWeek.Monday, 9 * 60, 11 * 60);
-        private static readonly (DayOfWeek, int, int) Tuesday8To10 = (DayOfWeek.Tuesday, 8 * 60, 10 * 60);
 
         /// <summary>Turns settings on for one test and back off when it ends.</summary>
         private async Task<IAsyncDisposable> WithAsync(bool seats = false, bool clearing = false, bool closing = false)
@@ -43,16 +41,6 @@ namespace SENGENSystem.Server.Tests.Integration
         private sealed class Undo(Func<Task> undo) : IAsyncDisposable
         {
             public async ValueTask DisposeAsync() => await undo();
-        }
-
-        private static string Block() => "T" + Guid.NewGuid().ToString("N")[..4].ToUpperInvariant();
-
-        private async Task<Section> InBlockAsync(Section section, string block)
-        {
-            await using var scope = app.Scope(out var db);
-            (await db.Sections.SingleAsync(s => s.Id == section.Id)).Block = block;
-            await db.SaveChangesAsync();
-            return section;
         }
 
         private static async Task<JsonElement> JsonAsync(HttpResponseMessage response)
@@ -122,58 +110,6 @@ namespace SENGENSystem.Server.Tests.Integration
             Assert.Contains(subjects[0].Code, await MessageAsync(response));
             await using var scope = app.Scope(out var db);
             Assert.Equal(SlotRequestStatus.Requested, (await db.SlotRequests.SingleAsync(r => r.StudentRegistrationId == student.Id)).Status);
-        }
-
-        // ---------- #2 Whole block ----------
-
-        [SqlTheory]
-        [InlineData(false, "Requested")]
-        [InlineData(true, "Approved")]
-        public async Task A_block_request_asks_for_every_subject_and_explains_the_ones_it_could_not(bool automatic, string expected)
-        {
-            var term = await scenario.ActiveTermAsync();
-            var subjects = await scenario.SubjectsAsync(term, 4);
-            var (block, other) = (Block(), Block());
-            await using (var scope = app.Scope(out var db))
-            {
-                // The second needs the first in the same term, and sorts ahead of it: the order must be worked out.
-                db.SubjectPrerequisites.Add(new SubjectPrerequisite { SubjectId = subjects[0].Id, PrerequisiteSubjectId = subjects[1].Id });
-                await db.SaveChangesAsync();
-            }
-            var mine0 = await InBlockAsync(await scenario.SectionAsync(subjects[0], term, publishedAt: Monday8To10), block);
-            var mine1 = await InBlockAsync(await scenario.SectionAsync(subjects[1], term, publishedAt: Tuesday8To10), block);
-            var full = await InBlockAsync(await scenario.SectionAsync(subjects[2], term, capacity: 1, publishedAt: (DayOfWeek.Friday, 480, 600)), block);
-            await InBlockAsync(await scenario.SectionAsync(subjects[3], term, publishedAt: Monday9To11), other);
-            var (taker, _) = await scenario.StudentAsync(term);
-            await scenario.RequestAsync(taker, full, SlotRequestStatus.Approved);
-            var (student, email) = await scenario.StudentAsync(term);
-            var client = await app.SignedInAsync(email, StudentPassword);
-
-            await using var on = await WithAsync(seats: automatic);
-            var response = await client.PostAsJsonAsync("/api/enlistment/requests/block", new { block });
-
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            var outcomes = (await JsonAsync(response)).GetProperty("subjects").EnumerateArray()
-                .ToDictionary(s => s.GetProperty("subjectCode").GetString()!, s => (Status: s.GetProperty("status").GetString(), Message: s.GetProperty("message").GetString()));
-            Assert.Equal(expected, outcomes[subjects[0].Code].Status);
-            Assert.Equal(expected, outcomes[subjects[1].Code].Status);
-            Assert.Equal("NotRequested", outcomes[subjects[2].Code].Status);
-            Assert.Contains("full", outcomes[subjects[2].Code].Message);
-            // Offered only in the other block: never taken from there on the student's behalf.
-            Assert.Equal("NotRequested", outcomes[subjects[3].Code].Status);
-
-            await using (var scope = app.Scope(out var db))
-            {
-                var sections = await db.SlotRequests.Where(r => r.StudentRegistrationId == student.Id).Select(r => r.SectionId).ToListAsync();
-                Assert.Equal([.. new[] { mine0.Id, mine1.Id }.Order()], sections.Order());
-                // One email for the block, not one per subject.
-                Assert.Equal(automatic ? 1 : 0, await db.OutboxEmails.CountAsync(e => e.Kind == "EnlistmentApproval" && e.ToEmail == student.Email));
-            }
-
-            // Their seats now say which block they are in, so it is the only one offered.
-            var blocks = (await JsonAsync(await client.GetAsync("/api/enlistment/sections"))).GetProperty("blocks");
-            Assert.Equal(block, blocks.GetProperty("own").GetString());
-            Assert.Equal(block, Assert.Single(blocks.GetProperty("options").EnumerateArray()).GetProperty("block").GetString());
         }
 
         // ---------- #3 Close the term ----------

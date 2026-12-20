@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { browseSections, requestSlot, requestBlock, myEnlistment, cancelRequest } from './api';
+import { Link } from 'react-router-dom';
+import { browseSections, recommendedSubjects, requestSlot, requestRecommended, myEnlistment, cancelRequest } from './api';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 import { hhmm } from '../scheduling/calendarUtils';
@@ -8,15 +9,16 @@ import { useTableControls } from '../shell/useTableControls';
 import { SortHeader, Pagination } from '../shell/tableControls';
 import './enlistment.css';
 import EnrollmentChip from './EnrollmentChip';
+import RecommendedSubjects from './RecommendedSubjects';
 
 /* FR-ENL: the student's subject enlistment. Browse published sections with live seat
    availability (FR-ENL-01/02), request seats routed through Registrar approval (FR-ENL-04),
    and track/cancel pending requests. Requests are refused server-side when ineligible
    (FR-ENL-05), the section is full (FR-ENL-03), or times overlap (FR-ENL-07).
 
-   The page opens on the student's own curriculum, not the institution's catalog: the checklist
-   at the top is the subjects their program and year level still owe this term, and the section
-   cards below are narrowed to exactly those (FR-ENL-01/06). "Show every section" widens the
+   The page opens on the student's own curriculum, not the institution's catalog: the list at the
+   top is what they are recommended to take this term and in which class (FR-ENL-24), and the section
+   cards below are narrowed to the same subjects (FR-ENL-01/06). "Show every section" widens the
    browse only — the server re-checks the same list when a seat is actually requested. */
 
 const requestChip = {
@@ -25,15 +27,6 @@ const requestChip = {
     Rejected: 'chip chip-muted',
     Cancelled: 'chip chip-muted',
     Dropped: 'chip chip-muted'
-};
-
-/* Where each subject on the checklist stands. NoSection is the one the student can do nothing
-   about — say so plainly rather than leaving them hunting for a card that isn't there. */
-const planStatus = {
-    Approved: { chip: 'chip chip-blue', label: 'Enrolled' },
-    Requested: { chip: 'chip chip-yellow', label: 'Awaiting approval' },
-    Open: { chip: 'chip chip-muted', label: 'Not yet requested' },
-    NoSection: { chip: 'chip chip-muted', label: 'No class published yet' }
 };
 
 function availabilityClass(available, capacity) {
@@ -50,12 +43,16 @@ function EnlistmentPage() {
     const [alert, setAlert] = useState(null);
     const [search, setSearch] = useState('');
     const [showAll, setShowAll] = useState(false);
-    const [blockChoice, setBlockChoice] = useState(null);
+    const [recommended, setRecommended] = useState(null);
+    const [block, setBlock] = useState(null);     // the preferred block, once the student picks one
 
-    async function load(all = showAll) {
+    async function load(all = showAll, inBlock = block) {
         try {
-            const [browse, my] = await Promise.all([browseSections({ all }), myEnlistment()]);
+            // Browsing comes first: it can clear a student who has just become ready.
+            const browse = await browseSections({ all });
+            const [rec, my] = await Promise.all([recommendedSubjects(inBlock), myEnlistment()]);
             setData(browse);
+            setRecommended(rec.recommendation);
             setMine(my);
         } catch (err) {
             setAlert({ kind: 'error', text: err.message, reasons: err.reasons });
@@ -113,24 +110,33 @@ function EnlistmentPage() {
         }
     }
 
-    /* Every subject still needed, in one block. The server asks for each seat on its own, so some can
-       be refused while the rest go through: the ones not requested are listed with the reason. */
-    async function requestWhole(option) {
+    async function chooseBlock(next) {
+        setBlock(next);
         setBusyId('block');
+        await load(showAll, next);
+        setBusyId(null);
+    }
+
+    /* Every recommended class at once. The server asks for each seat on its own, so some can be refused
+       while the rest go through: the ones not requested are listed with the reason. */
+    async function enrollAll(sectionIds) {
+        setBusyId('all');
         setAlert(null);
         try {
-            const res = await requestBlock(option.block);
+            const res = await requestRecommended(sectionIds);
             const left = res.subjects.filter(s => s.status === 'NotRequested');
             setAlert({
                 kind: res.approved + res.requested > 0 ? 'success' : 'error',
                 text: res.message,
-                reasons: left.map(s => `${s.subjectCode}: ${s.message}`)
+                reasons: left.map(s => `${s.subjectCode}: ${s.message}`),
+                schedule: res.approved > 0
             });
             notifySuccess(res.message);
             await load();
         } catch (err) {
             setAlert({ kind: 'error', text: err.message, reasons: err.reasons });
             notifyError(err.message);
+            await load();
         } finally {
             setBusyId(null);
         }
@@ -169,20 +175,8 @@ function EnlistmentPage() {
         }
     }
 
-    // Both student tables are short — a term's subjects, a term's requests — so they sort but keep
-    // a page size well above what either ever holds. Declared before the loading return so the
-    // hooks stay unconditional.
-    const planTable = useTableControls(data?.plan?.subjects, {
-        columns: {
-            subjectCode: s => s.subjectCode,
-            units: s => s.units,
-            sectionCount: s => s.sectionCount,
-            status: s => s.status
-        },
-        initialSort: { key: 'subjectCode', dir: 'asc' },
-        initialPageSize: 50
-    });
-
+    // Short — a term's requests — so it sorts but keeps a page size well above what it ever holds.
+    // Declared before the loading return so the hooks stay unconditional.
     const mineTable = useTableControls(mine?.requests, {
         columns: {
             subjectCode: r => r.subjectCode,
@@ -199,10 +193,8 @@ function EnlistmentPage() {
 
     const eligibility = data?.eligibility;
     const plan = data?.plan;
-    const hasPlan = plan?.resolved && plan.subjects.length > 0;
-    const blocks = data?.blocks;
-    const block = blocks?.options.find(o => o.block === blockChoice)
-        ?? blocks?.options.find(o => o.block === blocks.suggested) ?? null;
+    // A transferee still being evaluated has no subjects to choose from yet.
+    const waiting = recommended?.waitingForEvaluation;
     const confirmedWhen = data?.autoApprove
         ? 'A request that passes every check is confirmed at once; the Registrar decides the rest.'
         : 'Seats are confirmed once the Registrar approves your request.';
@@ -213,7 +205,7 @@ function EnlistmentPage() {
                 <div>
                     <h2>Subject enlistment</h2>
                     <p className="enl-sub">
-                        {plan?.filtered ? (
+                        {plan?.filtered && !waiting ? (
                             <>
                                 Your <strong>{plan.programCode} {plan.yearLevelLabel}</strong> subjects for
                                 {data?.semesterName ? <> <strong>{data.semesterName}</strong></> : ' the active semester'},
@@ -255,86 +247,15 @@ function EnlistmentPage() {
                     {alert.reasons?.length > 0 && (
                         <ul>{alert.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
                     )}
+                    {alert.schedule && <p><Link to="/schedule">See your schedule</Link></p>}
                 </div>
             )}
 
-            {hasPlan && (
-                <section className="card enl-plan">
-                    <header className="enl-plan-head">
-                        <div>
-                            <h3>Subjects you need this term</h3>
-                            <p className="enl-plan-sub">
-                                {plan.programName || plan.programCode} · {plan.yearLevelLabel} · {plan.termLabel}
-                            </p>
-                        </div>
-                        <span className="chip chip-blue">
-                            {plan.subjectCount} {plan.subjectCount === 1 ? 'subject' : 'subjects'} · {plan.units} units
-                        </span>
-                    </header>
-                    {eligibility?.eligible && block && blocks.remaining > 0 && (
-                        <div className="enl-block">
-                            <div className="enl-block-text">
-                                <strong>Request your whole block</strong>
-                                <span>
-                                    {block.label} has a seat in {block.subjects} of the {blocks.remaining}{' '}
-                                    {blocks.remaining === 1 ? 'subject' : 'subjects'} you still need
-                                    {block.full > 0 && `, and ${block.full} full`}.
-                                </span>
-                            </div>
-                            {blocks.options.length > 1 && (
-                                <select aria-label="Block" value={block.block} disabled={busyId === 'block'}
-                                    onChange={e => setBlockChoice(e.target.value)}>
-                                    {blocks.options.map(o => <option key={o.block} value={o.block}>{o.label}</option>)}
-                                </select>
-                            )}
-                            <button className="btn btn-primary" type="button"
-                                disabled={busyId !== null || block.subjects === 0}
-                                onClick={() => requestWhole(block)}>
-                                {busyId === 'block' ? 'Requesting…' : `Request ${block.subjects} ${block.subjects === 1 ? 'subject' : 'subjects'}`}
-                            </button>
-                        </div>
-                    )}
-                    <div className="enl-table-wrap">
-                        <table className="enl-table">
-                            <thead>
-                                <tr>
-                                    <SortHeader label="Subject" sortKey="subjectCode" sort={planTable.sort} onSort={planTable.toggleSort} />
-                                    <SortHeader label="Units" sortKey="units" sort={planTable.sort} onSort={planTable.toggleSort} />
-                                    <SortHeader label="Classes" sortKey="sectionCount" sort={planTable.sort} onSort={planTable.toggleSort} />
-                                    <SortHeader label="Status" sortKey="status" sort={planTable.sort} onSort={planTable.toggleSort} />
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {planTable.pageRows.map(s => {
-                                    const state = planStatus[s.status] ?? planStatus.Open;
-                                    return (
-                                        <tr key={s.subjectCode}>
-                                            <td>
-                                                <strong>{s.subjectCode}</strong>
-                                                <span className="enl-subject-title">{s.subjectTitle}</span>
-                                                {/* A subject carried from an earlier year is the one a student
-                                                    is most likely to think is a mistake. Label it. */}
-                                                {s.isBackSubject && (
-                                                    <span className="chip chip-muted enl-back-chip">
-                                                        Carried from year {s.yearLevel}
-                                                    </span>
-                                                )}
-                                            </td>
-                                            <td>{s.units}</td>
-                                            <td>
-                                                {s.sectionCount === 0
-                                                    ? '—'
-                                                    : `${s.sectionCount} · ${s.seatsAvailable} seats left`}
-                                            </td>
-                                            <td><span className={state.chip}>{state.label}</span></td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                        <Pagination {...planTable} />
-                    </div>
-                </section>
+            {recommended && plan?.resolved && (
+                <RecommendedSubjects
+                    data={recommended} plan={plan} eligible={eligibility?.eligible} autoApprove={data.autoApprove}
+                    busyId={busyId} onBlock={chooseBlock} onEnrollAll={enrollAll} onReserve={request}
+                />
             )}
 
             {mine && mine.count > 0 && (
@@ -400,7 +321,7 @@ function EnlistmentPage() {
                 </section>
             )}
 
-            {plan?.resolved && (
+            {plan?.resolved && !waiting && (
                 <div className="enl-scope">
                     <p className="enl-scope-text">
                         {showAll
@@ -415,7 +336,7 @@ function EnlistmentPage() {
                 </div>
             )}
 
-            {sections.length === 0 ? (
+            {waiting ? null : sections.length === 0 ? (
                 <p className="enl-empty">
                     {data?.count !== 0
                         ? 'No sections match your search.'
