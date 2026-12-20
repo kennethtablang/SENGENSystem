@@ -5,6 +5,7 @@ import CopyLoadModal from './CopyLoadModal';
 import FacultyPreferencesModal from './FacultyPreferencesModal';
 import { useTableControls } from '../shell/useTableControls';
 import { SortHeader, Pagination, TableSearch } from '../shell/tableControls';
+import { rowProps } from '../shell/rowProps';
 import './faculty.css';
 
 export default function FacultyLoadPage() {
@@ -108,7 +109,7 @@ export default function FacultyLoadPage() {
                                 const pct = f.maxLoadUnits > 0 ? Math.min(100, Math.round((f.assignedUnits / f.maxLoadUnits) * 100)) : 0;
                                 const over = f.assignedUnits > f.maxLoadUnits;
                                 return (
-                                    <tr key={f.facultyProfileId} className="fl-row" onClick={() => setModal(f)}>
+                                    <tr key={f.facultyProfileId} {...rowProps(() => setModal(f), 'fl-row')}>
                                         <td><strong>{f.name}</strong></td>
                                         <td className="fl-muted">{f.programCode}</td>
                                         <td className="fl-num">{f.assignedCount}</td>

@@ -4,6 +4,7 @@ import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmDelete } from '../shell/confirm';
 import { TableSearch } from '../shell/tableControls';
 import { listClassSections, createClassSection, updateClassSection, deleteClassSection } from './api';
+import { rowProps } from '../shell/rowProps';
 import './academic.css';
 
 // STI's courses run 2–3 years (HRA 3, HRS 2, ITP 2), so a cohort can sit at any of these.
@@ -285,7 +286,7 @@ export default function ClassSectionsPage() {
                                 </thead>
                                 <tbody>
                                     {list.map(c => (
-                                        <tr key={c.id} className="setup-row" onClick={() => setModal(c)}>
+                                        <tr key={c.id} {...rowProps(() => setModal(c), 'setup-row')}>
                                             <td className="setup-num">Year {c.yearLevel}</td>
                                             <td><strong>{c.sectionName}</strong></td>
                                             <td className="setup-muted">{c.displayName}</td>

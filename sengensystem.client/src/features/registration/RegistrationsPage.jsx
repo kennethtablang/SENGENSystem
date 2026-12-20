@@ -14,6 +14,7 @@ import { BulkBar, BulkHeadCell, BulkCell, BulkResult } from '../shell/BulkBar';
 import './registration.css';
 import EnrollmentChip from '../enlistment/EnrollmentChip';
 import { downloadRegistrationForm } from '../evaluation/api';
+import { rowProps } from '../shell/rowProps';
 
 const STATUSES = [['All', 'All (except rejected)'], ['Submitted', 'Submitted'], ['Confirmed', 'Confirmed'], ['Rejected', 'Rejected']];
 
@@ -303,7 +304,7 @@ function RegistrationsPage() {
                         </thead>
                         <tbody>
                             {table.pageRows.map(r => (
-                                <tr key={r.id} className={`reg-row${bulk.selected.has(r.id) ? ' is-selected' : ''}`} onClick={() => open(r.id)}>
+                                <tr key={r.id} {...rowProps(() => open(r.id), `reg-row${bulk.selected.has(r.id) ? ' is-selected' : ''}`)}>
                                     <BulkCell bulk={bulk} busy={bulkBusy} row={r} name={r.fullName}
                                         blocked={r.status === 'Submitted' ? null : `Already ${r.status.toLowerCase()}`} />
                                     <td className="reg-mono">{r.studentNumber}</td>

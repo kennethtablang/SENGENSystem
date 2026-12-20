@@ -3,6 +3,7 @@ import BuildingModal from './BuildingModal';
 import RoomModal from './RoomModal';
 import { TableSearch } from '../shell/tableControls';
 import { listBuildings, listRooms } from './api';
+import { rowProps } from '../shell/rowProps';
 import './academic.css';
 
 // Buildings and rooms on one page: each building is a section listing the rooms inside it, with
@@ -141,7 +142,7 @@ export default function BuildingsRoomsPage() {
                                         </thead>
                                         <tbody>
                                             {shown.map(r => (
-                                                <tr key={r.id} className="setup-row" onClick={() => setRoomModal({ record: r })}>
+                                                <tr key={r.id} {...rowProps(() => setRoomModal({ record: r }), 'setup-row')}>
                                                     <td><strong>{r.name}</strong></td>
                                                     <td className="setup-num">{r.capacity}</td>
                                                     <td>

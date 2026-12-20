@@ -4,6 +4,7 @@ import { pickDetails, changedDetails } from './sisDetails';
 import { getMyRegistration, updateMyRegistration } from './api';
 import { humanize } from './options';
 import { notifySuccess, notifyError } from '../shell/notify';
+import { useUnsavedWarning } from '../shell/useUnsaved';
 import '../academic/academic.css';
 import './registration.css';
 
@@ -36,10 +37,12 @@ export default function MyRegistrationPage() {
         return () => { active = false; };
     }, []);
 
+    const changed = record && form ? changedDetails(form, pickDetails(record)) : [];
+    useUnsavedWarning(changed.length > 0);
+
     if (error) return <div className="setup-page"><header className="setup-head"><div><h2>My Student Information Sheet</h2></div></header><div className="alert" role="alert"><p>{error}</p></div></div>;
     if (!record || !form) return <div className="setup-page"><p className="setup-empty">Loading…</p></div>;
 
-    const changed = changedDetails(form, pickDetails(record));
     const err = (name) => fieldErrors[name]?.[0];
 
     async function save(e) {

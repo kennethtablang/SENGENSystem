@@ -4,6 +4,7 @@ import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmDelete } from '../shell/confirm';
 import { useTableControls } from '../shell/useTableControls';
 import { SortHeader, Pagination, TableSearch } from '../shell/tableControls';
+import { rowProps } from '../shell/rowProps';
 import {
     listSchoolYears, createSchoolYear, updateSchoolYear, deleteSchoolYear, activateSchoolYear
 } from './api';
@@ -179,7 +180,7 @@ export default function SchoolYearsPage() {
                         </thead>
                         <tbody>
                             {table.pageRows.map(y => (
-                                <tr key={y.id} className="setup-row" onClick={() => setModal(y)}>
+                                <tr key={y.id} {...rowProps(() => setModal(y), 'setup-row')}>
                                     <td><strong>{y.name}</strong></td>
                                     <td className="setup-muted">{fmtDate(y.startDate)}</td>
                                     <td className="setup-muted">{fmtDate(y.endDate)}</td>

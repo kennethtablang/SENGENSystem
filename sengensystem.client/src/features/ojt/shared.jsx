@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalFocus } from '../shell/useModalFocus';
+import { useGuardedClose } from '../shell/useUnsaved';
 import { statusLabel } from './format';
 
 /* Small pieces shared by the OJT and Clearance pages. */
@@ -30,19 +31,20 @@ export function Progress({ percent }) {
 }
 
 /** A portaled modal (see academic/SetupModal for why it must be portaled). */
-export function Modal({ title, onClose, children, footer, wide }) {
-    const dialogRef = useModalFocus({ onEscape: onClose });
+export function Modal({ title, onClose, children, footer, wide, changed }) {
+    const guard = useGuardedClose(onClose, { changed });
+    const dialogRef = useModalFocus({ onEscape: guard.close });
     useEffect(() => {
         document.body.style.overflow = 'hidden';
         return () => { document.body.style.overflow = ''; };
     }, []);
     return createPortal(
-        <div className="modal-overlay" onClick={onClose} role="presentation">
+        <div className="modal-overlay" {...guard.overlay} role="presentation">
             <div ref={dialogRef} className={`modal${wide ? ' modal-lg' : ''}`} role="dialog" aria-modal="true" aria-label={title}
-                onClick={e => e.stopPropagation()}>
+                onInput={guard.onInput}>
                 <header className="modal-head">
                     <h2>{title}</h2>
-                    <button type="button" className="modal-close" onClick={onClose} aria-label="Close">×</button>
+                    <button type="button" className="modal-close" onClick={guard.close} aria-label="Close">×</button>
                 </header>
                 <div className="modal-body">{children}</div>
                 {footer && <footer className="modal-foot">{footer}</footer>}

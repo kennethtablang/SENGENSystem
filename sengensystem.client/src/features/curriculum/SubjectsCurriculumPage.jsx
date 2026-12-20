@@ -4,6 +4,7 @@ import CurriculumModal from './CurriculumModal';
 import SubjectModal from './SubjectModal';
 import ArchivedModal from './ArchivedModal';
 import { TableSearch } from '../shell/tableControls';
+import { rowProps } from '../shell/rowProps';
 import './curriculum.css';
 
 const TERM_LABEL = { FirstSemester: 'First Semester', SecondSemester: 'Second Semester' };
@@ -222,7 +223,7 @@ export default function SubjectsCurriculumPage() {
                                                     <table className="curr-table">
                                                         <tbody>
                                                             {t.list.map(s => (
-                                                                <tr key={s.id} className={`curr-subj-row${s.isArchived ? ' is-archived' : ''}`} onClick={() => setSubjModal(s)}>
+                                                                <tr key={s.id} {...rowProps(() => setSubjModal(s), `curr-subj-row${s.isArchived ? ' is-archived' : ''}`)}>
                                                                     <td className="curr-subj-code">{s.code}</td>
                                                                     <td className="curr-subj-title">
                                                                         {s.title}

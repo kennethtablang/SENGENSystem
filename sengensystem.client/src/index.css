@@ -849,6 +849,33 @@ input[type='file']::file-selector-button {
   color: var(--text-2);
 }
 
+.confirm-field {
+  margin-top: 1rem;
+}
+
+.confirm-field textarea {
+  width: 100%;
+  min-height: 5rem;
+  font: 400 0.95rem/1.4 var(--sans);
+  color: var(--text-1);
+  background: var(--bg-wash);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.85rem;
+  resize: vertical;
+}
+
+/* A table row that opens something (shell/rowProps.js). The outline sits inside the row, where the
+   table's scrolling box cannot cut it off. */
+.row-open {
+  cursor: pointer;
+}
+
+.row-open:focus-visible {
+  outline: 2px solid var(--sti-blue);
+  outline-offset: -2px;
+}
+
 /* Inline button styled as a link (e.g. "terms and conditions"). */
 .link-btn {
   border: none;

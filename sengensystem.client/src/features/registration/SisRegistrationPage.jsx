@@ -6,6 +6,7 @@ import AddressPicker from './AddressPicker';
 import SisPrivacyNotice from './SisPrivacyNotice';
 import { registerStudent } from './api';
 import { notifySuccess, notifyError } from '../shell/notify';
+import { useUnsavedWarning } from '../shell/useUnsaved';
 import {
     programOptions, studentTypeOptions, civilStatusOptions, genderOptions,
     lastSchoolLevelOptions, yearGradeOptions, termOptions, guardianRelationshipOptions
@@ -90,6 +91,8 @@ function SisRegistrationPage() {
     const [submitting, setSubmitting] = useState(false);
     const [termsOpen, setTermsOpen] = useState(false);
     const [result, setResult] = useState(null);
+    // A long form: a reload or a stray link must not empty it without asking.
+    useUnsavedWarning(!result && Object.keys(initialForm).some(k => form[k] !== initialForm[k]));
 
     const set = (field) => (e) => {
         let value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;

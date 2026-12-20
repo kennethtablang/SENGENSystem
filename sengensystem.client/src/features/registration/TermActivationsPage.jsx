@@ -4,7 +4,7 @@ import { notifySuccess, notifyError } from '../shell/notify';
 import { formatPHT } from './options';
 import { useServerTable } from '../shell/useServerTable';
 import { SortHeader, Pagination } from '../shell/tableControls';
-import { confirmAction } from '../shell/confirm';
+import { confirmAction, askText } from '../shell/confirm';
 import { useBulkSelection, namesOf, bulkAlert } from '../shell/useBulkSelection';
 import { BulkBar, BulkHeadCell, BulkCell, BulkResult } from '../shell/BulkBar';
 import './registration.css';
@@ -92,10 +92,21 @@ function TermActivationsPage() {
     }
 
     async function act(id, approve) {
+        let remarks = null;
+        if (!approve) {
+            remarks = await askText({
+                title: `Reject the request of ${activations.find(a => a.id === id)?.studentName ?? 'this student'}?`,
+                message: 'The student is told that the request was not approved, with your reason.',
+                label: 'Reason (optional)',
+                maxLength: 500,
+                confirmLabel: 'Reject',
+                danger: true
+            });
+            if (remarks === null) return; // Cancel rejects nothing
+        }
         setBusyId(id);
         setError(null);
         try {
-            const remarks = approve ? null : (window.prompt('Reason for rejection (optional):') ?? '');
             // The server derives the year level (advance on a new school year, hold within one);
             // omitting it here keeps that derivation authoritative rather than second-guessing it.
             const result = await validateTermActivation(id, { approve, remarks });

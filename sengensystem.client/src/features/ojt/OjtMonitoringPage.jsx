@@ -13,6 +13,9 @@ import AgencyMoaModal from './AgencyMoaModal';
 import TimeHistory from './TimeHistory';
 import { DutyHours, DutyOverlaps, DutyScheduleModal } from './DutySchedule';
 import { fmtSpan, fmtDate, fmtDay, fmtWhen, fmtHours, humanize, todayPHT, openFile } from './format';
+import { rowProps } from '../shell/rowProps';
+import { SortHeader, Pagination } from '../shell/tableControls';
+import { useTableControls } from '../shell/useTableControls';
 import '../registration/registration.css';
 import './ojt.css';
 
@@ -54,9 +57,13 @@ export default function OjtMonitoringPage() {
         return () => { active = false; };
     }, [filters, reload]);
 
-    const rows = (data?.students ?? []).filter(r => {
-        const q = query.trim().toLowerCase();
-        return !q || `${r.name} ${r.studentNumber} ${r.agency ?? ''}`.toLowerCase().includes(q);
+    const table = useTableControls(data?.students, {
+        columns: {
+            name: r => r.name, block: r => r.block, agency: r => r.agency,
+            hours: r => r.hours.progressPercent, pending: r => r.pendingDays, status: r => humanize(r.status)
+        },
+        search: query,
+        searchFields: [r => r.name, r => r.studentNumber, r => r.agency]
     });
     const set = (k) => (e) => setFilters(f => ({ ...f, [k]: e.target.value }));
 
@@ -122,13 +129,20 @@ export default function OjtMonitoringPage() {
             <div className="card reg-table-wrap">
                 <table className="reg-table">
                     <thead>
-                        <tr><th>Student</th><th>Block</th><th>Agency</th><th>Hours</th><th>To review</th><th>Status</th></tr>
+                        <tr>
+                            <SortHeader label="Student" sortKey="name" sort={table.sort} onSort={table.toggleSort} />
+                            <SortHeader label="Block" sortKey="block" sort={table.sort} onSort={table.toggleSort} />
+                            <SortHeader label="Agency" sortKey="agency" sort={table.sort} onSort={table.toggleSort} />
+                            <SortHeader label="Hours" sortKey="hours" sort={table.sort} onSort={table.toggleSort} />
+                            <SortHeader label="To review" sortKey="pending" sort={table.sort} onSort={table.toggleSort} />
+                            <SortHeader label="Status" sortKey="status" sort={table.sort} onSort={table.toggleSort} />
+                        </tr>
                     </thead>
                     <tbody>
                         {!data && <tr><td colSpan={6} className="reg-empty">Loading…</td></tr>}
-                        {data && rows.length === 0 && <tr><td colSpan={6} className="reg-empty">No students in this view.</td></tr>}
-                        {rows.map(r => (
-                            <tr key={r.id} onClick={() => setOpenId(r.id)} style={{ cursor: 'pointer' }}>
+                        {data && table.total === 0 && <tr><td colSpan={6} className="reg-empty">No students in this view.</td></tr>}
+                        {table.pageRows.map(r => (
+                            <tr key={r.id} {...rowProps(() => setOpenId(r.id))}>
                                 <td>
                                     <strong>{r.name}</strong>
                                     <span className="reg-when">{r.studentNumber} · {r.program}</span>
@@ -156,6 +170,7 @@ export default function OjtMonitoringPage() {
                         ))}
                     </tbody>
                 </table>
+                <Pagination {...table} />
             </div>
 
             </>}

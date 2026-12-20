@@ -17,6 +17,22 @@ The student Android app has its own number, because it is released separately (`
 
 ## Unreleased
 
+### Students
+
+- Long forms, such as the Student Information Sheet, ask before you leave with something not saved.
+- The Help page now says how to set a new password yourself with "Forgot password?".
+
+### Staff
+
+- OJT monitoring and Clearance status can be sorted by any column and are shown in pages.
+- Rows that open a record can be reached with the Tab key and opened with Enter.
+
+### Fixes
+
+- Pressing Cancel when asked for a reason no longer rejects a term activation.
+- A click outside a form, or the Escape key, no longer throws away what you typed without asking.
+- Escape closes only the box on top, not the form under it.
+
 ## 2.0.0 - 2026-12-20
 
 ### Students

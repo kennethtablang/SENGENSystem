@@ -6,10 +6,12 @@ import {
 } from './api';
 import CloseTermPanel from './CloseTermPanel';
 import { notifySuccess, notifyError } from '../shell/notify';
+import { confirmAction } from '../shell/confirm';
 import { formatPHT } from '../registration/options';
 import { useServerTable } from '../shell/useServerTable';
 import { SortHeader, Pagination } from '../shell/tableControls';
 import { useModalFocus } from '../shell/useModalFocus';
+import { useGuardedClose } from '../shell/useUnsaved';
 import '../registration/registration.css';
 import '../evaluation/evaluation.css';
 import './academic-records.css';
@@ -347,15 +349,20 @@ function RecordSheet({ registrationId, onClose, onChanged }) {
         return () => { active = false; };
     }, [registrationId]);
 
-    // Esc, the focus trap, and returning focus to the row action that opened this sheet.
-    const dialogRef = useModalFocus({ onEscape: onClose, enabled: !busy });
-
     useEffect(() => {
         document.body.style.overflow = 'hidden';
         return () => { document.body.style.overflow = ''; };
     }, []);
 
-    function changeTerm(term) {
+    async function changeTerm(term) {
+        // Each term has its own results, so what was chosen for this one would be gone.
+        if (pending > 0 && !(await confirmAction({
+            title: 'Change the term without saving?',
+            message: `${pending} change${pending === 1 ? '' : 's'} for this term ${pending === 1 ? 'is' : 'are'} not saved yet.`,
+            confirmLabel: 'Change term',
+            cancelLabel: 'Keep editing',
+            danger: true
+        }))) return;
         setSemesterId(term);
         if (sheet) setDraft(draftFor(sheet, term));
     }
@@ -374,13 +381,14 @@ function RecordSheet({ registrationId, onClose, onChanged }) {
 
     // What this save would change, so the button can say so and stay disabled when it would do
     // nothing. Compared against what is on file for the selected term, not against the last render.
-    const pending = useMemo(() => {
-        if (!sheet) return 0;
-        return sheet.subjects.reduce((n, s) => {
-            const onFile = s.attempts.find(a => a.semesterId === semesterId)?.verdict ?? 'None';
-            return n + ((draft[s.subjectId] ?? 'None') === onFile ? 0 : 1);
-        }, 0);
-    }, [sheet, draft, semesterId]);
+    const pending = (sheet?.subjects ?? []).filter(s => {
+        const onFile = s.attempts.find(a => a.semesterId === semesterId)?.verdict ?? 'None';
+        return (draft[s.subjectId] ?? 'None') !== onFile;
+    }).length;
+
+    const guard = useGuardedClose(onClose, { enabled: !busy, changed: pending > 0 });
+    // Esc, the focus trap, and returning focus to the row action that opened this sheet.
+    const dialogRef = useModalFocus({ onEscape: guard.close, enabled: !busy });
 
     function setVerdict(subjectId, verdict) {
         setDraft(prev => ({ ...prev, [subjectId]: verdict }));
@@ -416,16 +424,15 @@ function RecordSheet({ registrationId, onClose, onChanged }) {
     const termName = sheet?.terms.find(t => t.semesterId === semesterId)?.name ?? '';
 
     return createPortal(
-        <div className="modal-overlay" onClick={() => !busy && onClose()} role="presentation">
+        <div className="modal-overlay" {...guard.overlay} role="presentation">
             <div
                 ref={dialogRef}
                 className="modal eval-modal"
                 role="dialog" aria-modal="true" aria-label="Academic record"
-                onClick={e => e.stopPropagation()}
             >
                 <header className="modal-head">
                     <h2>{sheet ? sheet.fullName : 'Academic record'}</h2>
-                    <button type="button" className="modal-close" onClick={onClose} aria-label="Close" disabled={busy}>×</button>
+                    <button type="button" className="modal-close" onClick={guard.close} aria-label="Close" disabled={busy}>×</button>
                 </header>
 
                 <div className="modal-body">
@@ -577,7 +584,7 @@ function RecordSheet({ registrationId, onClose, onChanged }) {
 
                 <footer className="modal-foot">
                     <span className="setup-foot-spacer" />
-                    <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>Close</button>
+                    <button type="button" className="btn btn-ghost" onClick={guard.close} disabled={busy}>Close</button>
                     {sheet && sheet.subjects.length > 0 && (
                         <button
                             type="button" className="btn btn-primary"

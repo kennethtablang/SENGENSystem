@@ -13,12 +13,26 @@ import { confirmsDeletes } from '../settings/prefs';
 // The dialog itself lives in ConfirmDialog.jsx: a module that exports both components and plain
 // functions breaks Fast Refresh, so this file exports only the two helpers below.
 
-export function confirmAction({
+export function confirmAction(options) {
+    return ask(options);
+}
+
+/* The same box with a place to write, for a decision that takes a reason. Resolves to the text (empty
+   when nothing was written), or to null when the person cancels:
+
+     const reason = await askText({ title: 'Reject?', label: 'Reason (optional)', danger: true });
+     if (reason === null) return; */
+export function askText({ label, maxLength = 500, ...options }) {
+    return ask({ ...options, input: { label, maxLength } });
+}
+
+function ask({
     title = 'Are you sure?',
     message = '',
     confirmLabel = 'Confirm',
     cancelLabel = 'Cancel',
-    danger = false
+    danger = false,
+    input = null
 } = {}) {
     return new Promise(resolve => {
         const host = document.createElement('div');
@@ -36,6 +50,7 @@ export function confirmAction({
                 confirmLabel={confirmLabel}
                 cancelLabel={cancelLabel}
                 danger={danger}
+                input={input}
                 onDone={onDone}
             />
         );

@@ -600,7 +600,7 @@ function ImportModal({ office, onClose, onImported }) {
     const imported = result && !result.preview;
 
     return (
-        <Modal wide title={`Import deficiencies — ${office.name}`} onClose={imported ? onImported : onClose} footer={<>
+        <Modal wide title={`Import deficiencies — ${office.name}`} changed={!!file && !imported} onClose={imported ? onImported : onClose} footer={<>
             <button type="button" className="btn btn-ghost" onClick={imported ? onImported : onClose}>{imported ? 'Done' : 'Cancel'}</button>
             {!imported && <>
                 <button type="button" className="btn" disabled={busy || !file} onClick={() => run(true)}>Check file</button>

@@ -3,7 +3,10 @@ import { clearanceOverview, exportClearanceOverview, waiveItem, reverseItem, rev
 import { useAuth } from '../auth/useAuth';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { StatusChip, Modal, Drawer } from '../ojt/shared';
-import { fmtWhen } from '../ojt/format';
+import { fmtWhen, humanize } from '../ojt/format';
+import { rowProps } from '../shell/rowProps';
+import { SortHeader, Pagination } from '../shell/tableControls';
+import { useTableControls } from '../shell/useTableControls';
 import '../registration/registration.css';
 import '../ojt/ojt.css';
 
@@ -39,6 +42,12 @@ export default function ClearanceOverviewPage() {
         return () => { active = false; clearTimeout(timer); };
     }, [semesterId, status, q, reload]);
 
+    const table = useTableControls(data?.rows, {
+        columns: {
+            name: r => r.name, signed: r => (r.total ? r.signed / r.total : null), office: r => r.currentOffice,
+            deficiencies: r => r.openDeficiencies.length, status: r => humanize(r.status)
+        }
+    });
     const row = openRow && data?.rows.find(r => r.id === openRow);
 
     return (
@@ -103,12 +112,18 @@ export default function ClearanceOverviewPage() {
 
             <div className="card reg-table-wrap">
                 <table className="reg-table">
-                    <thead><tr><th>Student</th><th>Signatures</th><th>Now at</th><th>Open deficiencies</th><th>Status</th></tr></thead>
+                    <thead><tr>
+                        <SortHeader label="Student" sortKey="name" sort={table.sort} onSort={table.toggleSort} />
+                        <SortHeader label="Signatures" sortKey="signed" sort={table.sort} onSort={table.toggleSort} />
+                        <SortHeader label="Now at" sortKey="office" sort={table.sort} onSort={table.toggleSort} />
+                        <SortHeader label="Open deficiencies" sortKey="deficiencies" sort={table.sort} onSort={table.toggleSort} />
+                        <SortHeader label="Status" sortKey="status" sort={table.sort} onSort={table.toggleSort} />
+                    </tr></thead>
                     <tbody>
                         {!data && <tr><td colSpan={5} className="reg-empty">Loading…</td></tr>}
                         {data && data.rows.length === 0 && <tr><td colSpan={5} className="reg-empty">No clearances in this view.</td></tr>}
-                        {(data?.rows ?? []).map(r => (
-                            <tr key={r.id} onClick={() => setOpenRow(r.id)} style={{ cursor: 'pointer' }}>
+                        {table.pageRows.map(r => (
+                            <tr key={r.id} {...rowProps(() => setOpenRow(r.id))}>
                                 <td><strong>{r.name}</strong><span className="reg-when">{r.studentNumber} · {r.program}{r.type && ` · ${r.type}`}</span></td>
                                 <td className="sx-mono">{r.total ? `${r.signed} / ${r.total}` : '—'}</td>
                                 <td>{r.currentOffice ? <>{r.currentOffice} <StatusChip status={r.currentStatus} /></> : '—'}</td>
@@ -125,6 +140,7 @@ export default function ClearanceOverviewPage() {
                         ))}
                     </tbody>
                 </table>
+                <Pagination {...table} />
             </div>
 
             {row && <RowDrawer row={row} isAdmin={isAdmin} onClose={() => setOpenRow(null)} onChanged={() => setReload(v => v + 1)} />}

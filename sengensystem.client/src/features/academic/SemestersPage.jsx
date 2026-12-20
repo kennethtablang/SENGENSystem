@@ -9,6 +9,7 @@ import {
     archiveSemester, unarchiveSemester, listSchoolYears
 } from './api';
 import { downloadSemesterExport } from '../reports/exportApi';
+import { rowProps } from '../shell/rowProps';
 import './academic.css';
 
 const terms = [
@@ -284,7 +285,7 @@ export default function SemestersPage() {
                         </thead>
                         <tbody>
                             {table.pageRows.map(s => (
-                                <tr key={s.id} className="setup-row" onClick={() => setModal(s)}>
+                                <tr key={s.id} {...rowProps(() => setModal(s), 'setup-row')}>
                                     <td><strong>{s.name}</strong></td>
                                     <td className="setup-muted">{s.schoolYearName || '—'}</td>
                                     <td className="setup-muted">{fmtDate(s.startDate)}</td>

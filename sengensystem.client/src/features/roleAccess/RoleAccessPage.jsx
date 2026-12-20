@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { getRoleAccess, saveRoleAccess } from './api';
+import { useUnsavedWarning } from '../shell/useUnsaved';
 import { notifyError, notifySuccess } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 import { TableSearch } from '../shell/tableControls';
@@ -21,6 +22,7 @@ export default function RoleAccessPage() {
     const [search, setSearch] = useState('');
     const [busy, setBusy] = useState(false);
     const [reload, setReload] = useState(0);
+    useUnsavedWarning(Object.keys(draft).length > 0);
 
     useEffect(() => {
         let active = true;

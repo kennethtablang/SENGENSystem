@@ -21,6 +21,10 @@ const FOCUSABLE = [
     '[tabindex]:not([tabindex="-1"])'
 ].join(',');
 
+/* Open dialogs, the newest last. Only that one answers the keyboard: with a question open on top of a
+   form, Escape must close the question and leave the form. */
+const openDialogs = [];
+
 export function useModalFocus({ onEscape, enabled = true } = {}) {
     const ref = useRef(null);
     /* Captured in a ref rather than state: it must survive every re-render of the dialog, and
@@ -56,7 +60,13 @@ export function useModalFocus({ onEscape, enabled = true } = {}) {
     }, []);
 
     useEffect(() => {
+        openDialogs.push(ref);
+        return () => { openDialogs.splice(openDialogs.indexOf(ref), 1); };
+    }, []);
+
+    useEffect(() => {
         function onKeyDown(event) {
+            if (openDialogs.at(-1) !== ref) return;
             if (event.key === 'Escape') {
                 if (enabled) onEscape?.();
                 return;

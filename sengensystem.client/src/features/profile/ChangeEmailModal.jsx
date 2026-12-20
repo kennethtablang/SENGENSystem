@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { requestEmailChange } from './api';
 import { notifyError, notifySuccess } from '../shell/notify';
+import { useModalFocus } from '../shell/useModalFocus';
+import { useGuardedClose } from '../shell/useUnsaved';
 
 /* Secure email change: the new address only takes effect after the confirmation
    link sent to it is opened. Portaled to <body> — the profile cards animate with
@@ -12,6 +14,8 @@ function ChangeEmailModal({ currentEmail, onClose }) {
     const [error, setError] = useState('');
     const [sentTo, setSentTo] = useState(null);
     const [submitting, setSubmitting] = useState(false);
+    const guard = useGuardedClose(onClose, { changed: !sentTo && (form.newEmail !== '' || form.confirmEmail !== '') });
+    const dialogRef = useModalFocus({ onEscape: guard.close });
 
     const set = field => e => setForm(prev => ({ ...prev, [field]: e.target.value }));
 
@@ -38,11 +42,11 @@ function ChangeEmailModal({ currentEmail, onClose }) {
     }
 
     return createPortal(
-        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
-            <form className="modal" onSubmit={handleSubmit} noValidate>
+        <div className="modal-overlay" {...guard.overlay} role="presentation">
+            <form ref={dialogRef} className="modal" role="dialog" aria-modal="true" aria-label="Change email address" onSubmit={handleSubmit} noValidate>
                 <div className="modal-head">
                     <h2>Change email address</h2>
-                    <button type="button" className="modal-close" onClick={onClose} aria-label="Close">×</button>
+                    <button type="button" className="modal-close" onClick={guard.close} aria-label="Close">×</button>
                 </div>
 
                 <div className="modal-body">

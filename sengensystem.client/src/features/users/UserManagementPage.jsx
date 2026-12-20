@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useModalFocus } from '../shell/useModalFocus';
+import { useGuardedClose } from '../shell/useUnsaved';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../auth/useAuth';
 import { listUsers, createUser, updateUser, setUserActive, resetUserPassword } from './api';
@@ -52,7 +53,12 @@ function UserModal({ mode, user, currentUserId, actorRole, onClose, onChanged })
     const [statusBusy, setStatusBusy] = useState(false);
 
     // Esc, the focus trap, and returning focus to the row action that opened this.
-    const dialogRef = useModalFocus({ onEscape: onClose });
+    const guard = useGuardedClose(onClose, {
+        changed: newPassword !== '' || (isCreate
+            ? Object.keys(blankForm).some(k => form[k] !== blankForm[k])
+            : ['firstName', 'lastName', 'email', 'role'].some(k => form[k] !== user[k]))
+    });
+    const dialogRef = useModalFocus({ onEscape: guard.close });
 
     useEffect(() => {
         document.body.style.overflow = 'hidden';
@@ -123,11 +129,11 @@ function UserModal({ mode, user, currentUserId, actorRole, onClose, onChanged })
     const isSelf = !isCreate && u.id === currentUserId;
 
     return createPortal(
-        <div className="modal-overlay" onClick={onClose} role="presentation">
-            <div ref={dialogRef} className="modal" role="dialog" aria-modal="true" aria-labelledby="user-modal-title" onClick={e => e.stopPropagation()}>
+        <div className="modal-overlay" {...guard.overlay} role="presentation">
+            <div ref={dialogRef} className="modal" role="dialog" aria-modal="true" aria-labelledby="user-modal-title">
                 <header className="modal-head">
                     <h2 id="user-modal-title">{isCreate ? 'New user' : 'Edit user'}</h2>
-                    <button type="button" className="modal-close" onClick={onClose} aria-label="Close">×</button>
+                    <button type="button" className="modal-close" onClick={guard.close} aria-label="Close">×</button>
                 </header>
 
                 <div className="modal-body">

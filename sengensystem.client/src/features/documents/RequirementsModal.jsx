@@ -149,7 +149,7 @@ export default function RequirementsModal({ onClose }) {
     );
 
     return (
-        <SetupModal title="Admission requirements" onClose={onClose} footer={footer} className="req-modal">
+        <SetupModal title="Admission requirements" changed={!!editing} onClose={onClose} footer={footer} className="req-modal">
             {error && <div className="alert" role="alert">{error}</div>}
 
             <p className="req-lead">

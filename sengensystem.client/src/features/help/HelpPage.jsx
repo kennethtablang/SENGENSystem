@@ -156,7 +156,7 @@ const faqs = [
     },
     {
         q: 'I forgot my password. What do I do?',
-        a: 'Ask the Super Admin to reset it from User management. You can change it yourself afterwards under Profile settings.'
+        a: 'On the sign-in page, choose “Forgot password?” and enter your email. A link to set a new password arrives in your inbox and works for 60 minutes. If you no longer have that email account, ask the Super Admin to reset your password.'
     }
 ];
 

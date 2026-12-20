@@ -10,6 +10,7 @@ import { humanize, formatPHT } from '../registration/options';
 import { useServerTable } from '../shell/useServerTable';
 import { SortHeader, Pagination } from '../shell/tableControls';
 import { useModalFocus } from '../shell/useModalFocus';
+import { useGuardedClose } from '../shell/useUnsaved';
 import '../registration/registration.css';
 import './evaluation.css';
 
@@ -237,9 +238,14 @@ function EvaluationSheet({ registrationId, onClose, onChanged, onAlert }) {
         return () => { active = false; };
     }, [registrationId]);
 
-    // Esc closes, matching every other modal on the system.
+    const changed = !!sheet && (remarks !== (sheet.remarks ?? '') || sheet.subjects.some(s => {
+        const now = draft[s.subjectId];
+        return now && (now.decision !== s.decision || now.sourceSubject !== (s.sourceSubject ?? '')
+            || now.sourceGrade !== (s.sourceGrade ?? ''));
+    }));
+    const guard = useGuardedClose(onClose, { enabled: !busy, changed });
     // Esc, the focus trap, and returning focus to the row action that opened this sheet.
-    const dialogRef = useModalFocus({ onEscape: onClose, enabled: !busy });
+    const dialogRef = useModalFocus({ onEscape: guard.close, enabled: !busy });
 
     useEffect(() => {
         document.body.style.overflow = 'hidden';
@@ -406,16 +412,15 @@ function EvaluationSheet({ registrationId, onClose, onChanged, onAlert }) {
        it a containing block, and a fixed overlay nested inside it would be pinned to the page box
        instead of the viewport — off-centre, with only the page area dimmed. */
     return createPortal(
-        <div className="modal-overlay" onClick={() => !busy && onClose()} role="presentation">
+        <div className="modal-overlay" {...guard.overlay} role="presentation">
             <div
                 ref={dialogRef}
                 className="modal eval-modal"
                 role="dialog" aria-modal="true" aria-label="Transferee evaluation"
-                onClick={e => e.stopPropagation()}
             >
                 <header className="modal-head">
                     <h2>{sheet ? sheet.fullName : 'Transferee evaluation'}</h2>
-                    <button type="button" className="modal-close" onClick={onClose} aria-label="Close" disabled={busy}>×</button>
+                    <button type="button" className="modal-close" onClick={guard.close} aria-label="Close" disabled={busy}>×</button>
                 </header>
 
                 <div className="modal-body">
@@ -586,7 +591,7 @@ function EvaluationSheet({ registrationId, onClose, onChanged, onAlert }) {
                         </button>
                     )}
                     <span className="setup-foot-spacer" />
-                    <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>Close</button>
+                    <button type="button" className="btn btn-ghost" onClick={guard.close} disabled={busy}>Close</button>
                     {sheet && sheet.subjects.length > 0 && (completed ? (
                         <button type="button" className="btn" onClick={reopen} disabled={busy}>
                             {busy ? 'Working…' : 'Reopen'}

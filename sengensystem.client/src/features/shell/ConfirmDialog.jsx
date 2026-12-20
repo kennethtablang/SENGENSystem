@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useId, useState } from 'react';
 import { useModalFocus } from './useModalFocus';
 
 /* The visual half of `confirmAction`. Split out of confirm.jsx so that file exports only the
@@ -9,7 +9,7 @@ function DangerGlyph() {
     return (
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6" />
+            <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0M12 9v4M12 17h.01" />
         </svg>
     );
 }
@@ -23,17 +23,19 @@ function QuestionGlyph() {
     );
 }
 
-export default function ConfirmDialog({ title, message, confirmLabel, cancelLabel, danger, onDone }) {
-    const cancelRef = useRef(null);
+export default function ConfirmDialog({ title, message, confirmLabel, cancelLabel, danger, input, onDone }) {
+    const [text, setText] = useState('');
+    const fieldId = useId();
+    const cancel = () => onDone(input ? null : false);
 
     /* `role="alertdialog"` rather than `dialog`, and Cancel focused first: this interrupts to ask
        about something destructive, so the safe answer should be the one already under the user's
        finger when they hit Enter by reflex. The shared hook adds the focus trap and restores focus
        to whatever triggered the confirmation. */
-    const dialogRef = useModalFocus({ onEscape: () => onDone(false) });
+    const dialogRef = useModalFocus({ onEscape: cancel });
 
     return (
-        <div className="modal-overlay" onClick={() => onDone(false)} role="presentation">
+        <div className="modal-overlay" onClick={cancel} role="presentation">
             <div
                 ref={dialogRef}
                 className="modal modal-confirm"
@@ -52,15 +54,22 @@ export default function ConfirmDialog({ title, message, confirmLabel, cancelLabe
                             <p className="confirm-msg">{message}</p>
                         </div>
                     </div>
+                    {input && (
+                        <div className="field confirm-field">
+                            <label htmlFor={fieldId}>{input.label}</label>
+                            <textarea id={fieldId} rows={3} maxLength={input.maxLength} value={text}
+                                onChange={e => setText(e.target.value)} />
+                        </div>
+                    )}
                 </div>
                 <footer className="modal-foot">
-                    <button type="button" className="btn btn-ghost" ref={cancelRef} onClick={() => onDone(false)}>
+                    <button type="button" className="btn btn-ghost" onClick={cancel}>
                         {cancelLabel}
                     </button>
                     <button
                         type="button"
                         className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`}
-                        onClick={() => onDone(true)}
+                        onClick={() => onDone(input ? text.trim() : true)}
                     >
                         {confirmLabel}
                     </button>
