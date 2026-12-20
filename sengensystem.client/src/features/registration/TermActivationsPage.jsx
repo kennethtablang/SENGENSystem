@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
-import { listTermActivations, validateTermActivation } from './api';
+import { listTermActivations, validateTermActivation, bulkApproveTermActivations } from './api';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { formatPHT } from './options';
 import { useServerTable } from '../shell/useServerTable';
 import { SortHeader, Pagination } from '../shell/tableControls';
+import { confirmAction } from '../shell/confirm';
+import { useBulkSelection, namesOf, bulkAlert } from '../shell/useBulkSelection';
+import { BulkBar, BulkHeadCell, BulkCell, BulkResult } from '../shell/BulkBar';
 import './registration.css';
 
 /* The sortable columns now live on the server (ListTermActivationsEndpoint) — including the rule
@@ -30,6 +33,12 @@ function TermActivationsPage() {
         total,
         initialSort: { key: 'requestedAtUtc', dir: 'desc' }
     });
+    // FR-SIS-20: approving several at once, where the year level needs no decision.
+    const blockedReason = a => (a.status !== 'Pending' ? `Already ${a.status.toLowerCase()}` : a.clearanceBlock || a.bulkBlock);
+    const bulk = useBulkSelection(activations, a => !blockedReason(a), a => a.studentName);
+    const [bulkBusy, setBulkBusy] = useState(false);
+    const [bulkResult, setBulkResult] = useState(null);
+    const { selecting } = bulk;
 
     useEffect(() => {
         let active = true;
@@ -37,7 +46,7 @@ function TermActivationsPage() {
             setLoading(true);
             setError(null);
             try {
-                const data = await listTermActivations({ status: filter, ...table.query });
+                const data = await listTermActivations({ status: filter, forBulk: selecting, ...table.query });
                 if (!active) return;
                 setActivations(data.activations);
                 setTotal(data.total);
@@ -49,7 +58,38 @@ function TermActivationsPage() {
         })();
         return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [filter, table.queryKey, reload]);
+    }, [filter, table.queryKey, reload, selecting]);
+
+    function startSelecting() {
+        setFilter('Pending');
+        setBulkResult(null);
+        // Until the list is back with what may be ticked, nothing may be.
+        setActivations([]);
+        setLoading(true);
+        bulk.start();
+    }
+
+    async function approveSelected() {
+        const count = bulk.selected.size;
+        if (!(await confirmAction({
+            title: `Approve ${count} term activation${count === 1 ? '' : 's'}?`,
+            message: `${namesOf(bulk.selected)} will be activated at the year level they confirmed, and emailed.`,
+            confirmLabel: `Approve ${count}`
+        }))) return;
+
+        setBulkBusy(true);
+        try {
+            const result = bulkAlert(await bulkApproveTermActivations([...bulk.selected.keys()]), 'Approved');
+            setBulkResult(result);
+            (result.ok ? notifySuccess : notifyError)(result.text);
+            bulk.stop();
+            setReload(r => r + 1);
+        } catch (err) {
+            notifyError(err.message);
+        } finally {
+            setBulkBusy(false);
+        }
+    }
 
     async function act(id, approve) {
         setBusyId(id);
@@ -82,13 +122,28 @@ function TermActivationsPage() {
                         a student moves up a year when the school year turns over, and stays put within it.
                     </p>
                 </div>
-                <label className="reg-filter">
-                    <span>Status</span>
-                    <select value={filter} onChange={e => setFilter(e.target.value)}>
-                        {['Pending', 'Validated', 'Rejected', 'All'].map(s => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                </label>
+                <div className="reg-controls">
+                    <label className="reg-filter">
+                        <span>Status</span>
+                        <select value={filter} onChange={e => setFilter(e.target.value)}>
+                            {['Pending', 'Validated', 'Rejected', 'All'].map(s => <option key={s} value={s}>{s}</option>)}
+                        </select>
+                    </label>
+                    {!selecting && (
+                        <button className="btn btn-primary" type="button" onClick={startSelecting}
+                            title="Approve the requests whose year level matches, all at once">
+                            Select several
+                        </button>
+                    )}
+                </div>
             </header>
+
+            {selecting && (
+                <BulkBar bulk={bulk} label="Approve several term activations" action="Approve" busyLabel="Approving…"
+                    hint="Requests whose year level does not match the record stay one by one."
+                    busy={bulkBusy} onRun={approveSelected} />
+            )}
+            <BulkResult result={bulkResult} />
 
             {error && <div className="alert" role="alert">{error}</div>}
 
@@ -101,6 +156,7 @@ function TermActivationsPage() {
                     <table className="reg-table">
                         <thead>
                             <tr>
+                                <BulkHeadCell bulk={bulk} busy={bulkBusy} label="Select every request on this page that can be approved" />
                                 <SortHeader label="Student no." sortKey="studentNumber" sort={table.sort} onSort={table.toggleSort} />
                                 <SortHeader label="Name" sortKey="studentName" sort={table.sort} onSort={table.toggleSort} />
                                 <SortHeader label="Program" sortKey="program" sort={table.sort} onSort={table.toggleSort} />
@@ -113,7 +169,8 @@ function TermActivationsPage() {
                         </thead>
                         <tbody>
                             {table.pageRows.map(a => (
-                                <tr key={a.id}>
+                                <tr key={a.id} className={bulk.selected.has(a.id) ? 'is-selected' : undefined}>
+                                    <BulkCell bulk={bulk} busy={bulkBusy} row={a} name={a.studentName} blocked={blockedReason(a)} />
                                     <td className="reg-mono">
                                         {a.officialStudentNumber || a.registrationNumber}
                                         {!a.officialStudentNumber && (
@@ -142,7 +199,9 @@ function TermActivationsPage() {
                                     <td className="reg-when">{formatPHT(a.requestedAtUtc)}</td>
                                     <td>
                                         <span className={statusChip[a.status] || 'chip chip-muted'}>{a.status}</span>
-                                        {a.clearanceBlock && <span className="reg-when reg-wrap">{a.clearanceBlock}</span>}
+                                        {(a.clearanceBlock || (selecting && a.bulkBlock)) && (
+                                            <span className="reg-when reg-wrap">{a.clearanceBlock || a.bulkBlock}</span>
+                                        )}
                                     </td>
                                     <td className="reg-actions">
                                         {a.status === 'Pending' && (

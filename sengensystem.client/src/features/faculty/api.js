@@ -23,6 +23,12 @@ export function saveFacultyPreferences(facultyProfileId, windows) {
     });
 }
 
+// FR-FAC-06: the same term last year, as a starting point. Nothing already assigned is changed.
+export const previewLoadCopy = (semesterId) => get(`/api/faculty-load/copy?semesterId=${semesterId}`);
+
+export const copyLoad = (semesterId) =>
+    apiFetch('/api/faculty-load/copy', { method: 'POST', body: { semesterId } });
+
 // items: [{ subjectId, classSectionId }]
 export function saveFacultyLoad(facultyProfileId, semesterId, items) {
     return apiFetch(`/api/faculty-load/${facultyProfileId}`, {

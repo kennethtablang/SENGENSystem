@@ -4,6 +4,7 @@ import { notifySuccess, notifyError } from '../shell/notify';
 import { formatPHT, humanize } from './options';
 import { useServerTable } from '../shell/useServerTable';
 import { SortHeader, Pagination } from '../shell/tableControls';
+import ImportNumbersPanel from './ImportNumbersPanel';
 import './registration.css';
 
 // Admission Officer records the official student number — issued by the separate student-records
@@ -30,6 +31,7 @@ function AssignStudentNumberPage() {
     // Per-row draft input + in-flight flag, keyed by registration id.
     const [drafts, setDrafts] = useState({});
     const [busyId, setBusyId] = useState(null);
+    const [reload, setReload] = useState(0);
 
     // View, search, sort, and page are all decided server-side. Drafts are keyed by registration
     // id, so an in-progress entry survives sorting and paging untouched.
@@ -66,7 +68,7 @@ function AssignStudentNumberPage() {
         })();
         return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [view, table.queryKey]);
+    }, [view, table.queryKey, reload]);
 
     function submitSearch(e) {
         e.preventDefault();
@@ -121,7 +123,9 @@ function AssignStudentNumberPage() {
                 </div>
             </header>
 
-            <p className="reg-sub" style={{ margin: '-0.6rem 0 0.9rem' }}>
+            <ImportNumbersPanel onImported={() => setReload(r => r + 1)} />
+
+            <p className="reg-sub" style={{ margin: '0 0 0.9rem' }}>
                 {query
                     ? `Showing every registration matching “${query}”, numbered or not.`
                     : view === 'numbered'

@@ -45,6 +45,7 @@ namespace SENGENSystem.Server.Features.Registration.AssignStudentNumber
                 .RequireAuthorization(p => p.RequireRole(Policy));
             app.MapPost("/api/registration/{id:guid}/student-number", AssignAsync)
                 .RequireAuthorization(p => p.RequireRole(Policy));
+            app.MapImportStudentNumbers(Policy);
             return app;
         }
 
@@ -162,19 +163,25 @@ namespace SENGENSystem.Server.Features.Registration.AssignStudentNumber
 
             Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var officerId);
 
+            Assign(registration, number, officerId == Guid.Empty ? null : officerId, audit);
+            await db.SaveChangesAsync(cancellationToken);
+
+            return Results.Ok(AssignableRegistrationDto.From(registration));
+        }
+
+        /// <summary>Records one number with who and when, typed or imported. The caller checks it is free, and saves.</summary>
+        internal static void Assign(StudentRegistration registration, string number, Guid? officerId, AuditLog audit)
+        {
             var previous = registration.OfficialStudentNumber;
             registration.OfficialStudentNumber = number;
             registration.OfficialStudentNumberSetAtUtc = DateTime.UtcNow;
-            registration.OfficialStudentNumberSetByUserId = officerId == Guid.Empty ? null : officerId;
+            registration.OfficialStudentNumberSetByUserId = officerId;
 
             audit.Record(AuditAction.StudentNumberAssigned,
                 (previous is null
                     ? $"Recorded student number {number} for {registration.FullName} ({registration.StudentNumber})."
                     : $"Updated student number for {registration.FullName} ({registration.StudentNumber}) from {previous} to {number}."),
                 "StudentRegistration", registration.Id.ToString());
-            await db.SaveChangesAsync(cancellationToken);
-
-            return Results.Ok(AssignableRegistrationDto.From(registration));
         }
     }
 }

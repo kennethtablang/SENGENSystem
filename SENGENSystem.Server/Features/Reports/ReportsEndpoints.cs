@@ -50,6 +50,7 @@ namespace SENGENSystem.Server.Features.Reports
             var rows = (await db.StudentRegistrations.AsNoTracking()
                 .Where(r => r.SemesterId == semester.Id)
                 .Include(r => r.Documents)
+                .AsSplitQuery() // the student once, not once per paper
                 .OrderBy(r => r.StudentNumber)
                 .ToListAsync(ct))
                 .Select(r =>
@@ -252,6 +253,7 @@ namespace SENGENSystem.Server.Features.Reports
             var rows = (await db.StudentRegistrations.AsNoTracking()
                 .Where(r => r.SemesterId == semester.Id)
                 .Include(r => r.Documents)
+                .AsSplitQuery() // the student once, not once per paper
                 .OrderBy(r => r.StudentNumber)
                 .ToListAsync(ct))
                 .Select(r =>

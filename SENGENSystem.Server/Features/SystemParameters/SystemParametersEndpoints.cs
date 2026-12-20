@@ -27,7 +27,8 @@ namespace SENGENSystem.Server.Features.SystemParameters
         int? StaffIdleMinutes = null,
         int? StudentIdleMinutes = null,
         bool? AutoApproveSeats = null,
-        bool? AutoPreAuthorize = null);
+        bool? AutoPreAuthorize = null,
+        bool? CloseTermEnabled = null);
 
     /// <summary>Designates (or, with a null id, clears) the head of one program.</summary>
     public record ProgramHeadRequest(Guid? UserId);
@@ -120,6 +121,7 @@ namespace SENGENSystem.Server.Features.SystemParameters
                     enlistmentOpen = settings.EnlistmentOpen,
                     autoApproveSeats = settings.AutoApproveSeats,
                     autoPreAuthorize = settings.AutoPreAuthorize,
+                    closeTermEnabled = settings.CloseTermEnabled,
                     maxEnlistmentUnitsPerStudent = settings.MaxEnlistmentUnitsPerStudent,
                     maxEnlistmentUnitsCeiling = MaxEnlistmentUnitsCeiling,
                     minSectionEnrollment = settings.MinSectionEnrollment,
@@ -222,6 +224,11 @@ namespace SENGENSystem.Server.Features.SystemParameters
             {
                 settings.AutoPreAuthorize = clear;
                 changes.Add(clear ? "turned on automatic pre-authorization" : "turned off automatic pre-authorization");
+            }
+            if (request.CloseTermEnabled is { } closing && closing != settings.CloseTermEnabled)
+            {
+                settings.CloseTermEnabled = closing;
+                changes.Add(closing ? "turned on closing a term with passes" : "turned off closing a term with passes");
             }
             if (request.MaxEnlistmentUnitsPerStudent is { } mu && mu != settings.MaxEnlistmentUnitsPerStudent)
             {

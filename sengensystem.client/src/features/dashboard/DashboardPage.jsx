@@ -4,6 +4,7 @@ import { useAuth } from '../auth/useAuth';
 import { getDashboardMetrics } from './api';
 import TransparencyPanel from './TransparencyPanel';
 import SubsystemCards from './SubsystemCards';
+import WorkToday from './WorkToday';
 import { getMyLink } from '../documents/api';
 import { myEnlistment } from '../enlistment/api';
 import { getMySchedule } from '../scheduling/api';
@@ -149,7 +150,7 @@ function StaffDashboard() {
         (async () => {
             try {
                 const payload = await getDashboardMetrics(semesterId);
-                if (active) { setData(payload); setUpdatedAt(new Date()); }
+                if (active) { setData(payload); setUpdatedAt(new Date()); setError(null); }
             } catch (err) {
                 if (active) setError(err.message);
             }
@@ -165,14 +166,16 @@ function StaffDashboard() {
                 clearTimeout(debounceRef.current);
                 debounceRef.current = setTimeout(() => setRefreshTick(t => t + 1), 500);
             },
-            state => setLiveState(state));
+            state => setLiveState(state),
+            { gapMs: 10000 }); // the figures of the whole term: heavier than a list
         return () => {
             clearTimeout(debounceRef.current);
             unsubscribe();
         };
     }, []);
 
-    if (error) return <><DashHead /><div className="alert" role="alert">{error}</div></>;
+    // Only when there is nothing to show: a refresh that fails later keeps the figures it has.
+    if (error && !data) return <><DashHead /><div className="alert" role="alert">{error}</div></>;
     if (!data) return <><DashHead /><p className="dash-loading">Loading live metrics…</p></>;
     if (!data.semesterId) {
         return (
@@ -214,6 +217,8 @@ function StaffDashboard() {
                 </>
             } />
 
+            {error && <div className="alert" role="alert">The figures could not be refreshed. {error}</div>}
+            <WorkToday />
             <SubsystemCards refreshTick={refreshTick} />
 
             {/* Term context strip: which term these numbers describe, and how far into it we are. */}
@@ -925,6 +930,7 @@ function FacultyDashboard() {
     return (
         <>
             <DashHead />
+            <WorkToday quiet />
             <div className="dash-stats">
                 <Stat value={sched.count} label="Classes this week" />
                 <Stat value={`${sched.totalHours} h`} label="Teaching hours" />
@@ -956,6 +962,7 @@ function CashierDashboard() {
                     </p>
                 </div>
             </div>
+            <WorkToday />
             <SubsystemCards>
                 <Link className="card dash-tile" to="/clearance/overview">
                     <div className="tile-head"><span className="tile-mark">CS</span></div>

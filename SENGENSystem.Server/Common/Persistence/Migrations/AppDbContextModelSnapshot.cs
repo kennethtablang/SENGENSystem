@@ -3045,6 +3045,9 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                     b.Property<int>("ClassDayStartMinutes")
                         .HasColumnType("int");
 
+                    b.Property<bool>("CloseTermEnabled")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("EnlistmentOpen")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")

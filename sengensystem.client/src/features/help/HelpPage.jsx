@@ -2,6 +2,8 @@ import { Icon } from '../shell/AppLayout';
 import { version } from '../../../package.json';
 import logo from '../../assets/SENGENlogo.png';
 import { LegalLinks } from '../legal/ConsentNotice';
+import { useAuth } from '../auth/useAuth';
+import { releases } from './changelog';
 import './help.css';
 
 /* The enrollment-to-scheduling journey, in order. */
@@ -79,11 +81,11 @@ const roles = [
     },
     {
         name: 'Admission Officer',
-        text: 'Validates term activations, manages document checklists, and pre-authorizes students for enlistment.'
+        text: 'Validates term activations, manages document checklists, pre-authorizes students for enlistment, and records or imports official student numbers.'
     },
     {
         name: 'Registrar',
-        text: 'Reviews registrations, imports pre-enrollment lists, approves slot requests, publishes schedules, closes the term and records its results, and runs reports.'
+        text: 'Reviews registrations, imports pre-enrollment lists, approves slot requests, publishes schedules, records the term’s results, and runs reports.'
     },
     {
         name: 'Academic Head',
@@ -125,6 +127,18 @@ const faqs = [
         a: 'Three common reasons: you’re not yet pre-authorized (registration or documents incomplete), the section is full, or the section overlaps a slot you already hold. The enlistment page tells you which one applies.'
     },
     {
+        q: 'For staff: can I do the same thing for many students at once?',
+        a: 'Yes. Choose Select several on Registration (SIS) or Term activations, tick the students, then confirm or approve them together. Start selecting students does the same on Pre-authorization. Anyone who needs your own decision is skipped and listed with the reason. On Document requirements, open a student and choose Mark all received when they hand in a complete folder. On Assign student number, import the records system’s list.'
+    },
+    {
+        q: 'For staff: where do I see what is waiting for me?',
+        a: 'On your dashboard, under Your work today. Each line opens the page where it is done.'
+    },
+    {
+        q: 'For the Registrar: where is Close the term?',
+        a: 'On Academic records, if the Super Admin has turned it on in System parameters. It records every approved subject with no result as passed, so you enter only the failures and drops. While it is off, record the results on each student’s sheet or by Excel import.'
+    },
+    {
         q: 'When will my class schedule appear?',
         a: 'Under My schedule, as soon as the Registrar publishes the semester’s timetable and your slot requests are approved. Until then, faculty may see a draft preview of their own load.'
     },
@@ -146,7 +160,20 @@ const faqs = [
     }
 ];
 
+/* "**Clearance:** request..." with the bold part as bold. */
+function Change({ text }) {
+    const bold = text.match(/^\*\*(.+?)\*\*(.*)$/);
+    return <li>{bold ? <><strong>{bold[1]}</strong>{bold[2]}</> : text}</li>;
+}
+
 function HelpPage() {
+    const { user } = useAuth();
+    // A student has no use for a list of staff functions.
+    const history = releases.map(release => ({
+        ...release,
+        groups: release.groups.filter(g => g.title !== 'Staff' || user?.role !== 'Student')
+    }));
+
     return (
         <div className="help-page">
             <section className="card help-hero rise">
@@ -224,6 +251,33 @@ function HelpPage() {
                                 </svg>
                             </summary>
                             <p>{faq.a}</p>
+                        </details>
+                    ))}
+                </div>
+            </section>
+
+            <section className="help-section rise rise-3" id="whats-new">
+                <h3>What’s new</h3>
+                <p className="help-section-sub">What changed in each version of SEN-GEN.</p>
+                <div className="card help-faq">
+                    {history.map((release, i) => (
+                        <details key={release.version} open={i === 0}>
+                            <summary>
+                                <span>
+                                    Version {release.version}
+                                    <span className="help-release-date">{release.date}</span>
+                                </span>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    <path d="m6 9 6 6 6-6" />
+                                </svg>
+                            </summary>
+                            {release.groups.map(group => (
+                                <div className="help-release-group" key={group.title}>
+                                    <h4>{group.title}</h4>
+                                    <ul>{group.changes.map(text => <Change key={text} text={text} />)}</ul>
+                                </div>
+                            ))}
                         </details>
                     ))}
                 </div>

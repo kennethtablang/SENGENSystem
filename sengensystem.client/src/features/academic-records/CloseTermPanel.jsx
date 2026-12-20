@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { previewCloseTerm, closeTerm } from './api';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 
 /* Most subjects end in a pass, so closing the term fills those in from enlistment and leaves the
-   Registrar only the failures and drops. It never changes a result that is already on file. */
+   Registrar only the failures and drops. It never changes a result that is already on file. The card
+   is there only while the school has closing a term turned on (System parameters). */
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -13,6 +14,12 @@ export default function CloseTermPanel({ onClosed }) {
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
     const [done, setDone] = useState(null);
+
+    useEffect(() => {
+        let active = true;
+        previewCloseTerm().then(preview => { if (active) setData(preview); }).catch(() => {});
+        return () => { active = false; };
+    }, []);
 
     async function load(semesterId) {
         setBusy(true);
@@ -54,7 +61,8 @@ export default function CloseTermPanel({ onClosed }) {
         }
     }
 
-    const term = data?.term;
+    if (!data?.enabled) return null;
+    const term = data.term;
     return (
         <section className="card arec-import">
             <header>

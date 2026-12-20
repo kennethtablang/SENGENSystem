@@ -74,7 +74,7 @@ namespace SENGENSystem.Server.Common.Notifications
             }
         }
 
-        private async Task<int> DrainOnceAsync(CancellationToken ct)
+        internal async Task<int> DrainOnceAsync(CancellationToken ct)
         {
             // A scope per cycle: AppDbContext is scoped, and a BackgroundService is a singleton, so
             // resolving it directly would pin one context for the life of the process.
@@ -113,6 +113,9 @@ namespace SENGENSystem.Server.Common.Notifications
                     mail.Status = OutboxEmailStatus.Sent;
                     mail.SentAtUtc = DateTime.UtcNow;
                     mail.LastError = null;
+                    // Nothing reads the message again once it is delivered, and it is both personal data and
+                    // the largest thing stored per email. The row itself stays, for the outbox page.
+                    mail.HtmlBody = string.Empty;
                 }
                 else if (mail.Attempts >= MaxAttempts)
                 {
@@ -129,9 +132,12 @@ namespace SENGENSystem.Server.Common.Notifications
                     mail.LastError = Truncate(result.Detail);
                     mail.NextAttemptAtUtc = DateTime.UtcNow.Add(Backoff(mail.Attempts));
                 }
+
+                // One at a time, and not cancelled by a shutdown: a delivered email that is not recorded as
+                // sent goes out again after the restart.
+                await db.SaveChangesAsync(CancellationToken.None);
             }
 
-            await db.SaveChangesAsync(ct);
             return due.Count;
         }
 

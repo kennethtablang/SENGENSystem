@@ -37,6 +37,25 @@ namespace SENGENSystem.Server.Features.Registration.Manage
             return app;
         }
 
+        /// <summary>
+        /// Confirms one SIS and tells the student. Shared with the bulk confirmation, so a student confirmed
+        /// either way gets the same record. The caller announces it to the staff and saves.
+        /// </summary>
+        internal static void Confirm(StudentRegistration registration, AuditLog audit, Notifier notifier)
+        {
+            registration.Status = RegistrationStatus.Confirmed;
+            audit.Record(AuditAction.RegistrationConfirmed,
+                $"Confirmed the SIS registration of {registration.FullName} ({registration.StudentNumber}).",
+                "StudentRegistration", registration.Id.ToString());
+            if (registration.UserId is { } studentUserId)
+            {
+                notifier.Notify(studentUserId, NotificationKind.Registration,
+                    "Your registration is confirmed",
+                    "The Registrar confirmed your SIS registration. You can proceed with the remaining enrollment steps.",
+                    "/documents");
+            }
+        }
+
         private static async Task<IResult> HandleAsync(
             Guid id,
             UpdateRegistrationRequest request,
@@ -256,13 +275,11 @@ namespace SENGENSystem.Server.Features.Registration.Manage
 
                 if (status2 == RegistrationStatus.Confirmed)
                 {
-                    audit.Record(AuditAction.RegistrationConfirmed,
-                        $"Confirmed the SIS registration of {registration.FullName} ({registration.StudentNumber}).",
-                        "StudentRegistration", registration.Id.ToString());
+                    Confirm(registration, audit, notifier);
                 }
 
-                // Announce the decision on the back-office bells, and to the student's own account
-                // when it's a terminal decision (confirmed/rejected). Staged in this transaction.
+                // Announce the decision on the back-office bells, and a rejection to the student's own
+                // account (Confirm already told them). Staged in this transaction.
                 if (status2 is RegistrationStatus.Confirmed or RegistrationStatus.Rejected)
                 {
                     var verb = status2 == RegistrationStatus.Confirmed ? "confirmed" : "rejected";
@@ -272,15 +289,11 @@ namespace SENGENSystem.Server.Features.Registration.Manage
                         $"{registration.FullName} ({registration.StudentNumber})'s SIS registration was {verb}.",
                         "/registrations");
 
-                    if (registration.UserId is { } studentUserId)
+                    if (status2 == RegistrationStatus.Rejected && registration.UserId is { } studentUserId)
                     {
                         notifier.Notify(studentUserId, NotificationKind.Registration,
-                            status2 == RegistrationStatus.Confirmed
-                                ? "Your registration is confirmed"
-                                : "Your registration was not approved",
-                            status2 == RegistrationStatus.Confirmed
-                                ? "The Registrar confirmed your SIS registration. You can proceed with the remaining enrollment steps."
-                                : "The Registrar could not approve your SIS registration. Please contact the Registrar's office.",
+                            "Your registration was not approved",
+                            "The Registrar could not approve your SIS registration. Please contact the Registrar's office.",
                             "/documents");
                     }
                 }

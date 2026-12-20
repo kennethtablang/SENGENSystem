@@ -2320,14 +2320,31 @@ GO
 IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20261220094019_AddCloseTermSwitch
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261220094019_AddCloseTermSwitch';
+IF @Run = 1
+BEGIN
+BEGIN TRANSACTION;
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [CloseTermEnabled] bit NOT NULL DEFAULT CAST(0 AS bit);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261220094019_AddCloseTermSwitch'', N''10.0.9'');');
+COMMIT;
+PRINT N'Applied 20261220094019_AddCloseTermSwitch';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
+GO
+
 SET NOEXEC OFF;
 GO
 -- RESULT
 DECLARE @Applied int = 0;
 IF COL_LENGTH(N'[__EFMigrationsHistory]', N'MigrationId') IS NOT NULL
-    EXEC sp_executesql N'SELECT @Applied = COUNT(*) FROM [__EFMigrationsHistory] WHERE [MigrationId] IN (N''20260714061629_InitialCreate'', N''20260714065606_AddScheduling'', N''20260714124831_AddAuditTrail'', N''20260714203027_AddStudentRegistration'', N''20260715024048_AddAcademicSetup'', N''20260715033152_AddCurriculum'', N''20260715235931_AddFacultyLoad'', N''20260716011513_AddSubjectTerm'', N''20260716021545_AddSemesterTermAndCurriculumEffectivity'', N''20260716034720_AddClassSection'', N''20260716040158_AddClassSectionSemester'', N''20260716041413_AddClassSectionToFacultyLoad'', N''20260716094136_AddStudentLinkAndPreAuthorization'', N''20260716095327_AddEnlistment'', N''20260716120000_AddSubjectHours'', N''20260716142217_AddFacultyTimePreferences'', N''20260716231155_AddNotifications'', N''20260716233438_AddAccountFlowsAndEmployeeId'', N''20260717063803_AddArchiving'', N''20260717121033_SystemParametersDomainMigrate'', N''20260720090529_CurriculumArchiving'', N''20260720092458_AddEnrollmentStage'', N''20260721055402_AddRoomKindAndSubjectDelivery'', N''20260721130000_AddScheduleFinalization'', N''20260724100333_AddOfficialStudentNumber'', N''20260724134942_AddRequirementCatalog'', N''20260724160000_AddConstraintWeightsAndMustChangePassword'', N''20260725120000_AddClassSectionCurriculum'', N''20260725130000_AddTimeSlotIsAllowable'', N''20260725140000_AddEnrollmentAndEngineParameters'', N''20260725150000_AddTwoFactorAuth'', N''20260725160000_AddRatingSurvey'', N''20260726121743_AddSurveyCollectionControl'', N''20260727111914_AddRequirementApplicabilityAndClassStart'', N''20260727121150_AddTransfereeEvaluationAndYearLevel'', N''20260727233553_AddTermActivationControlAndConfirmation'', N''20260729112156_AddSeatDrop'', N''20260805132530_AddStudentSubjectRecord'', N''20260805140016_AddChecklistProvenanceAndScheduleConcurrency'', N''20260805142320_AddLoginLockout'', N''20260805143506_AddEmailOutboxAndReminderInterval'', N''20261008132414_AddInstitutionName'', N''20261112110628_AddReportFidelityFields'', N''20261128045250_AddDocumentSubmittedOn'', N''20261128053355_AddUserAvatar'', N''20261203133832_AddUserSessionVersion'', N''20261214073154_AddFeedbackReports'', N''20261217034033_AddOjtAndClearance'', N''20261217035813_OjtPlacementAgencyDetails'', N''20261217043039_OjtMoaTemplate'', N''20261218014904_OjtTimeLog'', N''20261218064549_OjtDutySchedule'', N''20261218082846_OjtPapers'', N''20261218122728_AuditOldAndNewValues'', N''20261218141414_ClearanceTypes'', N''20261218141634_IdleSignOut'', N''20261218212241_AgencyMoa'', N''20261218221008_ClearanceHoldsAndFileBackups'', N''20261218230301_RoleAccess'', N''20261219031510_OjtCoordinators'', N''20261219092311_AddEnrollmentAutomation'')',
+    EXEC sp_executesql N'SELECT @Applied = COUNT(*) FROM [__EFMigrationsHistory] WHERE [MigrationId] IN (N''20260714061629_InitialCreate'', N''20260714065606_AddScheduling'', N''20260714124831_AddAuditTrail'', N''20260714203027_AddStudentRegistration'', N''20260715024048_AddAcademicSetup'', N''20260715033152_AddCurriculum'', N''20260715235931_AddFacultyLoad'', N''20260716011513_AddSubjectTerm'', N''20260716021545_AddSemesterTermAndCurriculumEffectivity'', N''20260716034720_AddClassSection'', N''20260716040158_AddClassSectionSemester'', N''20260716041413_AddClassSectionToFacultyLoad'', N''20260716094136_AddStudentLinkAndPreAuthorization'', N''20260716095327_AddEnlistment'', N''20260716120000_AddSubjectHours'', N''20260716142217_AddFacultyTimePreferences'', N''20260716231155_AddNotifications'', N''20260716233438_AddAccountFlowsAndEmployeeId'', N''20260717063803_AddArchiving'', N''20260717121033_SystemParametersDomainMigrate'', N''20260720090529_CurriculumArchiving'', N''20260720092458_AddEnrollmentStage'', N''20260721055402_AddRoomKindAndSubjectDelivery'', N''20260721130000_AddScheduleFinalization'', N''20260724100333_AddOfficialStudentNumber'', N''20260724134942_AddRequirementCatalog'', N''20260724160000_AddConstraintWeightsAndMustChangePassword'', N''20260725120000_AddClassSectionCurriculum'', N''20260725130000_AddTimeSlotIsAllowable'', N''20260725140000_AddEnrollmentAndEngineParameters'', N''20260725150000_AddTwoFactorAuth'', N''20260725160000_AddRatingSurvey'', N''20260726121743_AddSurveyCollectionControl'', N''20260727111914_AddRequirementApplicabilityAndClassStart'', N''20260727121150_AddTransfereeEvaluationAndYearLevel'', N''20260727233553_AddTermActivationControlAndConfirmation'', N''20260729112156_AddSeatDrop'', N''20260805132530_AddStudentSubjectRecord'', N''20260805140016_AddChecklistProvenanceAndScheduleConcurrency'', N''20260805142320_AddLoginLockout'', N''20260805143506_AddEmailOutboxAndReminderInterval'', N''20261008132414_AddInstitutionName'', N''20261112110628_AddReportFidelityFields'', N''20261128045250_AddDocumentSubmittedOn'', N''20261128053355_AddUserAvatar'', N''20261203133832_AddUserSessionVersion'', N''20261214073154_AddFeedbackReports'', N''20261217034033_AddOjtAndClearance'', N''20261217035813_OjtPlacementAgencyDetails'', N''20261217043039_OjtMoaTemplate'', N''20261218014904_OjtTimeLog'', N''20261218064549_OjtDutySchedule'', N''20261218082846_OjtPapers'', N''20261218122728_AuditOldAndNewValues'', N''20261218141414_ClearanceTypes'', N''20261218141634_IdleSignOut'', N''20261218212241_AgencyMoa'', N''20261218221008_ClearanceHoldsAndFileBackups'', N''20261218230301_RoleAccess'', N''20261219031510_OjtCoordinators'', N''20261219092311_AddEnrollmentAutomation'', N''20261220094019_AddCloseTermSwitch'')',
         N'@Applied int OUTPUT', @Applied OUTPUT;
-SELECT CASE WHEN @Applied = 61 THEN N'DONE: the database is up to date.'
+SELECT CASE WHEN @Applied = 62 THEN N'DONE: the database is up to date.'
             ELSE N'NOT FINISHED: read the first red message in the Messages tab.' END AS Result,
-       DB_NAME() AS DatabaseName, @Applied AS UpdatesApplied, 61 AS UpdatesInScript;
+       DB_NAME() AS DatabaseName, @Applied AS UpdatesApplied, 62 AS UpdatesInScript;
 GO

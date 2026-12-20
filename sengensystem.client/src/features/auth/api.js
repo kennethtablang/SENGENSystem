@@ -42,11 +42,12 @@ export function confirmEmailChange(token) {
 }
 
 /**
- * Resolves the signed-in user, or null.
+ * Resolves the signed-in user, or null when the server says there is no session.
  *
- * Deliberately swallows every failure rather than throwing: this runs on app start to decide
- * whether there is a session at all, and a 401 here is the ordinary "not signed in" answer, not an
- * error. It bypasses the shared client for that reason — `apiFetch` would clear the token and
+ * This runs on app start to decide whether there is a session at all, and a 401 here is the ordinary
+ * "not signed in" answer, not an error. Anything else (no connection, a server that is restarting) says
+ * nothing about the session, so it throws: treating it as "signed out" used to end the session of
+ * everyone who opened a page during a restart. It bypasses the shared client for that reason — `apiFetch` would clear the token and
  * redirect to login, which is exactly right everywhere else and exactly wrong on the call whose
  * job is to find out whether we are logged in.
  */
@@ -56,7 +57,8 @@ export async function fetchCurrentUser() {
     const response = await fetch('/api/auth/me', {
         headers: { Authorization: `Bearer ${token}` }
     });
-    if (!response.ok) return null;
+    if (response.status === 401 || response.status === 403) return null;
+    if (!response.ok) throw new Error(`Sign-in check failed (${response.status}).`);
     return response.json();
 }
 

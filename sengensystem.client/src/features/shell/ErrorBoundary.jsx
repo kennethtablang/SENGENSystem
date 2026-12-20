@@ -1,4 +1,5 @@
 import { Component } from 'react';
+import { PageLoadError } from './lazyPage';
 import './error-boundary.css';
 
 /* The last line of defence for the SPA.
@@ -23,6 +24,19 @@ export default class ErrorBoundary extends Component {
         this.state = { error: null, info: null };
     }
 
+    componentDidMount() {
+        window.addEventListener('online', this.backOnline);
+    }
+
+    componentWillUnmount() {
+        window.removeEventListener('online', this.backOnline);
+    }
+
+    // React keeps a page that failed to load as failed, so only a reload brings it back.
+    backOnline = () => {
+        if (this.state.error instanceof PageLoadError) window.location.reload();
+    };
+
     static getDerivedStateFromError(error) {
         return { error };
     }
@@ -42,6 +56,27 @@ export default class ErrorBoundary extends Component {
     render() {
         const { error, info } = this.state;
         if (!error) return this.props.children;
+
+        // Not a fault of the page: it never arrived.
+        if (error instanceof PageLoadError) {
+            return (
+                <div className="crash" role="alert">
+                    <div className="crash-card">
+                        <h1>This page could not be loaded</h1>
+                        <p>
+                            {navigator.onLine === false
+                                ? 'You are offline. The page opens by itself once you are connected again.'
+                                : 'SEN-GEN did not answer. Check your connection, then reload.'}
+                        </p>
+                        <div className="crash-actions">
+                            <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
+                                Reload SEN-GEN
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
 
         return (
             <div className="crash" role="alert">

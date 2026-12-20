@@ -186,7 +186,10 @@ namespace SENGENSystem.Server.Features.Registration
         string? ValidatedAtUtc,
         string? Remarks,
         // Why an unfinished clearance stops this request from being approved, if it does.
-        string? ClearanceBlock = null)
+        string? ClearanceBlock = null,
+        // Why this request needs the officer's own decision and cannot be approved together with others.
+        // Only worked out when the list is asked for it (the bulk selection).
+        string? BulkBlock = null)
     {
         public static TermActivationDto From(Domain.TermActivation a) =>
             new(

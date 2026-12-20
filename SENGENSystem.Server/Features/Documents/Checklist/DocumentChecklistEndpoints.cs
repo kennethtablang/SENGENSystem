@@ -110,6 +110,7 @@ namespace SENGENSystem.Server.Features.Documents.Checklist
 
             group.MapGet("", ListAsync);
             group.MapPut("{documentId:guid}", UpdateStatusAsync);
+            group.MapPost("registrations/{registrationId:guid}/receive-all", ReceiveAllAsync);
             return app;
         }
 
@@ -348,6 +349,55 @@ namespace SENGENSystem.Server.Features.Documents.Checklist
                 totalCount = applicable.Count,
                 missingAuthorizationRequirements =
                     DocumentChecklist.MissingAuthorizationRequirements(applicable, catalog)
+            });
+        }
+
+        /// <summary>
+        /// A complete folder handed in at once: every paper still missing is recorded as received today, as an
+        /// original. Papers already recorded keep their status and date, so a photocopy stays a photocopy, and
+        /// any one of them can be corrected afterwards as usual.
+        /// </summary>
+        private static async Task<IResult> ReceiveAllAsync(
+            Guid registrationId, ClaimsPrincipal principal, AppDbContext db, AuditLog audit, CancellationToken cancellationToken)
+        {
+            var registration = await db.StudentRegistrations.Include(r => r.Documents)
+                .FirstOrDefaultAsync(r => r.Id == registrationId, cancellationToken);
+            if (registration is null)
+            {
+                return Results.NotFound(new { message = "Registration not found." });
+            }
+            if (registration.Status == RegistrationStatus.Rejected)
+            {
+                return Results.Conflict(new { message = "This registration was rejected. The Registrar has to restore it first." });
+            }
+
+            var catalog = await DocumentChecklist.LoadCatalogAsync(db, cancellationToken);
+            var applicable = DocumentChecklist.Applicable(registration, catalog);
+            var missing = applicable.Where(d => d.Status == DocumentStatus.NotSubmitted)
+                .OrderBy(d => catalog.Order(d.RequirementCode)).ToList();
+            var officerId = Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var parsedOfficer)
+                && parsedOfficer != Guid.Empty ? parsedOfficer : (Guid?)null;
+            var now = DateTime.UtcNow;
+            foreach (var document in missing)
+            {
+                DocumentChecklist.Record(document, DocumentStatus.Submitted, null, officerId, now);
+            }
+
+            if (missing.Count > 0)
+            {
+                audit.Record(AuditAction.DocumentChecklistUpdated,
+                    $"Marked every missing paper of {registration.StudentNumber} as received: " +
+                    $"{string.Join(", ", missing.Select(d => catalog.Label(d.RequirementCode)))}.",
+                    "StudentRegistration", registration.Id.ToString());
+                await PreAuthorizeEndpoints.GrantReadyAsync(db, audit, [registration], cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            return Results.Ok(new
+            {
+                received = missing.Count,
+                submittedCount = DocumentChecklist.SubmittedCount(applicable),
+                totalCount = applicable.Count
             });
         }
 

@@ -85,19 +85,34 @@ Every change, even a small one, follows the same path:
    ```
    Migrations run **automatically** when the site starts (`DbInitializer`). Never edit or delete
    a migration that is already deployed. Add a new one instead.
-5. **Merge** into `master`.
+5. **Merge** into `master`, then make the version there. The script raises the number, dates the
+   changelog and prints the commands that commit and tag it:
+   ```powershell
+   .\deploy\new-version.ps1 patch     # or minor, or major
+   ```
 6. **Deploy** (deployment §9):
    1. Back up the database.
    2. `.\deploy\publish-smarterasp.ps1`
    3. Upload `app_offline.htm` → upload and unzip `publish.zip` → delete `app_offline.htm`.
 7. **Smoke test** (deployment §6 Step 11): `/health`, sign-in, one report, one email.
-8. **Tag the release** so you know what is live, and add a row to the release log (deployment §13):
-   ```powershell
-   git tag v1.2.0 ; git push --tags
-   ```
+   Open `/api/version` too: it must show the new number.
+8. Add a row to the release log (deployment §13).
 
 **Best time to deploy:** evenings or weekends, outside enrollment and grading periods. Tell staff
 beforehand if the site will be down for more than a few minutes.
+
+### Version numbers
+
+SEN-GEN uses **major.minor.patch**. `CHANGELOG.md` says when each part goes up.
+
+- **One place:** the number is in `sengensystem.client/package.json`. The server, the Help page, bug
+  reports and the publish scripts read it from there. Never type it anywhere else.
+- **While you work:** add a line under *Unreleased* in `CHANGELOG.md` for each change people will notice.
+  The app shows the list under **Help & about > What's new**.
+- **Branches:** `master` is the version that is live or about to be. Larger work goes on a branch named
+  after the version, such as `version-2.1`, and is merged when it is ready.
+- **Tags:** every released version has a tag (`v2.0.0`) on its commit. Never move a tag that was released.
+- **The student app** has its own number, because it is released separately (`app-releases/README.md`).
 
 ---
 

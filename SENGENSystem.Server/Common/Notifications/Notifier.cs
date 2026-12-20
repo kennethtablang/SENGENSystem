@@ -32,9 +32,9 @@ namespace SENGENSystem.Server.Common.Notifications
                 LinkTo = linkTo
             });
 
-            // Nudge open clients so the bell badge updates without waiting for its poll.
-            // Best-effort and fire-and-forget; the client debounces past the commit.
-            _broadcaster.Announce("notifications");
+            // Nudge this person's open pages so the bell updates without waiting for its poll.
+            // Best-effort and fire-and-forget; the client waits past the commit.
+            _broadcaster.AnnounceTo(userId, "notifications");
         }
 
         public void NotifyMany(IEnumerable<Guid> userIds, NotificationKind kind, string title, string body, string? linkTo = null)

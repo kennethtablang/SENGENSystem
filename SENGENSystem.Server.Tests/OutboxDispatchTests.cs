@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using SENGENSystem.Server.Common.Notifications;
 using SENGENSystem.Server.Domain;
 using SENGENSystem.Server.Features.Notifications.Outbox;
@@ -25,6 +27,55 @@ namespace SENGENSystem.Server.Tests
             HtmlBody = "<p>Body</p>",
             Kind = kind
         };
+
+        private sealed class FakeSender(Func<string, EmailResult> answer) : IEmailSender
+        {
+            public Task<EmailResult> SendAsync(string toEmail, string toName, string subject, string htmlBody, CancellationToken cancellationToken = default) =>
+                Task.FromResult(answer(subject));
+        }
+
+        private static OutboxDispatcher Dispatcher(TestDb fixture, Func<string, EmailResult> answer)
+        {
+            var services = new ServiceCollection();
+            services.AddSingleton(fixture.Db);
+            services.AddSingleton<IEmailSender>(new FakeSender(answer));
+            return new OutboxDispatcher(services.BuildServiceProvider(), NullLogger<OutboxDispatcher>.Instance);
+        }
+
+        [Fact]
+        public async Task A_delivered_email_keeps_its_row_but_not_its_message()
+        {
+            using var fixture = TestDb.Create();
+            var (good, bad) = (Queued("Good"), Queued("Bad"));
+            bad.Subject = "Bad";
+            fixture.Db.OutboxEmails.AddRange(good, bad);
+            await fixture.Db.SaveChangesAsync();
+
+            await Dispatcher(fixture, subject => subject == "Bad" ? EmailResult.Failed("No answer") : EmailResult.Ok("Sent")).DrainOnceAsync(default);
+
+            var rows = await fixture.Db.OutboxEmails.AsNoTracking().ToDictionaryAsync(o => o.Kind);
+            Assert.Equal((OutboxEmailStatus.Sent, ""), (rows["Good"].Status, rows["Good"].HtmlBody));
+            // Still to be sent again, so it needs its message.
+            Assert.Equal((OutboxEmailStatus.Pending, "<p>Body</p>"), (rows["Bad"].Status, rows["Bad"].HtmlBody));
+        }
+
+        [Fact]
+        public async Task Each_delivery_is_recorded_before_the_next_email_goes_out()
+        {
+            // Otherwise a restart in the middle of a batch sends the first half of it again.
+            using var fixture = TestDb.Create();
+            for (var i = 0; i < 3; i++) fixture.Db.OutboxEmails.Add(Queued($"Mail{i}"));
+            await fixture.Db.SaveChangesAsync();
+            var recorded = new List<int>();
+
+            await Dispatcher(fixture, _ =>
+            {
+                recorded.Add(fixture.Db.OutboxEmails.AsNoTracking().Count(o => o.Status == OutboxEmailStatus.Sent));
+                return EmailResult.Ok("Sent");
+            }).DrainOnceAsync(default);
+
+            Assert.Equal([0, 1, 2], recorded);
+        }
 
         [Fact]
         public void A_new_email_starts_pending_due_immediately_and_unattempted()

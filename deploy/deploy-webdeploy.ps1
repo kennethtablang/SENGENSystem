@@ -80,4 +80,15 @@ if ($DryRun) {
     Write-Host 'Dry run finished - nothing was changed on the server.' -ForegroundColor Yellow
 } else {
     Write-Host "Deployed. Open $($target.SiteUrl) - the first visit can take up to a minute." -ForegroundColor Green
+
+    # 4. Ask the site itself which version it runs.
+    $sent = (Get-Item (Join-Path $out 'SENGENSystem.Server.dll')).VersionInfo.ProductVersion.Split('+')[0]
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $live = (Invoke-RestMethod "$("$($target.SiteUrl)".TrimEnd('/'))/api/version" -TimeoutSec 120).version
+        if ($live -eq $sent) { Write-Host "The site is running SEN-GEN $live." -ForegroundColor Green }
+        else { Write-Warning "Sent SEN-GEN $sent, but the site answers with '$live'. Recycle the application pool and check again." }
+    } catch {
+        Write-Warning "Could not ask the site for its version: $($_.Exception.Message)"
+    }
 }

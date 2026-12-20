@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { listRegistrations, getRegistration, updateRegistration } from './api';
+import { listRegistrations, getRegistration, updateRegistration, bulkConfirmRegistrations } from './api';
 import { useAuth } from '../auth/useAuth';
 import SisDetailsForm from './SisDetailsForm';
 import { pickDetails, changedDetails } from './sisDetails';
@@ -8,9 +8,14 @@ import { notifySuccess, notifyError } from '../shell/notify';
 import { statusOptionsFor, humanize, formatPHT } from './options';
 import { useServerTable } from '../shell/useServerTable';
 import { SortHeader, Pagination } from '../shell/tableControls';
+import { confirmAction } from '../shell/confirm';
+import { useBulkSelection, namesOf, bulkAlert } from '../shell/useBulkSelection';
+import { BulkBar, BulkHeadCell, BulkCell, BulkResult } from '../shell/BulkBar';
 import './registration.css';
 import EnrollmentChip from '../enlistment/EnrollmentChip';
 import { downloadRegistrationForm } from '../evaluation/api';
+
+const STATUSES = [['All', 'All (except rejected)'], ['Submitted', 'Submitted'], ['Confirmed', 'Confirmed'], ['Rejected', 'Rejected']];
 
 const statusChip = {
     Submitted: 'chip chip-muted',
@@ -32,7 +37,9 @@ function RegistrationsPage() {
     const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
-    const [status, setStatus] = useState('All');
+    // The dashboard links here with ?status=Submitted, the queue still to confirm.
+    const [status, setStatus] = useState(() =>
+        STATUSES.some(([value]) => value === searchParams.get('status')) ? searchParams.get('status') : 'All');
     const [search, setSearch] = useState('');
     const [appliedSearch, setAppliedSearch] = useState('');
     const [reload, setReload] = useState(0);
@@ -53,6 +60,10 @@ function RegistrationsPage() {
         initialSort: { key: 'createdAtUtc', dir: 'desc' },
         search: appliedSearch
     });
+    // FR-SIS-19: confirming several at once.
+    const bulk = useBulkSelection(table.pageRows, r => r.status === 'Submitted', r => r.fullName);
+    const [bulkBusy, setBulkBusy] = useState(false);
+    const [bulkResult, setBulkResult] = useState(null);
 
     useEffect(() => {
         let active = true;
@@ -183,6 +194,35 @@ function RegistrationsPage() {
         }
     }
 
+    function startSelecting() {
+        setStatus('Submitted');
+        setBulkResult(null);
+        bulk.start();
+    }
+
+    async function confirmSelected() {
+        const count = bulk.selected.size;
+        if (!(await confirmAction({
+            title: `Confirm ${count} registration${count === 1 ? '' : 's'}?`,
+            message: `${namesOf(bulk.selected)} will be confirmed and notified. A student with the same name and `
+                + 'date of birth as another is skipped, so you can open and compare the two records.',
+            confirmLabel: `Confirm ${count}`
+        }))) return;
+
+        setBulkBusy(true);
+        try {
+            const result = bulkAlert(await bulkConfirmRegistrations([...bulk.selected.keys()]), 'Confirmed');
+            setBulkResult(result);
+            (result.ok ? notifySuccess : notifyError)(result.text);
+            bulk.stop();
+            setReload(r => r + 1);
+        } catch (err) {
+            notifyError(err.message);
+        } finally {
+            setBulkBusy(false);
+        }
+    }
+
     return (
         <div className="reg-page">
             <header className="reg-head">
@@ -205,12 +245,24 @@ function RegistrationsPage() {
                         <span>Status</span>
                         <select value={status} onChange={e => setStatus(e.target.value)}>
                             {/* "All" leaves rejected registrations out; the Rejected filter still finds them. */}
-                            {[['All', 'All (except rejected)'], ['Submitted', 'Submitted'], ['Confirmed', 'Confirmed'], ['Rejected', 'Rejected']]
-                                .map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                            {STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                         </select>
                     </label>
+                    {canDecide && !bulk.selecting && (
+                        <button className="btn btn-primary" type="button" onClick={startSelecting}
+                            title="Tick the registrations you have checked, then confirm them all at once">
+                            Select several
+                        </button>
+                    )}
                 </div>
             </header>
+
+            {bulk.selecting && (
+                <BulkBar bulk={bulk} label="Confirm several registrations" action="Confirm" busyLabel="Confirming…"
+                    hint="Only submitted registrations can be ticked. Click a row to open its record first."
+                    busy={bulkBusy} onRun={confirmSelected} />
+            )}
+            <BulkResult result={bulkResult} />
 
             {status === 'Rejected' ? (
                 <div className="reg-rejected-bar" role="status">
@@ -238,6 +290,7 @@ function RegistrationsPage() {
                     <table className="reg-table">
                         <thead>
                             <tr>
+                                <BulkHeadCell bulk={bulk} busy={bulkBusy} label="Select every submitted registration on this page" />
                                 <SortHeader label="Student no." sortKey="studentNumber" sort={table.sort} onSort={table.toggleSort} />
                                 <SortHeader label="Name" sortKey="fullName" sort={table.sort} onSort={table.toggleSort} />
                                 <SortHeader label="Program" sortKey="program" sort={table.sort} onSort={table.toggleSort} />
@@ -250,7 +303,9 @@ function RegistrationsPage() {
                         </thead>
                         <tbody>
                             {table.pageRows.map(r => (
-                                <tr key={r.id} className="reg-row" onClick={() => open(r.id)}>
+                                <tr key={r.id} className={`reg-row${bulk.selected.has(r.id) ? ' is-selected' : ''}`} onClick={() => open(r.id)}>
+                                    <BulkCell bulk={bulk} busy={bulkBusy} row={r} name={r.fullName}
+                                        blocked={r.status === 'Submitted' ? null : `Already ${r.status.toLowerCase()}`} />
                                     <td className="reg-mono">{r.studentNumber}</td>
                                     <td>
                                         <strong>{r.fullName}</strong>

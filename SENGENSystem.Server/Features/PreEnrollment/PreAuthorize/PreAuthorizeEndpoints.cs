@@ -105,10 +105,7 @@ namespace SENGENSystem.Server.Features.PreEnrollment.PreAuthorize
 
             // Which papers gate clearance. Fetched once so both the filter and the count below can
             // be expressed in SQL rather than by loading the queue and testing it in memory.
-            var gatingCodes = await db.AdmissionRequirements.AsNoTracking()
-                .Where(a => a.IsActive && a.IsRequiredForAuthorization)
-                .Select(a => a.Code)
-                .ToListAsync(cancellationToken);
+            var gatingCodes = await GatingCodesAsync(db, cancellationToken);
 
             // The queue before the chip narrows it — the headline tallies are counted against this,
             // so switching the view cannot change what the term's outstanding work is reported as.
@@ -120,10 +117,7 @@ namespace SENGENSystem.Server.Features.PreEnrollment.PreAuthorize
             query = (filter?.ToLowerInvariant()) switch
             {
                 "authorized" => query.Where(r => r.IsPreAuthorized),
-                "eligible" => query.Where(r => !r.IsPreAuthorized
-                    && r.Status == Domain.RegistrationStatus.Confirmed
-                    && !r.Documents.Any(d =>
-                        gatingCodes.Contains(d.RequirementCode) && d.Status == DocumentStatus.NotSubmitted)),
+                "eligible" => Eligible(query, gatingCodes),
                 "blocked" => query.Where(r => !r.IsPreAuthorized
                     && (r.Status != Domain.RegistrationStatus.Confirmed
                         || r.Documents.Any(d =>
@@ -169,12 +163,7 @@ namespace SENGENSystem.Server.Features.PreEnrollment.PreAuthorize
             // TotalCount) but does not gate clearance.
             var authorizedCount = await baseQuery.CountAsync(r => r.IsPreAuthorized, cancellationToken);
 
-            var eligibleCount = await baseQuery.CountAsync(r =>
-                !r.IsPreAuthorized
-                && r.Status == Domain.RegistrationStatus.Confirmed
-                && !r.Documents.Any(d =>
-                    gatingCodes.Contains(d.RequirementCode)
-                    && d.Status == DocumentStatus.NotSubmitted), cancellationToken);
+            var eligibleCount = await Eligible(baseQuery, gatingCodes).CountAsync(cancellationToken);
 
             var body = new Paged<PreAuthorizationRowDto>(rows, paged.Total, paged.Page, paged.PageSize)
                 .ToResponse("students");
@@ -183,6 +172,21 @@ namespace SENGENSystem.Server.Features.PreEnrollment.PreAuthorize
             body["automatic"] = (await db.GetSettingsAsync(cancellationToken)).AutoPreAuthorize;
             return Results.Ok(body);
         }
+
+        private static Task<List<string>> GatingCodesAsync(AppDbContext db, CancellationToken ct) =>
+            db.AdmissionRequirements.AsNoTracking().Where(a => a.IsActive && a.IsRequiredForAuthorization).Select(a => a.Code).ToListAsync(ct);
+
+        /// <summary>Confirmed, not yet cleared, and holding the papers that gate authorization.</summary>
+        private static IQueryable<StudentRegistration> Eligible(IQueryable<StudentRegistration> query, List<string> gatingCodes) =>
+            query.Where(r => !r.IsPreAuthorized
+                && r.Status == Domain.RegistrationStatus.Confirmed
+                && !r.Documents.Any(d =>
+                    gatingCodes.Contains(d.RequirementCode) && d.Status == DocumentStatus.NotSubmitted));
+
+        /// <summary>How many students of the active term are ready to authorize, as the page itself counts them.</summary>
+        internal static async Task<int> ReadyCountAsync(AppDbContext db, Guid? activeSemesterId, CancellationToken ct) =>
+            await Eligible(db.StudentRegistrations.AsNoTracking()
+                .Where(r => activeSemesterId == null || r.SemesterId == activeSemesterId), await GatingCodesAsync(db, ct)).CountAsync(ct);
 
         private static async Task<IResult> GrantAsync(
             Guid registrationId,

@@ -188,6 +188,37 @@
   animation: rise 0.25s ease both;
 }
 
+/* ---------- What's new ---------- */
+
+.help-release-date {
+  margin-left: 0.6rem;
+  color: var(--text-3);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.help-release-group {
+  padding-bottom: 1rem;
+  max-width: 46rem;
+}
+
+.help-release-group h4 {
+  color: var(--text-1);
+  font-size: 0.84rem;
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+
+.help-release-group ul {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--text-2);
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+
 /* ---------- About / credits ---------- */
 
 .help-about {

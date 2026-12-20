@@ -8,6 +8,9 @@
     <SpaProxyLaunchCommand>npm run dev</SpaProxyLaunchCommand>
     <SpaProxyServerUrl>https://localhost:51683</SpaProxyServerUrl>
     <UserSecretsId>sengen-server-secrets</UserSecretsId>
+    <!-- One version number for the whole system: the client's package.json. deploy\new-version.ps1
+         raises it. The build adds the git commit after a "+" (AppVersion reads both). -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../sengensystem.client/package.json')), '"version":\s*"([^"]+)"').Groups[1].Value)</Version>
   </PropertyGroup>
 
   <ItemGroup>

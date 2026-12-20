@@ -20,6 +20,13 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- Read by VersionTests -->
+  <ItemGroup>
+    <None Include="..\CHANGELOG.md" Link="version\CHANGELOG.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\sengensystem.client\package.json" Link="version\package.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\sengensystem.client\package-lock.json" Link="version\package-lock.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\SENGENSystem.Server\SENGENSystem.Server.csproj" />
   </ItemGroup>

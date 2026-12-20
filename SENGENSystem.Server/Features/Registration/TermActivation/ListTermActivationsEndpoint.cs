@@ -22,6 +22,7 @@ namespace SENGENSystem.Server.Features.Registration.TermActivation
             int? pageSize,
             string? sort,
             string? dir,
+            bool? forBulk,
             AppDbContext db,
             CancellationToken cancellationToken)
         {
@@ -86,9 +87,22 @@ namespace SENGENSystem.Server.Features.Registration.TermActivation
             var blocked = term is null || waiting.Count == 0 ? []
                 : await Clearance.ClearanceHolds.BlockedAsync(db, term, waiting, cancellationToken);
 
+            // For the bulk selection: which of this page's requests still need the officer's own decision.
+            var bulkBlocks = new Dictionary<Guid, string?>();
+            if (forBulk == true)
+            {
+                foreach (var a in result.Items.Where(a => a.Status == TermActivationStatus.Pending && a.StudentRegistration is not null))
+                {
+                    bulkBlocks[a.Id] = blocked.GetValueOrDefault(a.StudentRegistrationId)
+                        ?? BulkApproveTermActivationsEndpoint.YearLevelProblem(a,
+                            await ValidateTermActivationEndpoint.YearLevelOnApprovalAsync(db, a.StudentRegistration!, a.Semester, cancellationToken));
+                }
+            }
+
             return Results.Ok(result.Select(a => TermActivationDto.From(a) with
             {
-                ClearanceBlock = a.Status == TermActivationStatus.Pending ? blocked.GetValueOrDefault(a.StudentRegistrationId) : null
+                ClearanceBlock = a.Status == TermActivationStatus.Pending ? blocked.GetValueOrDefault(a.StudentRegistrationId) : null,
+                BulkBlock = bulkBlocks.GetValueOrDefault(a.Id)
             }).ToResponse("activations"));
         }
     }

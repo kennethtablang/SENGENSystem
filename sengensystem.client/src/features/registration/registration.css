@@ -879,6 +879,15 @@ td.reg-actions > * + * { margin-left: 0.4rem; }
   color: var(--text-3);
 }
 
+/* The rows of an imported student number list. */
+.reg-import-rows {
+  max-height: 22rem;
+  margin: 0.6rem 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
 /* Skipped students come back with a reason each. */
 .preauth-skipped {
   margin: 0.4rem 0 0;

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SENGENSystem.Server.Common;
 using SENGENSystem.Server.Common.Persistence;
 using SENGENSystem.Server.Domain;
 using SENGENSystem.Server.Features.Analytics.RoomUtilization;
@@ -52,6 +53,7 @@ namespace SENGENSystem.Server.Features.Dashboard
             var registrations = await db.StudentRegistrations.AsNoTracking()
                 .Where(r => r.SemesterId == semester.Id)
                 .Include(r => r.Documents)
+                .AsSplitQuery() // the student once, not once per paper
                 .ToListAsync(cancellationToken);
 
             var requirementCatalog = await DocumentChecklist.LoadCatalogAsync(db, cancellationToken);
@@ -79,12 +81,14 @@ namespace SENGENSystem.Server.Features.Dashboard
 
             // ---- Intake trend (FR-DASH-02): daily new registrations over the last 30 days,
             // with a running total so the dashboard can chart momentum, not just today's count.
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            // Philippine days: in UTC, a registration before 8 in the morning belongs to the day before.
+            var today = InstitutionClock.Today;
+            static DateOnly FiledOn(StudentRegistration r) => DateOnly.FromDateTime(InstitutionClock.ToLocal(r.CreatedAtUtc));
             var windowStart = today.AddDays(-29);
             var byDay = registrations
-                .GroupBy(r => DateOnly.FromDateTime(r.CreatedAtUtc))
+                .GroupBy(FiledOn)
                 .ToDictionary(g => g.Key, g => g.Count());
-            var runningTotal = registrations.Count(r => DateOnly.FromDateTime(r.CreatedAtUtc) < windowStart);
+            var runningTotal = registrations.Count(r => FiledOn(r) < windowStart);
             var intakeTrend = new List<object>(30);
             for (var day = windowStart; day <= today; day = day.AddDays(1))
             {
@@ -94,9 +98,11 @@ namespace SENGENSystem.Server.Features.Dashboard
             }
 
             // ---- Enlistment (FR-DASH-02 counts by section) ----
-            var slotRequests = await db.SlotRequests.AsNoTracking()
-                .Where(r => r.Section!.SemesterId == semester.Id)
-                .ToListAsync(cancellationToken);
+            // Counted by the database: a full school has tens of thousands of requests a term.
+            var termRequests = db.SlotRequests.AsNoTracking().Where(r => r.Section!.SemesterId == semester.Id);
+            var requestCounts = await termRequests.GroupBy(r => r.Status)
+                .Select(g => new { g.Key, Count = g.Count() })
+                .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
 
             var scheduledSectionIds = await db.ScheduleAssignments.AsNoTracking()
                 .Where(a => a.SemesterId == semester.Id)
@@ -110,15 +116,15 @@ namespace SENGENSystem.Server.Features.Dashboard
 
             var enlistment = new
             {
-                pending = slotRequests.Count(r => r.Status == SlotRequestStatus.Requested),
-                approved = slotRequests.Count(r => r.Status == SlotRequestStatus.Approved),
-                rejected = slotRequests.Count(r => r.Status == SlotRequestStatus.Rejected),
+                pending = requestCounts.GetValueOrDefault(SlotRequestStatus.Requested),
+                approved = requestCounts.GetValueOrDefault(SlotRequestStatus.Approved),
+                rejected = requestCounts.GetValueOrDefault(SlotRequestStatus.Rejected),
                 // Heads, not requests: how many distinct students hold at least one seat.
-                studentsEnlisted = slotRequests
+                studentsEnlisted = await termRequests
                     .Where(r => r.Status == SlotRequestStatus.Approved)
                     .Select(r => r.StudentRegistrationId)
                     .Distinct()
-                    .Count(),
+                    .CountAsync(cancellationToken),
                 sections = sections
                     .OrderByDescending(s => s.Capacity == 0 ? 0 : (double)s.EnrolledCount / s.Capacity)
                     .ThenBy(s => s.Subject?.Code)

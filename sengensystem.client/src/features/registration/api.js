@@ -1,4 +1,4 @@
-import { apiFetch } from '../shell/apiClient';
+import { apiFetch, apiDownload } from '../shell/apiClient';
 import { pageParams } from '../shell/useServerTable';
 
 /* Every call goes through the shared client — see academic/api.js for the reasoning. The three
@@ -43,9 +43,11 @@ export function setTermActivationControl(open) {
 
 // ---- Admission Officer ----
 
-export function listTermActivations({ status, ...page } = {}) {
+/* `forBulk` adds why a request cannot be approved together with others (`bulkBlock`). */
+export function listTermActivations({ status, forBulk, ...page } = {}) {
     const params = pageParams(page);
     if (status) params.set('status', status);
+    if (forBulk) params.set('forBulk', 'true');
     const qs = params.toString() ? `?${params}` : '';
     return apiFetch(`/api/registration/term-activation${qs}`);
 }
@@ -54,6 +56,22 @@ export function validateTermActivation(id, data) {
     return apiFetch(`/api/registration/term-activation/${id}/validate`, {
         method: 'POST', body: data
     });
+}
+
+export function bulkApproveTermActivations(activationIds) {
+    return apiFetch('/api/registration/term-activation/bulk-approve', { method: 'POST', body: { activationIds } });
+}
+
+// FR-SIS-21: the records system's list. With `preview` nothing is recorded.
+export function importStudentNumbers(file, preview) {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('preview', preview ? 'true' : 'false');
+    return apiFetch('/api/registration/student-number/import', { method: 'POST', body: form });
+}
+
+export function downloadStudentNumberTemplate() {
+    return apiDownload('/api/registration/student-number/template', 'sengen-student-numbers-template.xlsx');
 }
 
 // Admission Officer records the official student number (issued by a separate system).
@@ -80,6 +98,10 @@ export function listRegistrations({ status, ...page } = {}) {
     if (status && status !== 'All') params.set('status', status);
     const qs = params.toString() ? `?${params}` : '';
     return apiFetch(`/api/registration${qs}`);
+}
+
+export function bulkConfirmRegistrations(registrationIds) {
+    return apiFetch('/api/registration/bulk-confirm', { method: 'POST', body: { registrationIds } });
 }
 
 export function getRegistration(id) {

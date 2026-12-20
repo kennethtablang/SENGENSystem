@@ -11,7 +11,9 @@ namespace SENGENSystem.Server.Features.Navigation
     // gets a number for a function it can actually open — so the payload never leaks other queues.
     public record NavBadgesDto(
         int Notifications, int Approvals, int Registrations, int TermActivations, int Survey, int Evaluations,
-        int Feedback, int Ojt, int OjtReview, int ClearanceRequests, int ClearanceQueue, int FileBackups, object RoleAccess);
+        int Feedback, int Ojt, int OjtReview, int ClearanceRequests, int ClearanceQueue, int FileBackups, object RoleAccess,
+        // Queues the sidebar shows no number for, listed only on the dashboard's "Your work today" (FR-DASH-04).
+        int ReadyToAuthorize, int StudentNumbers);
 
     public static class NavBadgesEndpoint
     {
@@ -69,6 +71,15 @@ namespace SENGENSystem.Server.Features.Navigation
                 ? await db.TermActivations.AsNoTracking()
                     .CountAsync(a => a.Status == TermActivationStatus.Pending
                         && (activeSemesterId == null || a.SemesterId == activeSemesterId), cancellationToken)
+                : 0;
+
+            var readyToAuthorize = isRegistrar || isAdmission || isAdmin
+                ? await PreEnrollment.PreAuthorize.PreAuthorizeEndpoints.ReadyCountAsync(db, activeSemesterId, cancellationToken)
+                : 0;
+
+            // Every term, as the Assign student number page counts them: a number is owed until it is recorded.
+            var studentNumbers = isAdmission || isAdmin
+                ? await db.StudentRegistrations.AsNoTracking().CountAsync(r => r.OfficialStudentNumber == null, cancellationToken)
                 : 0;
 
             // Transferees still waiting on a completed credit evaluation — they cannot enlist until
@@ -147,7 +158,8 @@ namespace SENGENSystem.Server.Features.Navigation
             return Results.Ok(new NavBadgesDto(
                 notifications, approvals, registrations, termActivations, survey, evaluations, feedback,
                 ojt, ojtReview, clearanceRequests, clearanceQueue, fileBackups,
-                await access.ForUserAsync(principal, db, cancellationToken)));
+                await access.ForUserAsync(principal, db, cancellationToken),
+                readyToAuthorize, studentNumbers));
         }
     }
 }

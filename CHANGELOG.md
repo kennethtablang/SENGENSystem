@@ -1,0 +1,72 @@
+# Changelog
+
+What changed in each version of SEN-GEN. The app shows this list under **Help & about > What's new**,
+so write it for the people who use SEN-GEN, one line per change.
+
+The sections are **Students**, **Staff**, **Fixes** and **For maintainers**. Students do not see
+*Staff*, and nobody sees *For maintainers* or *Unreleased* in the app. Add each change under
+*Unreleased* when you make it. `.\deploy\new-version.ps1` gives them a version number and a date.
+
+| Number | When it goes up | Example |
+|---|---|---|
+| **Major** (3.0.0) | A new part of the system, or a change in how an office works | OJT monitoring and clearance |
+| **Minor** (2.1.0) | A new function in a part that already exists | A new report |
+| **Patch** (2.0.1) | Only fixes | A wrong total corrected |
+
+The student Android app has its own number, because it is released separately (`app-releases/`).
+
+## Unreleased
+
+## 2.0.0 - 2026-12-20
+
+### Students
+
+- **On-the-job training:** send your agency's details, time in and out, write your daily journal with photos, see your duty schedule beside your classes, and get your school papers filled in.
+- **Clearance:** request your clearance online, see which office signs next, send proof for anything lacking, and save a certificate that anyone can check by QR code.
+- **Android app:** install SEN-GEN on your phone. It updates itself.
+- **Request a whole block:** ask for every subject you still need in one block's classes at once.
+- An unfinished clearance now stops enrolling for the next term, unless the Academic Head allows it.
+
+### Staff
+
+- **OJT monitoring:** required hours for each program, agencies and their agreements, attendance, journals and completion. The Academic Head can assign faculty members as OJT Coordinators.
+- **Clearance:** a signing queue for each office, deficiencies with Excel import, and a block on enrolling next term until it is finished. The Cashier has an account of its own.
+- **Role access:** the School Admin and Super Admin choose which functions each role can use.
+- **Your work today:** each staff dashboard lists what is waiting, with a link to it.
+- **Work on several records at once:** confirm registrations, validate term activations, and record all missing papers of a student in one action.
+- **Student numbers from a spreadsheet:** import them after checking every match.
+- **Faculty load:** start from the same term of last school year.
+- **Optional automation, off until the school turns it on:** approve a seat request that passes every check, clear a student whose papers are complete, and close a term by recording approved subjects as passed.
+- **File backups:** finished OJT and clearance files are gathered into a ZIP on a schedule.
+- **Section cap:** the Registrar can go past the cap for one section, with a reason.
+- Rejected registrations leave the queue and can be restored. Buildings and rooms share one page.
+
+### Fixes
+
+- Pages stay quick with thousands of students, and use less mobile data.
+- A lost connection or a server restart no longer signs you out, and the page comes back by itself.
+- Dark mode no longer shows white cards, and small text is easier to read in both themes.
+- Tables sort the way their columns read, and wide tables scroll on phones.
+- An email can no longer be sent twice when the server restarts.
+
+### For maintainers
+
+- The database goes from 47 to 62 migrations. They run at the next start, or with `deploy/migrate.sql`. Back up first.
+- `deploy/migrate.sql` no longer fails in SSMS with "Invalid column name 'MigrationId'".
+- `deploy/seed-curriculum.sql` adds the ITP, HRA and HRS curricula.
+- The version number now comes from one place, and `/api/version` says which version is running.
+
+## 1.0.0 - 2026-12-15
+
+### Students
+
+- Fill in the Student Information Sheet online, and follow your document requirements.
+- Request subjects with live seat counts, and checks for conflicts and prerequisites.
+- See your class schedule, and get notices in SEN-GEN and by email.
+
+### Staff
+
+- Registrations, document requirements, student numbers, term activations, transferee evaluation and academic records.
+- A schedule generator with no room, faculty or section conflicts, a drag-and-drop board, and publishing.
+- Academic setup, faculty load, reports in PDF and Excel, user management and the audit trail.
+- Bug reports and feedback, with a notice when each one is resolved.

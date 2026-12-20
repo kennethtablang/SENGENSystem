@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { version } from '../../../package.json';
 import { useAuth } from '../auth/useAuth';
 import { searchableItems } from '../shell/nav';
 import { notifyError } from '../shell/notify';
@@ -52,7 +53,7 @@ function downscale(file) {
 
 function browserInfo() {
     const s = window.screen;
-    return `${navigator.userAgent} | screen ${s.width}x${s.height} | window ${window.innerWidth}x${window.innerHeight}`;
+    return `SEN-GEN ${version} | ${navigator.userAgent} | screen ${s.width}x${s.height} | window ${window.innerWidth}x${window.innerHeight}`;
 }
 
 export default function FeedbackPage() {

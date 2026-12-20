@@ -52,12 +52,12 @@ namespace SENGENSystem.Server.Common.Auth
             Office("/documents", "Document requirements", "Enrollment", [Student, AdmissionOfficer, Registrar], "/api/documents/**", "/api/requirements/**"),
             Own("/my-registration", "My SIS", "Enrollment", Student, "/api/registration/mine") with { SchoolAdminHasIt = true },
             Office("/registrations", "Registration (SIS)", "Enrollment", [Registrar, AdmissionOfficer],
-                "GET /api/registration", "/api/registration/{id:guid}", "GET /api/prospectus/students/*/registration-form.pdf") with { ActsAs = AdmissionOfficer }, // confirming or rejecting stays with the Registrar
+                "GET /api/registration", "/api/registration/{id:guid}", "/api/registration/bulk-confirm", "GET /api/prospectus/students/*/registration-form.pdf") with { ActsAs = AdmissionOfficer }, // confirming or rejecting stays with the Registrar
             Office("/term-activations", "Term activations", "Enrollment", [AdmissionOfficer],
-                "GET /api/registration", "GET /api/registration/term-activation", "/api/registration/term-activation/*/validate"),
+                "GET /api/registration", "GET /api/registration/term-activation", "/api/registration/term-activation/*/validate", "/api/registration/term-activation/bulk-approve"),
             Office("/term-activation-control", "Term activation control", "Enrollment", [Registrar, AcademicHead], "/api/registration/term-activation/control"),
             Office("/assign-student-number", "Assign student number", "Enrollment", [AdmissionOfficer],
-                "GET /api/registration", "/api/registration/student-number", "/api/registration/*/student-number"),
+                "GET /api/registration", "/api/registration/student-number/**", "/api/registration/*/student-number"),
             Office("/evaluate-transferee", "Evaluate transferee", "Enrollment", [Registrar, AdmissionOfficer, AcademicHead],
                 "/api/transferee-evaluations/**", "GET /api/prospectus/curriculum.pdf", "GET /api/prospectus/students/*/evaluation.pdf"),
             Office("/academic-records", "Academic records", "Enrollment", [Registrar, AcademicHead], "/api/academic-records/**"),

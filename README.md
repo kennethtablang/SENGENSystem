@@ -141,6 +141,13 @@ After changing an entity, add a migration. The server applies it at the next sta
 dotnet ef migrations add <Name> --project SENGENSystem.Server --output-dir Common/Persistence/Migrations
 ```
 
+## Versions
+
+The number is in `sengensystem.client/package.json`, and everything else reads it from there. What changed is
+in [CHANGELOG.md](CHANGELOG.md), which the app also shows under **Help & about > What's new**. To make a new
+version, run `.\deploy\new-version.ps1 patch` (or `minor`, or `major`). To see what a server runs, open
+`/api/version`.
+
 ## More documentation
 
 - [Functions list](sengensystem.client/src/assets/Functions.md)

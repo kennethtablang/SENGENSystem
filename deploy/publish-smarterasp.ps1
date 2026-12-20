@@ -66,6 +66,19 @@ if ("$($settings.Seed.AdminEmail)".Trim() -ne '' -and "$($settings.Seed.SuperAdm
     throw 'Seed:SuperAdminEmail and Seed:AdminEmail must be different addresses.'
 }
 
+# Which version this is. Warnings only: an urgent fix must still be able to go out.
+$version = (Get-Content (Join-Path $root 'sengensystem.client\package.json') -Raw | ConvertFrom-Json).version
+Write-Host "Building SEN-GEN $version" -ForegroundColor Cyan
+if (-not (Select-String -Path (Join-Path $root 'CHANGELOG.md') -Pattern "^## $([regex]::Escape($version)) - " -Quiet)) {
+    Write-Warning "CHANGELOG.md has no entry for $version."
+}
+if (git -C $root status --porcelain) {
+    Write-Warning 'Some changes are not committed. This build cannot be made again from git later.'
+}
+if (-not (git -C $root tag --points-at HEAD --list "v$version")) {
+    Write-Warning "This commit is not tagged v$version. Run .\deploy\new-version.ps1 and tag it, so you can return to this version."
+}
+
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 if (Test-Path $zip) { Remove-Item $zip -Force }
 
@@ -80,5 +93,5 @@ Copy-Item $prodSettings (Join-Path $out 'appsettings.Production.json') -Force
 
 Compress-Archive -Path (Join-Path $out '*') -DestinationPath $zip
 Write-Host ''
-Write-Host "Done: $zip" -ForegroundColor Green
+Write-Host "Done: SEN-GEN $version in $zip" -ForegroundColor Green
 Write-Host 'Upload it with the SmarterASP File Manager and unzip it into your site folder.'

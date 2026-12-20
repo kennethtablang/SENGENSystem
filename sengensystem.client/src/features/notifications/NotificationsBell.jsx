@@ -32,9 +32,7 @@ function NotificationsBell() {
         const initial = setTimeout(load, 0);
         const timer = setInterval(load, bellRefreshMs());
         window.addEventListener(NOTIFICATIONS_CHANGED, load);
-        const unsubscribe = subscribeToReports(payload => {
-            if (payload?.area === 'notifications') setTimeout(load, 600);
-        });
+        const unsubscribe = subscribeToReports(load, null, { areas: ['notifications'], gapMs: 2000 });
         return () => {
             clearTimeout(initial);
             clearInterval(timer);

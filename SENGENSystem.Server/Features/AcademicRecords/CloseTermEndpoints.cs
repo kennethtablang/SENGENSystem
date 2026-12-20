@@ -17,6 +17,10 @@ namespace SENGENSystem.Server.Features.AcademicRecords
     /// OJT subjects are left out. An OJT runs past its term and is Passed when the Academic Head marks it
     /// completed (OJT-32); passing it here would finish an OJT that is still going on.
     /// </para>
+    /// <para>
+    /// The school chooses whether results may be filled in this way (<see cref="SystemSettings.CloseTermEnabled"/>,
+    /// off until turned on). While it is off, every result is recorded by hand or by Excel import.
+    /// </para>
     /// </summary>
     public static class CloseTermEndpoints
     {
@@ -30,15 +34,18 @@ namespace SENGENSystem.Server.Features.AcademicRecords
         // GET /api/academic-records/close-term?semesterId= — what closing would do, before it is done.
         private static async Task<IResult> PreviewAsync(Guid? semesterId, AppDbContext db, CancellationToken ct)
         {
+            if (!(await db.GetSettingsAsync(ct)).CloseTermEnabled) return Results.Ok(new { enabled = false });
+
             var terms = await db.Semesters.AsNoTracking().OrderByDescending(s => s.StartDate).ToListAsync(ct);
             var term = terms.FirstOrDefault(s => s.Id == semesterId) ?? terms.FirstOrDefault(s => s.IsActive) ?? terms.FirstOrDefault();
-            if (term is null) return Results.Ok(new { terms = Array.Empty<object>(), term = (object?)null });
+            if (term is null) return Results.Ok(new { enabled = true, terms = Array.Empty<object>(), term = (object?)null });
 
             var missing = await MissingIn(db, term.Id).ToListAsync(ct);
             var pending = await db.SlotRequests.AsNoTracking()
                 .CountAsync(r => r.Status == SlotRequestStatus.Requested && r.Section!.SemesterId == term.Id, ct);
             return Results.Ok(new
             {
+                enabled = true,
                 terms = terms.Select(s => new { id = s.Id, name = s.Name, isActive = s.IsActive }),
                 term = new
                 {
@@ -60,6 +67,10 @@ namespace SENGENSystem.Server.Features.AcademicRecords
         private static async Task<IResult> CloseAsync(
             CloseTermRequest request, ClaimsPrincipal principal, AppDbContext db, AuditLog audit, CancellationToken ct)
         {
+            if (!(await db.GetSettingsAsync(ct)).CloseTermEnabled)
+            {
+                return Results.Conflict(new { message = "Closing a term is turned off in System parameters. Record the results by hand or by Excel import." });
+            }
             var term = await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.Id == request.SemesterId, ct);
             if (term is null) return Results.BadRequest(new { message = "Pick the term to close." });
             if (Blocked(term) is { } reason) return Results.Conflict(new { message = reason });

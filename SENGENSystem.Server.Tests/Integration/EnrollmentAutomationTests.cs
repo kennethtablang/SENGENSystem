@@ -12,7 +12,7 @@ namespace SENGENSystem.Server.Tests.Integration
     /// <summary>
     /// The steps the system can take by itself: approving a seat that passes every check, clearing a student who
     /// is ready, requesting a whole block, and filling in a term's passes. Each test also holds the other side:
-    /// what must still wait for a person. Both settings are turned off again, because the database is shared.
+    /// what must still wait for a person. The settings are turned off again, because the database is shared.
     /// </summary>
     [Collection(AppCollection.Name)]
     public class EnrollmentAutomationTests(SengenAppFactory app)
@@ -26,17 +26,17 @@ namespace SENGENSystem.Server.Tests.Integration
         private static readonly (DayOfWeek, int, int) Tuesday8To10 = (DayOfWeek.Tuesday, 8 * 60, 10 * 60);
 
         /// <summary>Turns settings on for one test and back off when it ends.</summary>
-        private async Task<IAsyncDisposable> WithAsync(bool seats = false, bool clearing = false)
+        private async Task<IAsyncDisposable> WithAsync(bool seats = false, bool clearing = false, bool closing = false)
         {
-            async Task SetAsync(bool s, bool c)
+            async Task SetAsync(bool s, bool c, bool t)
             {
                 await using var scope = app.Scope(out var db);
                 var settings = await db.GetSettingsForUpdateAsync();
-                (settings.AutoApproveSeats, settings.AutoPreAuthorize) = (s, c);
+                (settings.AutoApproveSeats, settings.AutoPreAuthorize, settings.CloseTermEnabled) = (s, c, t);
                 await db.SaveChangesAsync();
             }
-            await SetAsync(seats, clearing);
-            return new Undo(() => SetAsync(false, false));
+            await SetAsync(seats, clearing, closing);
+            return new Undo(() => SetAsync(false, false, false));
         }
 
         private sealed class Undo(Func<Task> undo) : IAsyncDisposable
@@ -180,6 +180,7 @@ namespace SENGENSystem.Server.Tests.Integration
         [SqlFact]
         public async Task Closing_a_term_passes_approved_subjects_and_leaves_results_drops_and_OJT_alone()
         {
+            await using var on = await WithAsync(closing: true);
             var term = await scenario.PastTermAsync();
             var subjects = await scenario.SubjectsAsync(term, 5);
             await using (var scope = app.Scope(out var db))
@@ -213,8 +214,23 @@ namespace SENGENSystem.Server.Tests.Integration
         }
 
         [SqlFact]
+        public async Task Closing_a_term_is_off_until_the_school_turns_it_on()
+        {
+            var term = await scenario.PastTermAsync();
+            var registrar = await app.SignedInAsync(Registrar, StaffPassword);
+
+            var preview = await JsonAsync(await registrar.GetAsync($"/api/academic-records/close-term?semesterId={term.Id}"));
+            var refused = await registrar.PostAsJsonAsync("/api/academic-records/close-term", new { semesterId = term.Id });
+
+            Assert.False(preview.GetProperty("enabled").GetBoolean());
+            Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+            Assert.Contains("turned off", await MessageAsync(refused));
+        }
+
+        [SqlFact]
         public async Task A_term_still_enrolling_cannot_be_closed_and_a_student_cannot_close_one()
         {
+            await using var on = await WithAsync(closing: true);
             var term = await scenario.ActiveTermAsync();
             var registrar = await app.SignedInAsync(Registrar, StaffPassword);
             var (_, email) = await scenario.StudentAsync(term);

@@ -111,32 +111,7 @@ namespace SENGENSystem.Server.Features.Documents.Transfer
             // not archived. The same "open" the requirement backfill uses: a closed term's records
             // stay as they were, and a rejected SIS has no checklist to keep.
             var activeSemesterId = await db.GetActiveSemesterIdAsync(ct);
-            var candidates = await db.StudentRegistrations.AsNoTracking()
-                .Where(r => r.Status != RegistrationStatus.Rejected && !r.Semester!.IsArchived)
-                .Select(r => new MatchCandidate
-                {
-                    Id = r.Id,
-                    StudentNumber = r.StudentNumber,
-                    OfficialStudentNumber = r.OfficialStudentNumber,
-                    LastName = r.LastName,
-                    FirstName = r.FirstName,
-                    MiddleName = r.MiddleName,
-                    Program = r.Program,
-                    StudentType = r.StudentType,
-                    SemesterName = r.Semester!.Name,
-                    InActiveTerm = r.SemesterId == activeSemesterId
-                })
-                .ToListAsync(ct);
-            var matcher = new StudentMatcher(candidates);
-
-            // Every official number already on file, open term or not — so recording one from the
-            // sheet can never collide with the unique index on a closed term's registration.
-            var takenOfficialNumbers = (await db.StudentRegistrations.AsNoTracking()
-                    .Where(r => r.OfficialStudentNumber != null)
-                    .Select(r => r.OfficialStudentNumber!)
-                    .ToListAsync(ct))
-                .Select(StudentMatcher.IdKey)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var (matcher, takenOfficialNumbers) = await LoadStudentsAsync(db, activeSemesterId, ct);
 
             // Sheets. Default: every visible sheet that both names students and has at least one
             // requirement column. Hidden sheets in the office workbook are empty layout copies.
@@ -337,11 +312,46 @@ namespace SENGENSystem.Server.Features.Documents.Transfer
             };
         }
 
-        private sealed record Resolution(
+        /// <summary>
+        /// The students a file's rows may be matched to, and every official number already on file. Also used
+        /// by the student number import, so one name is matched the same way in both.
+        /// </summary>
+        internal static async Task<(StudentMatcher Matcher, HashSet<string> TakenOfficialNumbers)> LoadStudentsAsync(
+            AppDbContext db, Guid? activeSemesterId, CancellationToken ct)
+        {
+            var candidates = await db.StudentRegistrations.AsNoTracking()
+                .Where(r => r.Status != RegistrationStatus.Rejected && !r.Semester!.IsArchived)
+                .Select(r => new MatchCandidate
+                {
+                    Id = r.Id,
+                    StudentNumber = r.StudentNumber,
+                    OfficialStudentNumber = r.OfficialStudentNumber,
+                    LastName = r.LastName,
+                    FirstName = r.FirstName,
+                    MiddleName = r.MiddleName,
+                    Program = r.Program,
+                    StudentType = r.StudentType,
+                    SemesterName = r.Semester!.Name,
+                    InActiveTerm = r.SemesterId == activeSemesterId
+                })
+                .ToListAsync(ct);
+
+            // Every official number already on file, open term or not — so recording one from the
+            // sheet can never collide with the unique index on a closed term's registration.
+            var taken = (await db.StudentRegistrations.AsNoTracking()
+                    .Where(r => r.OfficialStudentNumber != null)
+                    .Select(r => r.OfficialStudentNumber!)
+                    .ToListAsync(ct))
+                .Select(StudentMatcher.IdKey)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return (new StudentMatcher(candidates), taken);
+        }
+
+        internal sealed record Resolution(
             string Status, string? MatchedBy, MatchCandidate? Student, string Fit,
             List<(MatchCandidate Candidate, NameMatch Grade)> Candidates, List<string> Notes, string? StudentIdToRecord);
 
-        private static Resolution Resolve(
+        internal static Resolution Resolve(
             StudentMatcher matcher, string nameInFile, string regNo, string studentId,
             List<ProgramTrack> programHints, StudentType? typeHint, string? manual,
             HashSet<string> takenOfficialNumbers)

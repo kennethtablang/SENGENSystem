@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { listFacultyLoad } from './api';
 import FacultyAssignModal from './FacultyAssignModal';
+import CopyLoadModal from './CopyLoadModal';
 import FacultyPreferencesModal from './FacultyPreferencesModal';
 import { useTableControls } from '../shell/useTableControls';
 import { SortHeader, Pagination, TableSearch } from '../shell/tableControls';
@@ -15,7 +16,8 @@ export default function FacultyLoadPage() {
     const [modal, setModal] = useState(null); // a faculty row
     const [prefsFor, setPrefsFor] = useState(null); // a faculty row (preferences editor)
     const [search, setSearch] = useState('');
-    const [reload] = useState(0);
+    const [copying, setCopying] = useState(false);
+    const [reload, setReload] = useState(0);
 
     // Sorting by load is the point of this table — it is how the Academic Head finds who is
     // over their ceiling and who has room left before allocating another subject.
@@ -73,6 +75,10 @@ export default function FacultyLoadPage() {
                         ))}
                     </select>
                 </label>
+                <button type="button" className="btn" disabled={!semesterId} onClick={() => setCopying(true)}
+                    title="Start from the same term last year, then adjust">
+                    Copy last year&rsquo;s load
+                </button>
             </header>
 
             {error && <div className="alert" role="alert">{error}</div>}
@@ -139,6 +145,14 @@ export default function FacultyLoadPage() {
                     semesterId={semesterId}
                     onClose={() => setModal(null)}
                     onSaved={onSaved}
+                />
+            )}
+
+            {copying && (
+                <CopyLoadModal
+                    semesterId={semesterId}
+                    onClose={() => setCopying(false)}
+                    onCopied={() => setReload(r => r + 1)}
                 />
             )}
 

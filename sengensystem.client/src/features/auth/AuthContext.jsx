@@ -8,16 +8,32 @@ import { LAST_ACTIVE } from './idle';
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [unreachable, setUnreachable] = useState(false); // still loading, because nothing answers
 
     useEffect(() => {
-        fetchCurrentUser()
-            .then(async current => {
-                if (!current) { clearToken(); return; }
-                // Before the first page shows, so a page given to this role opens instead of bouncing.
-                setAccess(await fetchRoleAccess());
-                setUser(current);
-            })
-            .finally(() => setLoading(false));
+        let active = true;
+        let timer = null;
+        const check = async (wait = 2000) => {
+            try {
+                const current = await fetchCurrentUser();
+                if (!active) return;
+                if (!current) clearToken();
+                else {
+                    // Before the first page shows, so a page given to this role opens instead of bouncing.
+                    setAccess(await fetchRoleAccess());
+                    if (!active) return;
+                    setUser(current);
+                }
+                setUnreachable(false);
+                setLoading(false);
+            } catch {
+                if (!active) return;
+                setUnreachable(true);
+                timer = setTimeout(() => check(Math.min(wait * 2, 15000)), wait);
+            }
+        };
+        check();
+        return () => { active = false; clearTimeout(timer); };
     }, []);
 
     // `access` is read before this, so everything below lands in one render with the navigation that follows.
@@ -38,7 +54,7 @@ export function AuthProvider({ children }) {
     const updateUser = (updated) => setUser(updated);
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, logout, updateUser }}>
+        <AuthContext.Provider value={{ user, loading, unreachable, login, logout, updateUser }}>
             {children}
         </AuthContext.Provider>
     );

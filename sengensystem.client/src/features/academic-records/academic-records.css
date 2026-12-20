@@ -67,6 +67,7 @@
 
 .arec-report {
   flex: 1 1 100%;
+  min-width: 0;
   font-size: 0.82rem;
   color: var(--text-2);
 }

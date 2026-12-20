@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
 import { useAuth } from '../auth/useAuth';
-import { listChecklists, updateDocumentStatus, sendReminders, getMyLink, claimRecord, exportChecklists } from './api';
+import { listChecklists, updateDocumentStatus, receiveAllDocuments, sendReminders, getMyLink, claimRecord, exportChecklists } from './api';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 import { confirmsHeavy } from '../settings/prefs';
@@ -175,6 +175,7 @@ function StaffBoard() {
     const [expanded, setExpanded] = useState(null); // registrationId
     const [alert, setAlert] = useState(null);
     const [remindBusy, setRemindBusy] = useState(false);
+    const [receivingId, setReceivingId] = useState(null);
     const [manageOpen, setManageOpen] = useState(false);
     const [importOpen, setImportOpen] = useState(false);
     const [exportBusy, setExportBusy] = useState(false);
@@ -219,6 +220,31 @@ function StaffBoard() {
         } catch (err) {
             setAlert({ kind: 'error', text: err.message });
             notifyError(err.message);
+        }
+    }
+
+    // FR-DOC-10: a complete folder handed in at once. Papers already recorded are left as they are.
+    async function receiveAll(row) {
+        const missing = row.documents.filter(d => d.status === 'NotSubmitted').map(d => d.label);
+        const ok = await confirmAction({
+            title: `Mark all papers of ${row.fullName} received?`,
+            message: `${missing.join(', ')} will be recorded as submitted (original), received today. `
+                + 'You can still change a paper or its date afterwards.',
+            confirmLabel: `Mark ${missing.length} received`
+        });
+        if (!ok) return;
+        setReceivingId(row.registrationId);
+        setAlert(null);
+        try {
+            const result = await receiveAllDocuments(row.registrationId);
+            notifySuccess(`${result.received} paper${result.received === 1 ? '' : 's'} of ${row.fullName} marked received `
+                + `(${result.submittedCount}/${result.totalCount}).`);
+            setReload(v => v + 1);
+        } catch (err) {
+            setAlert({ kind: 'error', text: err.message });
+            notifyError(err.message);
+        } finally {
+            setReceivingId(null);
         }
     }
 
@@ -495,13 +521,24 @@ function StaffBoard() {
                                                             ))}
                                                         </div>
                                                         {!row.isComplete && (
-                                                            <button
-                                                                className="btn doc-remind-one" type="button"
-                                                                disabled={remindBusy || !isOpen}
-                                                                onClick={e => { e.stopPropagation(); remind(row.registrationId); }}
-                                                            >
-                                                                Email this student a reminder
-                                                            </button>
+                                                            <div className="doc-row-actions">
+                                                                {row.registrationStatus !== 'Rejected' && (
+                                                                    <button
+                                                                        className="btn btn-primary" type="button"
+                                                                        disabled={receivingId === row.registrationId || !isOpen}
+                                                                        onClick={e => { e.stopPropagation(); receiveAll(row); }}
+                                                                    >
+                                                                        Mark all received
+                                                                    </button>
+                                                                )}
+                                                                <button
+                                                                    className="btn" type="button"
+                                                                    disabled={remindBusy || !isOpen}
+                                                                    onClick={e => { e.stopPropagation(); remind(row.registrationId); }}
+                                                                >
+                                                                    Email this student a reminder
+                                                                </button>
+                                                            </div>
                                                         )}
                                                     </div>
                                                 </div>

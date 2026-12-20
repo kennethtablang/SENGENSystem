@@ -74,6 +74,25 @@ export async function parseError(response) {
     };
 }
 
+/* fetch rejects only when no answer came at all. The browser's own words for that ("Failed to fetch")
+   tell a student on a weak signal nothing, and not whether what they sent went through. */
+async function reach(url, options) {
+    try {
+        return await fetch(url, options);
+    } catch (err) {
+        if (err?.name === 'AbortError') throw err; // cancelled by the page: see apiDownload
+        const error = new Error(navigator.onLine === false
+            ? 'You are offline. Connect to the internet, then try again.'
+            : options.method === 'GET'
+                ? 'Could not reach SEN-GEN. Check your connection, then try again.'
+                : 'Could not reach SEN-GEN. Check your connection. If you were saving something, check whether it was saved before you try again.');
+        error.status = 0;
+        error.reasons = [];
+        error.fieldErrors = {};
+        throw error;
+    }
+}
+
 /**
  * The one call every api module goes through.
  *
@@ -88,7 +107,7 @@ export async function parseError(response) {
 export async function apiFetch(url, { method = 'GET', body, auth = true, raw = false, headers, signal } = {}) {
     const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
 
-    const response = await fetch(url, {
+    const response = await reach(url, {
         method,
         signal,
         headers: {

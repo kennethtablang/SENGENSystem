@@ -168,8 +168,10 @@ If all five work, the system is live.
 
 ## Updating later
 
-1. **Back up the database** (Control Panel → MSSQL → Backup).
-2. Run `.\deploy\deploy-webdeploy.ps1`. That's all.
+1. **Give it a version number:** `.\deploy\new-version.ps1 patch` (or `minor`, or `major`), then run the
+   commands it prints. See [the maintenance plan](maintenanceplan.md), section 3.
+2. **Back up the database** (Control Panel → MSSQL → Backup).
+3. Run `.\deploy\deploy-webdeploy.ps1`. It ends by saying which version the site runs.
    Or, without Web Deploy: run `.\deploy\publish-smarterasp.ps1`, then in the File Manager upload
    and unzip `publish.zip` over the old files. (If a file is "in use", first upload an empty file
    named `app_offline.htm`, then unzip, then delete `app_offline.htm`.)

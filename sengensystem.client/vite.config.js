@@ -46,6 +46,13 @@ export default defineConfig({
         }
     },
     server: {
+        // CHANGELOG.md is outside this folder; the Help page shows it. Only that one file is let in.
+        fs: {
+            allow: [
+                fileURLToPath(new URL('.', import.meta.url)),
+                fileURLToPath(new URL('../CHANGELOG.md', import.meta.url))
+            ]
+        },
         proxy: {
             '^/api': {
                 target,

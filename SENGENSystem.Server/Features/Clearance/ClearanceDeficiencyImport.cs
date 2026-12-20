@@ -3,6 +3,7 @@ using System.Security.Claims;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using SENGENSystem.Server.Common;
 using SENGENSystem.Server.Common.Auditing;
 using SENGENSystem.Server.Common.Notifications;
 using SENGENSystem.Server.Common.Persistence;
@@ -42,7 +43,7 @@ namespace SENGENSystem.Server.Features.Clearance
             sheet.Cell(2, 2).Value = "Unpaid balance";
             sheet.Cell(2, 3).Value = "Remaining tuition for this term";
             sheet.Cell(2, 4).Value = 1500;
-            sheet.Cell(2, 5).Value = DateTime.Today.AddDays(7);
+            sheet.Cell(2, 5).Value = InstitutionClock.Today.AddDays(7).ToDateTime(TimeOnly.MinValue);
             sheet.Cell(2, 5).Style.DateFormat.Format = "yyyy-mm-dd";
             sheet.Cell(2, 6).Value = "Pay at the Cashier's window";
             var head = sheet.Range(1, 1, 1, Headers.Length);

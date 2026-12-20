@@ -85,6 +85,13 @@ namespace SENGENSystem.Server.Domain
         /// </summary>
         public bool AutoPreAuthorize { get; set; }
 
+        /// <summary>
+        /// Let the Registrar close a term: every approved subject with no result is recorded as Passed in one
+        /// step, and only the failures and drops are typed (FR-ENL-23). Off by default, so every result is
+        /// recorded by hand.
+        /// </summary>
+        public bool CloseTermEnabled { get; set; }
+
         // ---- Scheduling engine budgets (FR-SCHED-07) ----
 
         /// <summary>Wall-clock ceiling for one CSP generation run, in seconds (the engine's safety budget).</summary>

@@ -1156,6 +1156,58 @@ a.dash-tile {
   line-height: 1.5;
 }
 
+/* ---------- Your work today ---------- */
+
+.dash-work {
+  padding: 1rem 1.2rem;
+  margin-bottom: 1rem;
+}
+
+.dash-work h3 {
+  font-size: 0.95rem;
+  color: var(--sti-blue);
+  margin-bottom: 0.6rem;
+}
+
+.dash-work ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-work a {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  height: 100%;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text-2);
+  font-size: 0.85rem;
+  text-decoration: none;
+  transition: border-color 0.18s ease;
+}
+
+.dash-work a:hover {
+  border-color: var(--sti-blue);
+}
+
+.dash-work strong {
+  min-width: 1.6rem;
+  font-size: 1.15rem;
+  color: var(--sti-blue);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-work-none {
+  color: var(--text-3);
+  font-size: 0.85rem;
+}
+
 /* ---------- OJT and clearance row ---------- */
 
 .dash-subsystems {

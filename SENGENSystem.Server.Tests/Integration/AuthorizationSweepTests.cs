@@ -45,13 +45,18 @@ namespace SENGENSystem.Server.Tests.Integration
         {
             // Student number + surname → "is this a student?" is enumerable without a limit.
             var client = app.CreateClient();
-            var statuses = new List<HttpStatusCode>();
-            for (var i = 0; i < 35; i++)
-            {
-                var response = await client.PostAsJsonAsync("/api/registration/term-activation/lookup",
-                    new { studentNumber = $"0200{i:D7}", lastName = "NOBODY" });
-                statuses.Add(response.StatusCode);
-            }
+            async Task<HttpStatusCode> LookupAsync(int i) =>
+                (await client.PostAsJsonAsync("/api/registration/term-activation/lookup",
+                    new { studentNumber = $"0200{i:D7}", lastName = "NOBODY" })).StatusCode;
+
+            // Other tests fill in public forms from this same address, so part of this minute's allowance
+            // may be gone. Use up the rest and wait for the next minute's before counting.
+            while (await LookupAsync(0) != HttpStatusCode.TooManyRequests) { }
+            var until = DateTime.UtcNow.AddSeconds(75);
+            while (await LookupAsync(0) == HttpStatusCode.TooManyRequests && DateTime.UtcNow < until) await Task.Delay(250);
+
+            var statuses = new List<HttpStatusCode> { HttpStatusCode.NotFound }; // the one that got through above
+            for (var i = 1; i < 35; i++) statuses.Add(await LookupAsync(i));
 
             Assert.Contains(HttpStatusCode.TooManyRequests, statuses);
             Assert.True(statuses.TakeWhile(s => s != HttpStatusCode.TooManyRequests).Count() >= 30,

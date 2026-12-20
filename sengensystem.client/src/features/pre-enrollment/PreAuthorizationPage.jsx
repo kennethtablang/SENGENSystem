@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
     listPreAuthorizations, grantPreAuthorization, bulkGrantPreAuthorization, revokePreAuthorization
 } from './api';
@@ -45,7 +46,9 @@ function PreAuthorizationPage() {
     const [total, setTotal] = useState(0);
     const [counts, setCounts] = useState({ authorizedCount: 0, eligibleCount: 0 });
     const [loading, setLoading] = useState(true);
-    const [filter, setFilter] = useState('All');
+    // The dashboard links here with ?show=Eligible, the students ready to authorize.
+    const [searchParams] = useSearchParams();
+    const [filter, setFilter] = useState(() => (filters.includes(searchParams.get('show')) ? searchParams.get('show') : 'All'));
     const [search, setSearch] = useState('');
     const [appliedSearch, setAppliedSearch] = useState('');
     const [reload, setReload] = useState(0);

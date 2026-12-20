@@ -10,10 +10,13 @@ import { setAccess } from './nav';
 // registration), so a number appears without waiting for the next poll. Keyed to match `nav.js`
 // item.badge values: 'notifications' | 'approvals' | 'registrations' | 'termActivations' |
 // 'survey' | 'evaluations' | 'feedback'.
-const LIVE_AREAS = new Set(['notifications', 'enlistment', 'registration']);
+const LIVE_AREAS = ['notifications', 'enlistment', 'registration'];
 const EMPTY = {
     notifications: 0, approvals: 0, registrations: 0, termActivations: 0, survey: 0, evaluations: 0,
-    feedback: 0, ojt: 0, ojtReview: 0, clearanceRequests: 0, clearanceQueue: 0, fileBackups: 0
+    feedback: 0, ojt: 0, ojtReview: 0, clearanceRequests: 0, clearanceQueue: 0, fileBackups: 0,
+    // Shown on the dashboard's "Your work today" only.
+    readyToAuthorize: 0, studentNumbers: 0,
+    loaded: false
 };
 
 export function useNavBadges() {
@@ -35,7 +38,7 @@ export function useNavBadges() {
                 if (!response.ok) return;
                 const data = await response.json();
                 setAccess(data.roleAccess); // an admin may have changed this role's functions
-                if (active) setBadges(data);
+                if (active) setBadges({ ...data, loaded: true });
             } catch {
                 // Badges are best-effort; the pages surface real errors.
             }
@@ -44,9 +47,7 @@ export function useNavBadges() {
         const initial = setTimeout(load, 0);
         const timer = setInterval(load, bellRefreshMs());
         window.addEventListener(NOTIFICATIONS_CHANGED, load);
-        const unsubscribe = subscribeToReports(payload => {
-            if (!payload?.area || LIVE_AREAS.has(payload.area)) setTimeout(load, 600);
-        });
+        const unsubscribe = subscribeToReports(load, null, { areas: LIVE_AREAS });
 
         return () => {
             active = false;

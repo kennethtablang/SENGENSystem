@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -9,6 +9,7 @@ import FirstLoginPasswordChange from './features/auth/FirstLoginPasswordChange';
 import IdleSignOut from './features/auth/IdleSignOut';
 import AppLayout from './features/shell/AppLayout';
 import ComingSoon from './features/shell/ComingSoon';
+import { lazyPage } from './features/shell/lazyPage';
 import ConsentNotice from './features/legal/ConsentNotice';
 import { allNavItems, canSee, isTurnedOff, searchableItems } from './features/shell/nav';
 import { getPrefs } from './features/settings/prefs';
@@ -18,67 +19,67 @@ import './App.css';
    bundle, which had grown past 500 kB (FullCalendar, the report pages, the PSGC address data).
    The landing page, login, the forced first-login password change, and the shell stay eager so signing in never
    waits on a second request. The shell shows its own fallback while a page loads (AppLayout). */
-const RegisterPage = lazy(() => import('./features/auth/RegisterPage'));
-const ForgotPasswordPage = lazy(() => import('./features/auth/ForgotPasswordPage'));
-const ResetPasswordPage = lazy(() => import('./features/auth/ResetPasswordPage'));
-const ConfirmEmailPage = lazy(() => import('./features/auth/ConfirmEmailPage'));
-const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'));
-const ProfilePage = lazy(() => import('./features/profile/ProfilePage'));
-const GenerateSchedulePage = lazy(() => import('./features/scheduling/GenerateSchedulePage'));
-const ReviewSchedulePage = lazy(() => import('./features/scheduling/ReviewSchedulePage'));
-const ScheduleBoardPage = lazy(() => import('./features/scheduling/ScheduleBoardPage'));
-const SchedulePage = lazy(() => import('./features/scheduling/SchedulePage'));
-const AuditTrailPage = lazy(() => import('./features/audit/AuditTrailPage'));
-const SisRegistrationPage = lazy(() => import('./features/registration/SisRegistrationPage'));
-const TermActivationPage = lazy(() => import('./features/registration/TermActivationPage'));
-const RegistrationsPage = lazy(() => import('./features/registration/RegistrationsPage'));
-const MyRegistrationPage = lazy(() => import('./features/registration/MyRegistrationPage'));
-const TermActivationsPage = lazy(() => import('./features/registration/TermActivationsPage'));
-const TermActivationControlPage = lazy(() => import('./features/registration/TermActivationControlPage'));
-const AssignStudentNumberPage = lazy(() => import('./features/registration/AssignStudentNumberPage'));
-const TransfereeEvaluationPage = lazy(() => import('./features/evaluation/TransfereeEvaluationPage'));
-const AcademicRecordsPage = lazy(() => import('./features/academic-records/AcademicRecordsPage'));
-const OutboxPage = lazy(() => import('./features/outbox/OutboxPage'));
-const ProspectusPage = lazy(() => import('./features/evaluation/ProspectusPage'));
-const MySubjectsPage = lazy(() => import('./features/evaluation/MySubjectsPage'));
-const UserManagementPage = lazy(() => import('./features/users/UserManagementPage'));
-const ParametersPage = lazy(() => import('./features/parameters/ParametersPage'));
-const SchoolYearsPage = lazy(() => import('./features/academic/SchoolYearsPage'));
-const SemestersPage = lazy(() => import('./features/academic/SemestersPage'));
-const BuildingsRoomsPage = lazy(() => import('./features/academic/BuildingsRoomsPage'));
-const ClassSectionsPage = lazy(() => import('./features/academic/ClassSectionsPage'));
-const SubjectsCurriculumPage = lazy(() => import('./features/curriculum/SubjectsCurriculumPage'));
-const FacultyLoadPage = lazy(() => import('./features/faculty/FacultyLoadPage'));
-const PublishingPage = lazy(() => import('./features/publishing/PublishingPage'));
-const DocumentsPage = lazy(() => import('./features/documents/DocumentsPage'));
-const PreAuthorizationPage = lazy(() => import('./features/pre-enrollment/PreAuthorizationPage'));
-const PreEnrollmentPage = lazy(() => import('./features/pre-enrollment/PreEnrollmentPage'));
-const EnlistmentPage = lazy(() => import('./features/enlistment/EnlistmentPage'));
-const ApprovalsPage = lazy(() => import('./features/enlistment/ApprovalsPage'));
-const ReportsPage = lazy(() => import('./features/reports/ReportsPage'));
-const FacultyLoadReportsPage = lazy(() => import('./features/reports/FacultyLoadReportsPage'));
-const RoomUtilizationPage = lazy(() => import('./features/analytics/RoomUtilizationPage'));
-const NotificationsPage = lazy(() => import('./features/notifications/NotificationsPage'));
-const SurveyPage = lazy(() => import('./features/survey/SurveyPage'));
-const SurveyAdminPage = lazy(() => import('./features/survey/SurveyAdminPage'));
-const SurveyRecipientsPage = lazy(() => import('./features/survey/SurveyRecipientsPage'));
-const SettingsPage = lazy(() => import('./features/settings/SettingsPage'));
-const HelpPage = lazy(() => import('./features/help/HelpPage'));
-const FeedbackPage = lazy(() => import('./features/feedback/FeedbackPage'));
-const FeedbackAdminPage = lazy(() => import('./features/feedback/FeedbackAdminPage'));
-const MyOjtPage = lazy(() => import('./features/ojt/MyOjtPage'));
-const OjtMonitoringPage = lazy(() => import('./features/ojt/OjtMonitoringPage'));
-const OjtSetupPage = lazy(() => import('./features/ojt/OjtSetupPage'));
-const RoleAccessPage = lazy(() => import('./features/roleAccess/RoleAccessPage'));
-const FileBackupsPage = lazy(() => import('./features/fileBackups/FileBackupsPage'));
-const MyClearancePage = lazy(() => import('./features/clearance/MyClearancePage'));
-const ClearanceRequestsPage = lazy(() => import('./features/clearance/ClearanceRequestsPage'));
-const SigningQueuePage = lazy(() => import('./features/clearance/SigningQueuePage'));
-const ClearanceOverviewPage = lazy(() => import('./features/clearance/ClearanceOverviewPage'));
-const ClearanceSetupPage = lazy(() => import('./features/clearance/ClearanceSetupPage'));
-const StudentAppPage = lazy(() => import('./features/student-app/StudentAppPage'));
-const GetAppPage = lazy(() => import('./features/student-app/StudentAppPage').then(m => ({ default: m.GetAppPage })));
-const VerifyClearancePage = lazy(() => import('./features/clearance/VerifyClearancePage'));
+const RegisterPage = lazyPage(() => import('./features/auth/RegisterPage'));
+const ForgotPasswordPage = lazyPage(() => import('./features/auth/ForgotPasswordPage'));
+const ResetPasswordPage = lazyPage(() => import('./features/auth/ResetPasswordPage'));
+const ConfirmEmailPage = lazyPage(() => import('./features/auth/ConfirmEmailPage'));
+const DashboardPage = lazyPage(() => import('./features/dashboard/DashboardPage'));
+const ProfilePage = lazyPage(() => import('./features/profile/ProfilePage'));
+const GenerateSchedulePage = lazyPage(() => import('./features/scheduling/GenerateSchedulePage'));
+const ReviewSchedulePage = lazyPage(() => import('./features/scheduling/ReviewSchedulePage'));
+const ScheduleBoardPage = lazyPage(() => import('./features/scheduling/ScheduleBoardPage'));
+const SchedulePage = lazyPage(() => import('./features/scheduling/SchedulePage'));
+const AuditTrailPage = lazyPage(() => import('./features/audit/AuditTrailPage'));
+const SisRegistrationPage = lazyPage(() => import('./features/registration/SisRegistrationPage'));
+const TermActivationPage = lazyPage(() => import('./features/registration/TermActivationPage'));
+const RegistrationsPage = lazyPage(() => import('./features/registration/RegistrationsPage'));
+const MyRegistrationPage = lazyPage(() => import('./features/registration/MyRegistrationPage'));
+const TermActivationsPage = lazyPage(() => import('./features/registration/TermActivationsPage'));
+const TermActivationControlPage = lazyPage(() => import('./features/registration/TermActivationControlPage'));
+const AssignStudentNumberPage = lazyPage(() => import('./features/registration/AssignStudentNumberPage'));
+const TransfereeEvaluationPage = lazyPage(() => import('./features/evaluation/TransfereeEvaluationPage'));
+const AcademicRecordsPage = lazyPage(() => import('./features/academic-records/AcademicRecordsPage'));
+const OutboxPage = lazyPage(() => import('./features/outbox/OutboxPage'));
+const ProspectusPage = lazyPage(() => import('./features/evaluation/ProspectusPage'));
+const MySubjectsPage = lazyPage(() => import('./features/evaluation/MySubjectsPage'));
+const UserManagementPage = lazyPage(() => import('./features/users/UserManagementPage'));
+const ParametersPage = lazyPage(() => import('./features/parameters/ParametersPage'));
+const SchoolYearsPage = lazyPage(() => import('./features/academic/SchoolYearsPage'));
+const SemestersPage = lazyPage(() => import('./features/academic/SemestersPage'));
+const BuildingsRoomsPage = lazyPage(() => import('./features/academic/BuildingsRoomsPage'));
+const ClassSectionsPage = lazyPage(() => import('./features/academic/ClassSectionsPage'));
+const SubjectsCurriculumPage = lazyPage(() => import('./features/curriculum/SubjectsCurriculumPage'));
+const FacultyLoadPage = lazyPage(() => import('./features/faculty/FacultyLoadPage'));
+const PublishingPage = lazyPage(() => import('./features/publishing/PublishingPage'));
+const DocumentsPage = lazyPage(() => import('./features/documents/DocumentsPage'));
+const PreAuthorizationPage = lazyPage(() => import('./features/pre-enrollment/PreAuthorizationPage'));
+const PreEnrollmentPage = lazyPage(() => import('./features/pre-enrollment/PreEnrollmentPage'));
+const EnlistmentPage = lazyPage(() => import('./features/enlistment/EnlistmentPage'));
+const ApprovalsPage = lazyPage(() => import('./features/enlistment/ApprovalsPage'));
+const ReportsPage = lazyPage(() => import('./features/reports/ReportsPage'));
+const FacultyLoadReportsPage = lazyPage(() => import('./features/reports/FacultyLoadReportsPage'));
+const RoomUtilizationPage = lazyPage(() => import('./features/analytics/RoomUtilizationPage'));
+const NotificationsPage = lazyPage(() => import('./features/notifications/NotificationsPage'));
+const SurveyPage = lazyPage(() => import('./features/survey/SurveyPage'));
+const SurveyAdminPage = lazyPage(() => import('./features/survey/SurveyAdminPage'));
+const SurveyRecipientsPage = lazyPage(() => import('./features/survey/SurveyRecipientsPage'));
+const SettingsPage = lazyPage(() => import('./features/settings/SettingsPage'));
+const HelpPage = lazyPage(() => import('./features/help/HelpPage'));
+const FeedbackPage = lazyPage(() => import('./features/feedback/FeedbackPage'));
+const FeedbackAdminPage = lazyPage(() => import('./features/feedback/FeedbackAdminPage'));
+const MyOjtPage = lazyPage(() => import('./features/ojt/MyOjtPage'));
+const OjtMonitoringPage = lazyPage(() => import('./features/ojt/OjtMonitoringPage'));
+const OjtSetupPage = lazyPage(() => import('./features/ojt/OjtSetupPage'));
+const RoleAccessPage = lazyPage(() => import('./features/roleAccess/RoleAccessPage'));
+const FileBackupsPage = lazyPage(() => import('./features/fileBackups/FileBackupsPage'));
+const MyClearancePage = lazyPage(() => import('./features/clearance/MyClearancePage'));
+const ClearanceRequestsPage = lazyPage(() => import('./features/clearance/ClearanceRequestsPage'));
+const SigningQueuePage = lazyPage(() => import('./features/clearance/SigningQueuePage'));
+const ClearanceOverviewPage = lazyPage(() => import('./features/clearance/ClearanceOverviewPage'));
+const ClearanceSetupPage = lazyPage(() => import('./features/clearance/ClearanceSetupPage'));
+const StudentAppPage = lazyPage(() => import('./features/student-app/StudentAppPage'));
+const GetAppPage = lazyPage(() => import('./features/student-app/StudentAppPage').then(m => ({ default: m.GetAppPage })));
+const VerifyClearancePage = lazyPage(() => import('./features/clearance/VerifyClearancePage'));
 
 // Routes with a real page; everything else in the nav falls back to ComingSoon.
 const builtRoutes = new Set([
@@ -94,10 +95,20 @@ const builtRoutes = new Set([
     '/student-app', '/clearance', '/clearance/requests', '/clearance/queue', '/clearance/overview', '/clearance/setup'
 ]);
 
+/* Shown while the session is being checked on start. */
+function StartingUp() {
+    const { unreachable } = useAuth();
+    return (
+        <p className="route-loading" role="status">
+            {unreachable ? 'Could not reach SEN-GEN. Check your connection. Trying again…' : 'Loading…'}
+        </p>
+    );
+}
+
 function RequireAuth({ children }) {
     const { user, loading, logout } = useAuth();
     const { pathname } = useLocation();
-    if (loading) return <p style={{ padding: '2rem' }}>Loading…</p>;
+    if (loading) return <StartingUp />;
     // "/" is two pages: the dashboard when signed in, the student landing page when not. Every
     // other protected path still sends a signed-out visitor straight to the sign-in form.
     if (!user) return pathname === '/' ? <LandingPage /> : <Navigate to="/login" replace />;
@@ -132,7 +143,7 @@ function RequireNavAccess({ path, children }) {
 
 function RedirectIfAuthed({ children }) {
     const { user, loading } = useAuth();
-    if (loading) return <p style={{ padding: '2rem' }}>Loading…</p>;
+    if (loading) return <StartingUp />;
     return user ? <Navigate to={landingFor(user)} replace /> : children;
 }
 

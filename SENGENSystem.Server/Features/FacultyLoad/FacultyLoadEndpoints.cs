@@ -23,6 +23,7 @@ namespace SENGENSystem.Server.Features.FacultyLoad
             group.MapGet("", ListAsync);
             group.MapGet("/{facultyProfileId:guid}/subjects", GetSubjectsAsync);
             group.MapPut("/{facultyProfileId:guid}", SaveAsync);
+            group.MapCopyFacultyLoad();
             return app;
         }
 
@@ -121,10 +122,7 @@ namespace SENGENSystem.Server.Features.FacultyLoad
             var assignedUnits = 0;
             foreach (var c in classSections)
             {
-                var offered = c.CurriculumId is { } curriculumId
-                    ? subjects.Where(s => s.CurriculumId == curriculumId && s.YearLevel == c.YearLevel)
-                    : subjects.Where(s => !s.IsArchived && s.ProgramCode == c.ProgramCode && s.YearLevel == c.YearLevel);
-                foreach (var s in offered)
+                foreach (var s in Offered(c, subjects))
                 {
                     holders.TryGetValue((s.Id, c.Id), out var holder);
                     var isMine = holder.FacultyProfileId == facultyProfileId && holder.FacultyProfileId != Guid.Empty;
@@ -236,7 +234,13 @@ namespace SENGENSystem.Server.Features.FacultyLoad
                 faculty.MaxLoadUnits, totalUnits, desired.Count));
         }
 
-        private static async Task<Semester?> ResolveSemesterAsync(Guid? semesterId, AppDbContext db, CancellationToken ct) =>
+        /// <summary>The subjects a class section takes: its own curriculum's for its year, or the program's when it has none.</summary>
+        internal static IEnumerable<Subject> Offered(ClassSection section, IEnumerable<Subject> subjects) =>
+            section.CurriculumId is { } curriculumId
+                ? subjects.Where(s => s.CurriculumId == curriculumId && s.YearLevel == section.YearLevel)
+                : subjects.Where(s => !s.IsArchived && s.ProgramCode == section.ProgramCode && s.YearLevel == section.YearLevel);
+
+        internal static async Task<Semester?> ResolveSemesterAsync(Guid? semesterId, AppDbContext db, CancellationToken ct) =>
             semesterId is { } id
                 ? await db.Semesters.FirstOrDefaultAsync(s => s.Id == id, ct)
                 : await db.Semesters.FirstOrDefaultAsync(s => s.IsActive, ct)

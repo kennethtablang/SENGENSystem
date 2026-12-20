@@ -38,7 +38,9 @@ using SENGENSystem.Server.Features.Enlistment.MyEnlistment;
 using SENGENSystem.Server.Features.Enlistment.RequestSlot;
 using SENGENSystem.Server.Features.FacultyLoad;
 using SENGENSystem.Server.Features.FacultyLoad.Preferences;
+using SENGENSystem.Server.Common;
 using SENGENSystem.Server.Features.StudentApp;
+using SENGENSystem.Server.Features.SystemInfo;
 using SENGENSystem.Server.Features.Navigation;
 using SENGENSystem.Server.Features.Notifications;
 using SENGENSystem.Server.Features.Notifications.Outbox;
@@ -123,6 +125,11 @@ namespace SENGENSystem.Server
             // above that threshold this must be changed to a purchased license type.
             QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
+            // Sizing a column measures its text, and by default the first workbook reads every font
+            // installed on the server to do it: 30 seconds with 500 fonts, again after each restart.
+            // Carlito comes with ClosedXML and is as wide as Calibri, the font the workbooks use.
+            Common.Formatting.WorkbookFonts.UseBundledOnly();
+
             var builder = WebApplication.CreateBuilder(args);
 
             builder.Services.AddControllers();
@@ -166,6 +173,15 @@ namespace SENGENSystem.Server
 
             builder.Services.AddDbContext<AppDbContext>(options =>
                 options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+            // Lists travel as JSON, often over a student's mobile data. Static files are already compressed
+            // at publish (MapStaticAssets), and what is already compressed is left alone. Safe over HTTPS
+            // here: the session is a header, not a cookie another site could make the browser send.
+            builder.Services.AddResponseCompression(options =>
+            {
+                options.EnableForHttps = true;
+                options.MimeTypes = ["application/json", "application/problem+json"];
+            });
 
             builder.Services.AddHttpContextAccessor();
             builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
@@ -300,6 +316,18 @@ namespace SENGENSystem.Server
                 var ex = feature?.Error;
                 var traceId = context.TraceIdentifier;
 
+                // Not a fault of the server: a value that is missing or unreadable, or an upload over
+                // the limit. It carries its own status, and calling it a 500 sends staff looking for a bug.
+                if (ex is BadHttpRequestException bad)
+                {
+                    context.Response.StatusCode = bad.StatusCode;
+                    var reason = bad.StatusCode == StatusCodes.Status413PayloadTooLarge
+                        ? "The file is too large to upload."
+                        : "The request is missing something or could not be read. Check the form and try again.";
+                    await context.Response.WriteAsJsonAsync(new { title = reason, status = bad.StatusCode, reference = traceId, message = reason });
+                    return;
+                }
+
                 var logger = context.RequestServices
                     .GetRequiredService<ILoggerFactory>()
                     .CreateLogger("UnhandledException");
@@ -323,6 +351,7 @@ namespace SENGENSystem.Server
                 });
             }));
 
+            app.UseResponseCompression();
             app.UseDefaultFiles();
             app.MapStaticAssets();
 
@@ -372,6 +401,7 @@ namespace SENGENSystem.Server
             app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false })
                 .AllowAnonymous();
             app.MapHealthChecks("/health").AllowAnonymous();
+            app.MapVersion();
 
             // Feature slices (Vertical Slice Architecture)
             app.MapRegister();
@@ -408,10 +438,12 @@ namespace SENGENSystem.Server
             app.MapRequestTermActivation();
             app.MapListTermActivations();
             app.MapValidateTermActivation();
+            app.MapBulkApproveTermActivations();
             app.MapTermActivationControl();
             app.MapListRegistrations();
             app.MapGetRegistration();
             app.MapUpdateRegistration();
+            app.MapBulkConfirm();
             app.MapMyRegistration();
             app.MapLinkAccount();
             // Admission Officer records the external student number against a registration (FR-SIS)
@@ -530,6 +562,7 @@ namespace SENGENSystem.Server
 
             app.MapFallbackToFile("/index.html");
 
+            app.Logger.LogInformation("SEN-GEN {Version} (build {Build})", AppVersion.Number, AppVersion.Build ?? "unknown");
             await app.RunAsync();
         }
     }

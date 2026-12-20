@@ -33,6 +33,19 @@
   color: var(--text-3);
 }
 
+/* ---------- Copy last year's load ---------- */
+
+.fl-copy {
+  display: grid;
+  gap: 0.8rem;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.fl-copy section {
+  overflow-x: auto;
+}
+
 /* ---------- Faculty table ---------- */
 
 .fl-table-wrap {

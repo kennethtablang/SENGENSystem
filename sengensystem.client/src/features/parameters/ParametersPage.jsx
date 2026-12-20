@@ -291,6 +291,19 @@ function EnrollmentRulesCard({ data, onChanged }) {
                         program with no curriculum. Requests already waiting stay in the queue.
                     </p>
                 </div>
+                <div>
+                    <label className="param-switch">
+                        <input type="checkbox" checked={data.closeTermEnabled} disabled={saving}
+                            onChange={e => setAutomation({ closeTermEnabled: e.target.checked },
+                                e.target.checked ? 'The Registrar can now close a term.' : 'Every result is recorded by hand again.')} />
+                        <span>Let the Registrar close a term</span>
+                    </label>
+                    <p className="param-hint">
+                        Closing a term records every approved subject with no result as Passed, so only the
+                        failures and drops are typed. While this is off, every result is recorded by hand or by
+                        Excel import.
+                    </p>
+                </div>
             </div>
 
             <form className="param-grid-form" onSubmit={saveNumbers} noValidate>
@@ -761,7 +774,7 @@ export default function ParametersPage() {
             <SeatCapCard key={data.sectionCapacity.cap} data={data.sectionCapacity} onChanged={refresh} />
 
             <EnrollmentRulesCard
-                key={`enroll-${data.enrollment.enlistmentOpen}-${data.enrollment.maxEnlistmentUnitsPerStudent}-${data.enrollment.minSectionEnrollment}-${data.enrollment.autoApproveSeats}-${data.enrollment.autoPreAuthorize}`}
+                key={`enroll-${data.enrollment.enlistmentOpen}-${data.enrollment.maxEnlistmentUnitsPerStudent}-${data.enrollment.minSectionEnrollment}-${data.enrollment.autoApproveSeats}-${data.enrollment.autoPreAuthorize}-${data.enrollment.closeTermEnabled}`}
                 data={data.enrollment} onChanged={refresh} />
 
             <EngineBudgetsCard

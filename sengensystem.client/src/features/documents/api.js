@@ -17,6 +17,11 @@ export function listChecklists({ completion, ...page } = {}) {
 
 /* Records a paper's status and/or the date it was received ("yyyy-MM-dd"). Pass a null status to
    change only the date; omit the date and the server records today when a paper is first received. */
+/** A complete folder: every paper still missing is recorded as received today. */
+export function receiveAllDocuments(registrationId) {
+    return apiFetch(`/api/documents/registrations/${registrationId}/receive-all`, { method: 'POST' });
+}
+
 export function updateDocumentStatus(documentId, status, submittedOn) {
     const body = {};
     if (status) body.status = status;

@@ -1,6 +1,6 @@
 name: CI
 
-# Runs on every push and pull request to the default branch. The point is narrow and worth stating:
+# Runs on every push and pull request to master and the version branches. The point is narrow and worth stating:
 # this repository has no type-checking on the client (Vite/rolldown transpiles without checking), so
 # `npm run build` passing means very little on its own — `eslint` is the real safety net for the
 # JavaScript, and `dotnet test` is the real one for the server. Both must run, and both must fail
@@ -8,9 +8,9 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [master, 'version-*']
   pull_request:
-    branches: [master]
+    branches: [master, 'version-*']
   # Lets a run be triggered by hand from the Actions tab without pushing anything.
   workflow_dispatch:
 
