@@ -78,7 +78,7 @@ function PreAuthorizationPage() {
                 setTotal(data.total);
                 // Counted server-side across the whole queue, independent of the chip, so the
                 // summary stays a statement about the term rather than about the current view.
-                setCounts({ authorizedCount: data.authorizedCount, eligibleCount: data.eligibleCount });
+                setCounts({ authorizedCount: data.authorizedCount, eligibleCount: data.eligibleCount, automatic: data.automatic });
             } catch (err) {
                 if (active) setAlert({ kind: 'error', text: err.message });
             } finally {
@@ -355,6 +355,7 @@ function PreAuthorizationPage() {
                                                     {state === 'Eligible' ? 'Ready to authorize' : 'Blocked'}
                                                 </span>
                                             )}
+                                            {row.wasRevoked && <div className="reg-when">Revoked earlier</div>}
                                             {!row.isPreAuthorized && missingRequired(row).length > 0 && (
                                                 <div className="reg-when reg-wrap">
                                                     Waiting on {missingRequired(row).join(', ')}
@@ -388,6 +389,7 @@ function PreAuthorizationPage() {
 
             <p style={{ marginTop: '0.9rem', fontSize: '0.8rem', color: 'var(--text-3)' }}>
                 {counts.authorizedCount} authorized · {counts.eligibleCount} ready to authorize.
+                {counts.automatic && ' Students are cleared automatically once the SIS is confirmed and the required papers are on file. One whose clearance was revoked waits for you.'}
             </p>
         </div>
     );

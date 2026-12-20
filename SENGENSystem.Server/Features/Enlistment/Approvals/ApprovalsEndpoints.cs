@@ -231,7 +231,7 @@ namespace SENGENSystem.Server.Features.Enlistment.Approvals
                 return Results.NotFound(new { message = "Request not found." });
             }
 
-            var outcome = await TryApproveAsync(request, principal, db, audit, notifier, cancellationToken);
+            var outcome = await TryApproveAsync(request, CurrentUserId(principal), db, audit, notifier, cancellationToken);
             if (!outcome.Approved)
             {
                 return Results.Conflict(new { message = outcome.Reason });
@@ -331,7 +331,7 @@ namespace SENGENSystem.Server.Features.Enlistment.Approvals
                     continue;
                 }
 
-                var outcome = await TryApproveAsync(request, principal, db, audit, notifier, cancellationToken);
+                var outcome = await TryApproveAsync(request, CurrentUserId(principal), db, audit, notifier, cancellationToken);
                 outcomes.Add(new BulkApprovalOutcomeDto(
                     request.Id,
                     request.StudentRegistration.StudentNumber,
@@ -395,9 +395,10 @@ namespace SENGENSystem.Server.Features.Enlistment.Approvals
         /// one. Returns the reason instead of throwing when the request cannot be approved; the
         /// caller sends the email.
         /// </summary>
-        private static async Task<(bool Approved, string? Reason)> TryApproveAsync(
+        /// <param name="decidedBy">The Registrar; null when the system approves a request that passed every check.</param>
+        internal static async Task<(bool Approved, string? Reason)> TryApproveAsync(
             SlotRequest request,
-            ClaimsPrincipal principal,
+            Guid? decidedBy,
             AppDbContext db,
             AuditLog audit,
             Notifier notifier,
@@ -478,9 +479,9 @@ namespace SENGENSystem.Server.Features.Enlistment.Approvals
 
             request.Status = SlotRequestStatus.Approved;
             request.DecidedAtUtc = DateTime.UtcNow;
-            request.DecidedByUserId = CurrentUserId(principal);
+            request.DecidedByUserId = decidedBy;
             audit.Record(AuditAction.SlotApproved,
-                $"Approved {request.StudentRegistration!.StudentNumber}'s seat in " +
+                $"{(decidedBy is null ? "Automatically approved" : "Approved")} {request.StudentRegistration!.StudentNumber}'s seat in " +
                 $"{section.Subject?.Code} ({section.SectionCode}).",
                 "SlotRequest", request.Id.ToString());
             // Bell notice (linked accounts only) commits with the approval; email follows later.

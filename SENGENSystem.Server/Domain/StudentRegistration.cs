@@ -71,7 +71,14 @@ namespace SENGENSystem.Server.Domain
 
         public DateTime? PreAuthorizedAtUtc { get; set; }
 
+        /// <summary>Null when the system cleared the student (<see cref="SystemSettings.AutoPreAuthorize"/>).</summary>
         public Guid? PreAuthorizedByUserId { get; set; }
+
+        /// <summary>
+        /// When staff took the clearance back. While set, the system never clears the student again by
+        /// itself; only a person can, which empties it.
+        /// </summary>
+        public DateTime? PreAuthorizationRevokedAtUtc { get; set; }
 
         // ---- Identity (SIS items 3–8, 14) ----
         public string LastName { get; set; } = string.Empty;

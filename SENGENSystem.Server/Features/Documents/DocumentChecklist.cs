@@ -213,6 +213,10 @@ namespace SENGENSystem.Server.Features.Documents
         public bool GatesAuthorization(string code) =>
             _byCode.TryGetValue(code, out var e) && e.IsRequiredForAuthorization;
 
+        /// <summary>Every paper this student must have on file before they can be pre-authorized.</summary>
+        public IEnumerable<string> GatingCodesFor(StudentType studentType, ProgramTrack program) =>
+            _byCode.Values.Where(e => e.IsRequiredForAuthorization && AppliesTo(e.Code, studentType, program)).Select(e => e.Code);
+
         /// <summary>
         /// Whether a Certificate of Grades stands in for this paper. Such a requirement offers
         /// that status instead of "Xerox copy" — the two are never both on offer.

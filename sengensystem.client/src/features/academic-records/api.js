@@ -28,6 +28,16 @@ export function saveAcademicRecord(registrationId, { semesterId, items }) {
     });
 }
 
+/** What closing a term would record, before it is done. Defaults to the active term. */
+export function previewCloseTerm(semesterId) {
+    return apiFetch(`/api/academic-records/close-term${semesterId ? `?semesterId=${semesterId}` : ''}`);
+}
+
+/** Records every approved subject of the term that has no result yet as Passed. */
+export function closeTerm(semesterId) {
+    return apiFetch('/api/academic-records/close-term', { method: 'POST', body: { semesterId } });
+}
+
 /** Bulk backfill from .xlsx. A row already on file is updated, not rejected. */
 export function importAcademicRecords(file) {
     const form = new FormData();

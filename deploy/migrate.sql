@@ -10,9 +10,17 @@
          This script has no USE statement, so it runs against whatever database is selected.
       3. Open this file and press Execute (F5). It takes under a minute.
 
-    SAFE TO RE-RUN. Each migration checks __EFMigrationsHistory and is skipped if it is already
-    applied, and each one runs in its own transaction. Running it after the app has migrated
-    itself does nothing.
+    THE RESULT GRID says whether it finished. If it says NOT FINISHED, read the first red message in
+    the Messages tab.
+
+    SAFE TO RE-RUN. Migrations already applied are skipped, so running it after the app has migrated
+    itself does nothing. Each migration runs in its own transaction. If one fails it is rolled back,
+    the rest are skipped, and the next run carries on from there.
+
+    IT CHECKS THE DATABASE FIRST, and stops without changing anything if it is a system database,
+    belongs to another application, or has SEN-GEN tables with no record of how they got there.
+    A __EFMigrationsHistory table with the wrong columns ("Invalid column name 'MigrationId'") in a
+    database with no SEN-GEN tables is renamed, not deleted, and a correct one is created.
 
     WHAT IT DOES NOT DO: it creates the tables only. The Super Admin and School Admin accounts,
     the system-parameters row and the STI programs are created by the app on its first start,
@@ -22,28 +30,83 @@
     comment at the top of deploy\make-migrate-sql.ps1 for why.
 */
 
+SET NOEXEC OFF;   -- in case an earlier run in this window stopped partway
+GO
 -- Filtered indexes in this schema require QUOTED_IDENTIFIER ON. SSMS sets both by default;
 -- they are stated here so the script also runs from tools that don't.
 SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
+SET XACT_ABORT ON;   -- an error rolls its migration back
+SET NOCOUNT ON;
 GO
-IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
+
+-- CHECK THE DATABASE
+DECLARE @Db nvarchar(128) = DB_NAME(), @Message nvarchar(2000), @Found nvarchar(1000);
+DECLARE @HasHistory bit = CASE WHEN OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL THEN 0 ELSE 1 END;
+DECLARE @Usable bit = CASE WHEN COL_LENGTH(N'[__EFMigrationsHistory]', N'MigrationId') IS NULL
+                             OR COL_LENGTH(N'[__EFMigrationsHistory]', N'ProductVersion') IS NULL THEN 0 ELSE 1 END;
+DECLARE @Rows int = 0, @Ours int = 0;
+
+IF DB_ID() <= 4
 BEGIN
+    SET @Message = N'"' + @Db + N'" is a system database. Pick the SEN-GEN database in the toolbar dropdown and run this again. Nothing was changed.';
+    THROW 50000, @Message, 1;
+END;
+
+IF @Usable = 1
+    EXEC sp_executesql N'SELECT @Rows = COUNT(*), @Ours = COUNT(CASE WHEN [MigrationId] = N''20260714061629_InitialCreate'' THEN 1 END) FROM [__EFMigrationsHistory]',
+        N'@Rows int OUTPUT, @Ours int OUTPUT', @Rows OUTPUT, @Ours OUTPUT;
+
+IF @Rows > 0 AND @Ours = 0
+BEGIN
+    SET @Message = N'"' + @Db + N'" belongs to another application. Pick the SEN-GEN database in the toolbar dropdown and run this again. Nothing was changed.';
+    THROW 50000, @Message, 1;
+END;
+
+IF @Ours = 0
+BEGIN
+    SELECT @Found = LEFT(STRING_AGG(CAST(name AS nvarchar(max)), N', '), 1000)
+    FROM sys.tables
+    WHERE schema_id = SCHEMA_ID()
+      AND name IN (N'AdmissionRequirementPrograms', N'AdmissionRequirements', N'AuditEntries', N'Buildings', N'ClassSections', N'ClearanceCertificates', N'ClearanceItems', N'ClearanceNoteTemplates', N'ClearanceOffices', N'ClearanceOverrides', N'ClearancePeriods', N'Clearances', N'ClearanceSignatories', N'ClearanceTypeOffices', N'ClearanceTypes', N'Curricula', N'CurriculumSchoolYears', N'Deficiencies', N'DtrLogEntries', N'DtrPunches', N'DutyDays', N'FacultyLoadAssignments', N'FacultyProfiles', N'FacultyTimePreferences', N'FeedbackReports', N'FeedbackScreenshots', N'FileBackupItems', N'FileBackups', N'HostEstablishments', N'JournalImages', N'Notifications', N'OjtCoordinators', N'OjtDocuments', N'OjtDutyHours', N'OjtPaperDetails', N'OjtPlacements', N'OjtRequirements', N'OjtTemplates', N'OutboxEmails', N'PromissoryNotes', N'RegistrationDocuments', N'ResumeItems', N'ResumeProfiles', N'RoleFunctionRules', N'Rooms', N'ScheduleAssignments', N'SchoolYears', N'Sections', N'Semesters', N'SigningRequests', N'SlotRequests', N'StoredFiles', N'StudentOjts', N'StudentRegistrations', N'StudentSubjectRecords', N'SubjectPrerequisites', N'Subjects', N'SurveyCampaigns', N'SurveyInvitations', N'SurveyResponses', N'SystemSettings', N'TermActivations', N'TimeSlots', N'TransfereeEvaluationItems', N'TransfereeEvaluations', N'UserAvatars', N'Users');
+    IF @Found IS NOT NULL
+    BEGIN
+        SET @Message = N'"' + @Db + N'" already has tables that SEN-GEN creates, but no record of which updates made them: ' + @Found
+            + N'. Use an empty database, or find out where these came from first. Nothing was changed.';
+        THROW 50000, @Message, 1;
+    END;
+END;
+
+IF @HasHistory = 1 AND @Usable = 0
+BEGIN
+    DECLARE @Suffix nvarchar(30) = N'_old_' + FORMAT(SYSUTCDATETIME(), 'yyyyMMddHHmmss');
+    DECLARE @Table nvarchar(300) = QUOTENAME(SCHEMA_NAME()) + N'.[__EFMigrationsHistory]';
+    DECLARE @Key nvarchar(300) = QUOTENAME(SCHEMA_NAME()) + N'.[PK___EFMigrationsHistory]';
+    DECLARE @NewTable sysname = N'__EFMigrationsHistory' + @Suffix, @NewKey sysname = N'PK___EFMigrationsHistory' + @Suffix;
+    BEGIN TRANSACTION;
+    IF OBJECT_ID(@Key) IS NOT NULL EXEC sp_rename @Key, @NewKey, N'OBJECT';
+    EXEC sp_rename @Table, @NewTable;
+    COMMIT;
+    PRINT N'Renamed a __EFMigrationsHistory table with the wrong columns to ' + @NewTable + N'.';
+END;
+
+IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
     CREATE TABLE [__EFMigrationsHistory] (
         [MigrationId] nvarchar(150) NOT NULL,
         [ProductVersion] nvarchar(32) NOT NULL,
         CONSTRAINT [PK___EFMigrationsHistory] PRIMARY KEY ([MigrationId])
     );
-END;
 GO
-
-BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714061629_InitialCreate'
-)
+IF @@ERROR <> 0 SET NOEXEC ON;
+GO
+-- 20260714061629_InitialCreate
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260714061629_InitialCreate';
+IF @Run = 1
 BEGIN
-    EXEC(N'    CREATE TABLE [Users] (
+BEGIN TRANSACTION;
+EXEC(N'    CREATE TABLE [Users] (
         [Id] uniqueidentifier NOT NULL,
         [FirstName] nvarchar(100) NOT NULL,
         [LastName] nvarchar(100) NOT NULL,
@@ -55,35 +118,24 @@ BEGIN
         [CreatedAtUtc] datetime2 NOT NULL,
         CONSTRAINT [PK_Users] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714061629_InitialCreate'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_Users_Email] ON [Users] ([Email]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714061629_InitialCreate'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE UNIQUE INDEX [IX_Users_Email] ON [Users] ([Email]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260714061629_InitialCreate'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260714061629_InitialCreate';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
-BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714065606_AddScheduling'
-)
+-- 20260714065606_AddScheduling
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260714065606_AddScheduling';
+IF @Run = 1
 BEGIN
-    EXEC(N'    CREATE TABLE [FacultyProfiles] (
+BEGIN TRANSACTION;
+EXEC(N'    CREATE TABLE [FacultyProfiles] (
         [Id] uniqueidentifier NOT NULL,
         [UserId] uniqueidentifier NOT NULL,
         [ProgramCode] nvarchar(20) NOT NULL,
@@ -91,28 +143,14 @@ BEGIN
         CONSTRAINT [PK_FacultyProfiles] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_FacultyProfiles_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714065606_AddScheduling'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [Rooms] (
+EXEC(N'    CREATE TABLE [Rooms] (
         [Id] uniqueidentifier NOT NULL,
         [Name] nvarchar(60) NOT NULL,
         [Capacity] int NOT NULL,
         [IsLaboratory] bit NOT NULL,
         CONSTRAINT [PK_Rooms] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714065606_AddScheduling'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [Semesters] (
+EXEC(N'    CREATE TABLE [Semesters] (
         [Id] uniqueidentifier NOT NULL,
         [Name] nvarchar(120) NOT NULL,
         [IsActive] bit NOT NULL,
@@ -120,14 +158,7 @@ BEGIN
         [EndDate] date NOT NULL,
         CONSTRAINT [PK_Semesters] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714065606_AddScheduling'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [Subjects] (
+EXEC(N'    CREATE TABLE [Subjects] (
         [Id] uniqueidentifier NOT NULL,
         [Code] nvarchar(20) NOT NULL,
         [Title] nvarchar(160) NOT NULL,
@@ -137,28 +168,14 @@ BEGIN
         [RequiresLaboratory] bit NOT NULL,
         CONSTRAINT [PK_Subjects] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714065606_AddScheduling'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [TimeSlots] (
+EXEC(N'    CREATE TABLE [TimeSlots] (
         [Id] uniqueidentifier NOT NULL,
         [Day] int NOT NULL,
         [StartMinutes] int NOT NULL,
         [EndMinutes] int NOT NULL,
         CONSTRAINT [PK_TimeSlots] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714065606_AddScheduling'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [Sections] (
+EXEC(N'    CREATE TABLE [Sections] (
         [Id] uniqueidentifier NOT NULL,
         [SubjectId] uniqueidentifier NOT NULL,
         [SemesterId] uniqueidentifier NOT NULL,
@@ -171,14 +188,7 @@ BEGIN
         CONSTRAINT [FK_Sections_Semesters_SemesterId] FOREIGN KEY ([SemesterId]) REFERENCES [Semesters] ([Id]) ON DELETE CASCADE,
         CONSTRAINT [FK_Sections_Subjects_SubjectId] FOREIGN KEY ([SubjectId]) REFERENCES [Subjects] ([Id]) ON DELETE NO ACTION
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714065606_AddScheduling'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [ScheduleAssignments] (
+EXEC(N'    CREATE TABLE [ScheduleAssignments] (
         [Id] uniqueidentifier NOT NULL,
         [SemesterId] uniqueidentifier NOT NULL,
         [SectionId] uniqueidentifier NOT NULL,
@@ -194,91 +204,31 @@ BEGIN
         CONSTRAINT [FK_ScheduleAssignments_Sections_SectionId] FOREIGN KEY ([SectionId]) REFERENCES [Sections] ([Id]) ON DELETE CASCADE,
         CONSTRAINT [FK_ScheduleAssignments_TimeSlots_TimeSlotId] FOREIGN KEY ([TimeSlotId]) REFERENCES [TimeSlots] ([Id]) ON DELETE NO ACTION
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714065606_AddScheduling'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_FacultyProfiles_UserId] ON [FacultyProfiles] ([UserId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714065606_AddScheduling'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_ScheduleAssignments_FacultyProfileId] ON [ScheduleAssignments] ([FacultyProfileId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714065606_AddScheduling'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_ScheduleAssignments_RoomId] ON [ScheduleAssignments] ([RoomId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714065606_AddScheduling'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_ScheduleAssignments_SectionId] ON [ScheduleAssignments] ([SectionId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714065606_AddScheduling'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_ScheduleAssignments_TimeSlotId] ON [ScheduleAssignments] ([TimeSlotId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714065606_AddScheduling'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_Sections_SemesterId] ON [Sections] ([SemesterId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714065606_AddScheduling'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_Sections_SubjectId] ON [Sections] ([SubjectId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714065606_AddScheduling'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_Subjects_Code] ON [Subjects] ([Code]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714065606_AddScheduling'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE UNIQUE INDEX [IX_FacultyProfiles_UserId] ON [FacultyProfiles] ([UserId]);');
+EXEC(N'    CREATE INDEX [IX_ScheduleAssignments_FacultyProfileId] ON [ScheduleAssignments] ([FacultyProfileId]);');
+EXEC(N'    CREATE INDEX [IX_ScheduleAssignments_RoomId] ON [ScheduleAssignments] ([RoomId]);');
+EXEC(N'    CREATE INDEX [IX_ScheduleAssignments_SectionId] ON [ScheduleAssignments] ([SectionId]);');
+EXEC(N'    CREATE INDEX [IX_ScheduleAssignments_TimeSlotId] ON [ScheduleAssignments] ([TimeSlotId]);');
+EXEC(N'    CREATE INDEX [IX_Sections_SemesterId] ON [Sections] ([SemesterId]);');
+EXEC(N'    CREATE INDEX [IX_Sections_SubjectId] ON [Sections] ([SubjectId]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_Subjects_Code] ON [Subjects] ([Code]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260714065606_AddScheduling'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260714065606_AddScheduling';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
-BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714124831_AddAuditTrail'
-)
+-- 20260714124831_AddAuditTrail
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260714124831_AddAuditTrail';
+IF @Run = 1
 BEGIN
-    EXEC(N'    CREATE TABLE [AuditEntries] (
+BEGIN TRANSACTION;
+EXEC(N'    CREATE TABLE [AuditEntries] (
         [Id] uniqueidentifier NOT NULL,
         [OccurredAtUtc] datetime2 NOT NULL,
         [ActorUserId] uniqueidentifier NULL,
@@ -291,43 +241,25 @@ BEGIN
         [IpAddress] nvarchar(45) NULL,
         CONSTRAINT [PK_AuditEntries] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714124831_AddAuditTrail'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_AuditEntries_Action] ON [AuditEntries] ([Action]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714124831_AddAuditTrail'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_AuditEntries_OccurredAtUtc] ON [AuditEntries] ([OccurredAtUtc]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714124831_AddAuditTrail'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE INDEX [IX_AuditEntries_Action] ON [AuditEntries] ([Action]);');
+EXEC(N'    CREATE INDEX [IX_AuditEntries_OccurredAtUtc] ON [AuditEntries] ([OccurredAtUtc]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260714124831_AddAuditTrail'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260714124831_AddAuditTrail';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
-BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714203027_AddStudentRegistration'
-)
+-- 20260714203027_AddStudentRegistration
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260714203027_AddStudentRegistration';
+IF @Run = 1
 BEGIN
-    EXEC(N'    CREATE TABLE [StudentRegistrations] (
+BEGIN TRANSACTION;
+EXEC(N'    CREATE TABLE [StudentRegistrations] (
         [Id] uniqueidentifier NOT NULL,
         [StudentNumber] nvarchar(20) NOT NULL,
         [Status] nvarchar(20) NOT NULL,
@@ -368,14 +300,7 @@ BEGIN
         CONSTRAINT [PK_StudentRegistrations] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_StudentRegistrations_Semesters_SemesterId] FOREIGN KEY ([SemesterId]) REFERENCES [Semesters] ([Id]) ON DELETE NO ACTION
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714203027_AddStudentRegistration'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [RegistrationDocuments] (
+EXEC(N'    CREATE TABLE [RegistrationDocuments] (
         [Id] uniqueidentifier NOT NULL,
         [StudentRegistrationId] uniqueidentifier NOT NULL,
         [DocumentType] nvarchar(30) NOT NULL,
@@ -383,14 +308,7 @@ BEGIN
         CONSTRAINT [PK_RegistrationDocuments] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_RegistrationDocuments_StudentRegistrations_StudentRegistrationId] FOREIGN KEY ([StudentRegistrationId]) REFERENCES [StudentRegistrations] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714203027_AddStudentRegistration'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [TermActivations] (
+EXEC(N'    CREATE TABLE [TermActivations] (
         [Id] uniqueidentifier NOT NULL,
         [StudentRegistrationId] uniqueidentifier NOT NULL,
         [SemesterId] uniqueidentifier NOT NULL,
@@ -403,104 +321,37 @@ BEGIN
         CONSTRAINT [FK_TermActivations_Semesters_SemesterId] FOREIGN KEY ([SemesterId]) REFERENCES [Semesters] ([Id]) ON DELETE NO ACTION,
         CONSTRAINT [FK_TermActivations_StudentRegistrations_StudentRegistrationId] FOREIGN KEY ([StudentRegistrationId]) REFERENCES [StudentRegistrations] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714203027_AddStudentRegistration'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_RegistrationDocuments_StudentRegistrationId_DocumentType] ON [RegistrationDocuments] ([StudentRegistrationId], [DocumentType]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714203027_AddStudentRegistration'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_StudentRegistrations_SemesterId] ON [StudentRegistrations] ([SemesterId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714203027_AddStudentRegistration'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_StudentRegistrations_StudentNumber] ON [StudentRegistrations] ([StudentNumber]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714203027_AddStudentRegistration'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_TermActivations_SemesterId] ON [TermActivations] ([SemesterId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714203027_AddStudentRegistration'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_TermActivations_Status] ON [TermActivations] ([Status]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714203027_AddStudentRegistration'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_TermActivations_StudentRegistrationId] ON [TermActivations] ([StudentRegistrationId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260714203027_AddStudentRegistration'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE UNIQUE INDEX [IX_RegistrationDocuments_StudentRegistrationId_DocumentType] ON [RegistrationDocuments] ([StudentRegistrationId], [DocumentType]);');
+EXEC(N'    CREATE INDEX [IX_StudentRegistrations_SemesterId] ON [StudentRegistrations] ([SemesterId]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_StudentRegistrations_StudentNumber] ON [StudentRegistrations] ([StudentNumber]);');
+EXEC(N'    CREATE INDEX [IX_TermActivations_SemesterId] ON [TermActivations] ([SemesterId]);');
+EXEC(N'    CREATE INDEX [IX_TermActivations_Status] ON [TermActivations] ([Status]);');
+EXEC(N'    CREATE INDEX [IX_TermActivations_StudentRegistrationId] ON [TermActivations] ([StudentRegistrationId]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260714203027_AddStudentRegistration'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260714203027_AddStudentRegistration';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260715024048_AddAcademicSetup
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260715024048_AddAcademicSetup';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715024048_AddAcademicSetup'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Semesters] ADD [SchoolYearId] uniqueidentifier NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715024048_AddAcademicSetup'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Rooms] ADD [BuildingId] uniqueidentifier NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715024048_AddAcademicSetup'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [Buildings] (
+EXEC(N'    ALTER TABLE [Semesters] ADD [SchoolYearId] uniqueidentifier NULL;');
+EXEC(N'    ALTER TABLE [Rooms] ADD [BuildingId] uniqueidentifier NULL;');
+EXEC(N'    CREATE TABLE [Buildings] (
         [Id] uniqueidentifier NOT NULL,
         [Name] nvarchar(120) NOT NULL,
         [Code] nvarchar(20) NULL,
         CONSTRAINT [PK_Buildings] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715024048_AddAcademicSetup'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [SchoolYears] (
+EXEC(N'    CREATE TABLE [SchoolYears] (
         [Id] uniqueidentifier NOT NULL,
         [Name] nvarchar(60) NOT NULL,
         [IsActive] bit NOT NULL,
@@ -508,75 +359,29 @@ BEGIN
         [EndDate] date NOT NULL,
         CONSTRAINT [PK_SchoolYears] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715024048_AddAcademicSetup'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_Semesters_SchoolYearId] ON [Semesters] ([SchoolYearId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715024048_AddAcademicSetup'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_Rooms_BuildingId] ON [Rooms] ([BuildingId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715024048_AddAcademicSetup'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Rooms] ADD CONSTRAINT [FK_Rooms_Buildings_BuildingId] FOREIGN KEY ([BuildingId]) REFERENCES [Buildings] ([Id]) ON DELETE NO ACTION;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715024048_AddAcademicSetup'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Semesters] ADD CONSTRAINT [FK_Semesters_SchoolYears_SchoolYearId] FOREIGN KEY ([SchoolYearId]) REFERENCES [SchoolYears] ([Id]) ON DELETE NO ACTION;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715024048_AddAcademicSetup'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE INDEX [IX_Semesters_SchoolYearId] ON [Semesters] ([SchoolYearId]);');
+EXEC(N'    CREATE INDEX [IX_Rooms_BuildingId] ON [Rooms] ([BuildingId]);');
+EXEC(N'    ALTER TABLE [Rooms] ADD CONSTRAINT [FK_Rooms_Buildings_BuildingId] FOREIGN KEY ([BuildingId]) REFERENCES [Buildings] ([Id]) ON DELETE NO ACTION;');
+EXEC(N'    ALTER TABLE [Semesters] ADD CONSTRAINT [FK_Semesters_SchoolYears_SchoolYearId] FOREIGN KEY ([SchoolYearId]) REFERENCES [SchoolYears] ([Id]) ON DELETE NO ACTION;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260715024048_AddAcademicSetup'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260715024048_AddAcademicSetup';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260715033152_AddCurriculum
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260715033152_AddCurriculum';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715033152_AddCurriculum'
-)
-BEGIN
-    EXEC(N'    DROP INDEX [IX_Subjects_Code] ON [Subjects];');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715033152_AddCurriculum'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Subjects] ADD [CurriculumId] uniqueidentifier NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715033152_AddCurriculum'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [Curricula] (
+EXEC(N'    DROP INDEX [IX_Subjects_Code] ON [Subjects];');
+EXEC(N'    ALTER TABLE [Subjects] ADD [CurriculumId] uniqueidentifier NULL;');
+EXEC(N'    CREATE TABLE [Curricula] (
         [Id] uniqueidentifier NOT NULL,
         [ProgramCode] nvarchar(20) NOT NULL,
         [ProgramName] nvarchar(160) NOT NULL,
@@ -584,14 +389,7 @@ BEGIN
         [IsActive] bit NOT NULL,
         CONSTRAINT [PK_Curricula] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715033152_AddCurriculum'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [SubjectPrerequisites] (
+EXEC(N'    CREATE TABLE [SubjectPrerequisites] (
         [Id] uniqueidentifier NOT NULL,
         [SubjectId] uniqueidentifier NOT NULL,
         [PrerequisiteSubjectId] uniqueidentifier NOT NULL,
@@ -599,67 +397,28 @@ BEGIN
         CONSTRAINT [FK_SubjectPrerequisites_Subjects_PrerequisiteSubjectId] FOREIGN KEY ([PrerequisiteSubjectId]) REFERENCES [Subjects] ([Id]) ON DELETE NO ACTION,
         CONSTRAINT [FK_SubjectPrerequisites_Subjects_SubjectId] FOREIGN KEY ([SubjectId]) REFERENCES [Subjects] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715033152_AddCurriculum'
-)
-BEGIN
-    EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_Subjects_CurriculumId_Code] ON [Subjects] ([CurriculumId], [Code]) WHERE [CurriculumId] IS NOT NULL'');');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715033152_AddCurriculum'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_Curricula_ProgramCode_EffectivityYear] ON [Curricula] ([ProgramCode], [EffectivityYear]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715033152_AddCurriculum'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_SubjectPrerequisites_PrerequisiteSubjectId] ON [SubjectPrerequisites] ([PrerequisiteSubjectId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715033152_AddCurriculum'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_SubjectPrerequisites_SubjectId_PrerequisiteSubjectId] ON [SubjectPrerequisites] ([SubjectId], [PrerequisiteSubjectId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715033152_AddCurriculum'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Subjects] ADD CONSTRAINT [FK_Subjects_Curricula_CurriculumId] FOREIGN KEY ([CurriculumId]) REFERENCES [Curricula] ([Id]) ON DELETE NO ACTION;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715033152_AddCurriculum'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_Subjects_CurriculumId_Code] ON [Subjects] ([CurriculumId], [Code]) WHERE [CurriculumId] IS NOT NULL'');');
+EXEC(N'    CREATE UNIQUE INDEX [IX_Curricula_ProgramCode_EffectivityYear] ON [Curricula] ([ProgramCode], [EffectivityYear]);');
+EXEC(N'    CREATE INDEX [IX_SubjectPrerequisites_PrerequisiteSubjectId] ON [SubjectPrerequisites] ([PrerequisiteSubjectId]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_SubjectPrerequisites_SubjectId_PrerequisiteSubjectId] ON [SubjectPrerequisites] ([SubjectId], [PrerequisiteSubjectId]);');
+EXEC(N'    ALTER TABLE [Subjects] ADD CONSTRAINT [FK_Subjects_Curricula_CurriculumId] FOREIGN KEY ([CurriculumId]) REFERENCES [Curricula] ([Id]) ON DELETE NO ACTION;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260715033152_AddCurriculum'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260715033152_AddCurriculum';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
-BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715235931_AddFacultyLoad'
-)
+-- 20260715235931_AddFacultyLoad
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260715235931_AddFacultyLoad';
+IF @Run = 1
 BEGIN
-    EXEC(N'    CREATE TABLE [FacultyLoadAssignments] (
+BEGIN TRANSACTION;
+EXEC(N'    CREATE TABLE [FacultyLoadAssignments] (
         [Id] uniqueidentifier NOT NULL,
         [FacultyProfileId] uniqueidentifier NOT NULL,
         [SubjectId] uniqueidentifier NOT NULL,
@@ -670,110 +429,53 @@ BEGIN
         CONSTRAINT [FK_FacultyLoadAssignments_Semesters_SemesterId] FOREIGN KEY ([SemesterId]) REFERENCES [Semesters] ([Id]) ON DELETE NO ACTION,
         CONSTRAINT [FK_FacultyLoadAssignments_Subjects_SubjectId] FOREIGN KEY ([SubjectId]) REFERENCES [Subjects] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715235931_AddFacultyLoad'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_FacultyLoadAssignments_FacultyProfileId_SubjectId_SemesterId] ON [FacultyLoadAssignments] ([FacultyProfileId], [SubjectId], [SemesterId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715235931_AddFacultyLoad'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_FacultyLoadAssignments_SemesterId] ON [FacultyLoadAssignments] ([SemesterId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715235931_AddFacultyLoad'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_FacultyLoadAssignments_SubjectId] ON [FacultyLoadAssignments] ([SubjectId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260715235931_AddFacultyLoad'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE UNIQUE INDEX [IX_FacultyLoadAssignments_FacultyProfileId_SubjectId_SemesterId] ON [FacultyLoadAssignments] ([FacultyProfileId], [SubjectId], [SemesterId]);');
+EXEC(N'    CREATE INDEX [IX_FacultyLoadAssignments_SemesterId] ON [FacultyLoadAssignments] ([SemesterId]);');
+EXEC(N'    CREATE INDEX [IX_FacultyLoadAssignments_SubjectId] ON [FacultyLoadAssignments] ([SubjectId]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260715235931_AddFacultyLoad'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260715235931_AddFacultyLoad';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260716011513_AddSubjectTerm
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260716011513_AddSubjectTerm';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716011513_AddSubjectTerm'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Subjects] ADD [Term] nvarchar(20) NOT NULL DEFAULT N''FirstSemester'';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716011513_AddSubjectTerm'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [Subjects] ADD [Term] nvarchar(20) NOT NULL DEFAULT N''FirstSemester'';');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260716011513_AddSubjectTerm'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260716011513_AddSubjectTerm';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260716021545_AddSemesterTermAndCurriculumEffectivity
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260716021545_AddSemesterTermAndCurriculumEffectivity';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716021545_AddSemesterTermAndCurriculumEffectivity'
-)
-BEGIN
-    EXEC(N'    DROP INDEX [IX_Semesters_SchoolYearId] ON [Semesters];');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716021545_AddSemesterTermAndCurriculumEffectivity'
-)
-BEGIN
-    EXEC(N'    DROP INDEX [IX_Curricula_ProgramCode_EffectivityYear] ON [Curricula];');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716021545_AddSemesterTermAndCurriculumEffectivity'
-)
-BEGIN
-    EXEC(N'    DECLARE @var nvarchar(max);
+EXEC(N'    DROP INDEX [IX_Semesters_SchoolYearId] ON [Semesters];');
+EXEC(N'    DROP INDEX [IX_Curricula_ProgramCode_EffectivityYear] ON [Curricula];');
+EXEC(N'    DECLARE @var nvarchar(max);
     SELECT @var = QUOTENAME([d].[name])
     FROM [sys].[default_constraints] [d]
     INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
     WHERE ([d].[parent_object_id] = OBJECT_ID(N''[Curricula]'') AND [c].[name] = N''EffectivityYear'');
     IF @var IS NOT NULL EXEC(N''ALTER TABLE [Curricula] DROP CONSTRAINT '' + @var + '';'');
     ALTER TABLE [Curricula] DROP COLUMN [EffectivityYear];');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716021545_AddSemesterTermAndCurriculumEffectivity'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Semesters] ADD [Term] nvarchar(20) NOT NULL DEFAULT N''FirstSemester'';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716021545_AddSemesterTermAndCurriculumEffectivity'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [CurriculumSchoolYears] (
+EXEC(N'    ALTER TABLE [Semesters] ADD [Term] nvarchar(20) NOT NULL DEFAULT N''FirstSemester'';');
+EXEC(N'    CREATE TABLE [CurriculumSchoolYears] (
         [Id] uniqueidentifier NOT NULL,
         [CurriculumId] uniqueidentifier NOT NULL,
         [SchoolYearId] uniqueidentifier NOT NULL,
@@ -781,51 +483,26 @@ BEGIN
         CONSTRAINT [FK_CurriculumSchoolYears_Curricula_CurriculumId] FOREIGN KEY ([CurriculumId]) REFERENCES [Curricula] ([Id]) ON DELETE CASCADE,
         CONSTRAINT [FK_CurriculumSchoolYears_SchoolYears_SchoolYearId] FOREIGN KEY ([SchoolYearId]) REFERENCES [SchoolYears] ([Id]) ON DELETE NO ACTION
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716021545_AddSemesterTermAndCurriculumEffectivity'
-)
-BEGIN
-    EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_Semesters_SchoolYearId_Term] ON [Semesters] ([SchoolYearId], [Term]) WHERE [SchoolYearId] IS NOT NULL'');');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716021545_AddSemesterTermAndCurriculumEffectivity'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_CurriculumSchoolYears_CurriculumId_SchoolYearId] ON [CurriculumSchoolYears] ([CurriculumId], [SchoolYearId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716021545_AddSemesterTermAndCurriculumEffectivity'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_CurriculumSchoolYears_SchoolYearId] ON [CurriculumSchoolYears] ([SchoolYearId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716021545_AddSemesterTermAndCurriculumEffectivity'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_Semesters_SchoolYearId_Term] ON [Semesters] ([SchoolYearId], [Term]) WHERE [SchoolYearId] IS NOT NULL'');');
+EXEC(N'    CREATE UNIQUE INDEX [IX_CurriculumSchoolYears_CurriculumId_SchoolYearId] ON [CurriculumSchoolYears] ([CurriculumId], [SchoolYearId]);');
+EXEC(N'    CREATE INDEX [IX_CurriculumSchoolYears_SchoolYearId] ON [CurriculumSchoolYears] ([SchoolYearId]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260716021545_AddSemesterTermAndCurriculumEffectivity'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260716021545_AddSemesterTermAndCurriculumEffectivity';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
-BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716034720_AddClassSection'
-)
+-- 20260716034720_AddClassSection
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260716034720_AddClassSection';
+IF @Run = 1
 BEGIN
-    EXEC(N'    CREATE TABLE [ClassSections] (
+BEGIN TRANSACTION;
+EXEC(N'    CREATE TABLE [ClassSections] (
         [Id] uniqueidentifier NOT NULL,
         [ProgramCode] nvarchar(20) NOT NULL,
         [YearLevel] int NOT NULL,
@@ -833,226 +510,91 @@ BEGIN
         [CreatedAtUtc] datetime2 NOT NULL,
         CONSTRAINT [PK_ClassSections] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716034720_AddClassSection'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_ClassSections_ProgramCode_YearLevel_SectionName] ON [ClassSections] ([ProgramCode], [YearLevel], [SectionName]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716034720_AddClassSection'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE UNIQUE INDEX [IX_ClassSections_ProgramCode_YearLevel_SectionName] ON [ClassSections] ([ProgramCode], [YearLevel], [SectionName]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260716034720_AddClassSection'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260716034720_AddClassSection';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260716040158_AddClassSectionSemester
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260716040158_AddClassSectionSemester';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716040158_AddClassSectionSemester'
-)
-BEGIN
-    EXEC(N'    DROP INDEX [IX_ClassSections_ProgramCode_YearLevel_SectionName] ON [ClassSections];');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716040158_AddClassSectionSemester'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ClassSections] ADD [SemesterId] uniqueidentifier NOT NULL DEFAULT ''00000000-0000-0000-0000-000000000000'';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716040158_AddClassSectionSemester'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_ClassSections_SemesterId_ProgramCode_YearLevel_SectionName] ON [ClassSections] ([SemesterId], [ProgramCode], [YearLevel], [SectionName]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716040158_AddClassSectionSemester'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ClassSections] ADD CONSTRAINT [FK_ClassSections_Semesters_SemesterId] FOREIGN KEY ([SemesterId]) REFERENCES [Semesters] ([Id]) ON DELETE NO ACTION;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716040158_AddClassSectionSemester'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    DROP INDEX [IX_ClassSections_ProgramCode_YearLevel_SectionName] ON [ClassSections];');
+EXEC(N'    ALTER TABLE [ClassSections] ADD [SemesterId] uniqueidentifier NOT NULL DEFAULT ''00000000-0000-0000-0000-000000000000'';');
+EXEC(N'    CREATE UNIQUE INDEX [IX_ClassSections_SemesterId_ProgramCode_YearLevel_SectionName] ON [ClassSections] ([SemesterId], [ProgramCode], [YearLevel], [SectionName]);');
+EXEC(N'    ALTER TABLE [ClassSections] ADD CONSTRAINT [FK_ClassSections_Semesters_SemesterId] FOREIGN KEY ([SemesterId]) REFERENCES [Semesters] ([Id]) ON DELETE NO ACTION;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260716040158_AddClassSectionSemester'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260716040158_AddClassSectionSemester';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260716041413_AddClassSectionToFacultyLoad
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260716041413_AddClassSectionToFacultyLoad';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716041413_AddClassSectionToFacultyLoad'
-)
-BEGIN
-    EXEC(N'    DROP INDEX [IX_FacultyLoadAssignments_FacultyProfileId_SubjectId_SemesterId] ON [FacultyLoadAssignments];');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716041413_AddClassSectionToFacultyLoad'
-)
-BEGIN
-    EXEC(N'    DROP INDEX [IX_FacultyLoadAssignments_SubjectId] ON [FacultyLoadAssignments];');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716041413_AddClassSectionToFacultyLoad'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [FacultyLoadAssignments] ADD [ClassSectionId] uniqueidentifier NOT NULL DEFAULT ''00000000-0000-0000-0000-000000000000'';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716041413_AddClassSectionToFacultyLoad'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_FacultyLoadAssignments_ClassSectionId] ON [FacultyLoadAssignments] ([ClassSectionId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716041413_AddClassSectionToFacultyLoad'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_FacultyLoadAssignments_FacultyProfileId] ON [FacultyLoadAssignments] ([FacultyProfileId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716041413_AddClassSectionToFacultyLoad'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_FacultyLoadAssignments_SubjectId_ClassSectionId] ON [FacultyLoadAssignments] ([SubjectId], [ClassSectionId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716041413_AddClassSectionToFacultyLoad'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [FacultyLoadAssignments] ADD CONSTRAINT [FK_FacultyLoadAssignments_ClassSections_ClassSectionId] FOREIGN KEY ([ClassSectionId]) REFERENCES [ClassSections] ([Id]) ON DELETE NO ACTION;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716041413_AddClassSectionToFacultyLoad'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    DROP INDEX [IX_FacultyLoadAssignments_FacultyProfileId_SubjectId_SemesterId] ON [FacultyLoadAssignments];');
+EXEC(N'    DROP INDEX [IX_FacultyLoadAssignments_SubjectId] ON [FacultyLoadAssignments];');
+EXEC(N'    ALTER TABLE [FacultyLoadAssignments] ADD [ClassSectionId] uniqueidentifier NOT NULL DEFAULT ''00000000-0000-0000-0000-000000000000'';');
+EXEC(N'    CREATE INDEX [IX_FacultyLoadAssignments_ClassSectionId] ON [FacultyLoadAssignments] ([ClassSectionId]);');
+EXEC(N'    CREATE INDEX [IX_FacultyLoadAssignments_FacultyProfileId] ON [FacultyLoadAssignments] ([FacultyProfileId]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_FacultyLoadAssignments_SubjectId_ClassSectionId] ON [FacultyLoadAssignments] ([SubjectId], [ClassSectionId]);');
+EXEC(N'    ALTER TABLE [FacultyLoadAssignments] ADD CONSTRAINT [FK_FacultyLoadAssignments_ClassSections_ClassSectionId] FOREIGN KEY ([ClassSectionId]) REFERENCES [ClassSections] ([Id]) ON DELETE NO ACTION;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260716041413_AddClassSectionToFacultyLoad'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260716041413_AddClassSectionToFacultyLoad';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260716094136_AddStudentLinkAndPreAuthorization
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260716094136_AddStudentLinkAndPreAuthorization';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716094136_AddStudentLinkAndPreAuthorization'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [IsPreAuthorized] bit NOT NULL DEFAULT CAST(0 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716094136_AddStudentLinkAndPreAuthorization'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [PreAuthorizedAtUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716094136_AddStudentLinkAndPreAuthorization'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [PreAuthorizedByUserId] uniqueidentifier NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716094136_AddStudentLinkAndPreAuthorization'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [UserId] uniqueidentifier NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716094136_AddStudentLinkAndPreAuthorization'
-)
-BEGIN
-    EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_StudentRegistrations_UserId] ON [StudentRegistrations] ([UserId]) WHERE [UserId] IS NOT NULL'');');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716094136_AddStudentLinkAndPreAuthorization'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [StudentRegistrations] ADD CONSTRAINT [FK_StudentRegistrations_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE SET NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716094136_AddStudentLinkAndPreAuthorization'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [IsPreAuthorized] bit NOT NULL DEFAULT CAST(0 AS bit);');
+EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [PreAuthorizedAtUtc] datetime2 NULL;');
+EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [PreAuthorizedByUserId] uniqueidentifier NULL;');
+EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [UserId] uniqueidentifier NULL;');
+EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_StudentRegistrations_UserId] ON [StudentRegistrations] ([UserId]) WHERE [UserId] IS NOT NULL'');');
+EXEC(N'    ALTER TABLE [StudentRegistrations] ADD CONSTRAINT [FK_StudentRegistrations_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE SET NULL;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260716094136_AddStudentLinkAndPreAuthorization'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260716094136_AddStudentLinkAndPreAuthorization';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260716095327_AddEnlistment
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260716095327_AddEnlistment';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716095327_AddEnlistment'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Sections] ADD [EnrolledCount] int NOT NULL DEFAULT 0;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716095327_AddEnlistment'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Sections] ADD [RowVersion] rowversion NOT NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716095327_AddEnlistment'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [SlotRequests] (
+EXEC(N'    ALTER TABLE [Sections] ADD [EnrolledCount] int NOT NULL DEFAULT 0;');
+EXEC(N'    ALTER TABLE [Sections] ADD [RowVersion] rowversion NOT NULL;');
+EXEC(N'    CREATE TABLE [SlotRequests] (
         [Id] uniqueidentifier NOT NULL,
         [StudentRegistrationId] uniqueidentifier NOT NULL,
         [SectionId] uniqueidentifier NOT NULL,
@@ -1065,88 +607,45 @@ BEGIN
         CONSTRAINT [FK_SlotRequests_Sections_SectionId] FOREIGN KEY ([SectionId]) REFERENCES [Sections] ([Id]) ON DELETE NO ACTION,
         CONSTRAINT [FK_SlotRequests_StudentRegistrations_StudentRegistrationId] FOREIGN KEY ([StudentRegistrationId]) REFERENCES [StudentRegistrations] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716095327_AddEnlistment'
-)
-BEGIN
-    EXEC(N'    EXEC(N''ALTER TABLE [Sections] ADD CONSTRAINT [CK_Sections_EnrolledCount] CHECK ([EnrolledCount] >= 0 AND [EnrolledCount] <= [Capacity])'');');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716095327_AddEnlistment'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_SlotRequests_SectionId] ON [SlotRequests] ([SectionId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716095327_AddEnlistment'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_SlotRequests_Status] ON [SlotRequests] ([Status]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716095327_AddEnlistment'
-)
-BEGIN
-    EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_SlotRequests_StudentRegistrationId_SectionId] ON [SlotRequests] ([StudentRegistrationId], [SectionId]) WHERE [Status] IN (''''Requested'''',''''Approved'''')'');');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716095327_AddEnlistment'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    EXEC(N''ALTER TABLE [Sections] ADD CONSTRAINT [CK_Sections_EnrolledCount] CHECK ([EnrolledCount] >= 0 AND [EnrolledCount] <= [Capacity])'');');
+EXEC(N'    CREATE INDEX [IX_SlotRequests_SectionId] ON [SlotRequests] ([SectionId]);');
+EXEC(N'    CREATE INDEX [IX_SlotRequests_Status] ON [SlotRequests] ([Status]);');
+EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_SlotRequests_StudentRegistrationId_SectionId] ON [SlotRequests] ([StudentRegistrationId], [SectionId]) WHERE [Status] IN (''''Requested'''',''''Approved'''')'');');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260716095327_AddEnlistment'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260716095327_AddEnlistment';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260716120000_AddSubjectHours
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260716120000_AddSubjectHours';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716120000_AddSubjectHours'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Subjects] ADD [Hours] int NOT NULL DEFAULT 0;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716120000_AddSubjectHours'
-)
-BEGIN
-    EXEC(N'    UPDATE [Subjects] SET [Hours] = [Units];');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716120000_AddSubjectHours'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [Subjects] ADD [Hours] int NOT NULL DEFAULT 0;');
+EXEC(N'    UPDATE [Subjects] SET [Hours] = [Units];');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260716120000_AddSubjectHours'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260716120000_AddSubjectHours';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
-BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716142217_AddFacultyTimePreferences'
-)
+-- 20260716142217_AddFacultyTimePreferences
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260716142217_AddFacultyTimePreferences';
+IF @Run = 1
 BEGIN
-    EXEC(N'    CREATE TABLE [FacultyTimePreferences] (
+BEGIN TRANSACTION;
+EXEC(N'    CREATE TABLE [FacultyTimePreferences] (
         [Id] uniqueidentifier NOT NULL,
         [FacultyProfileId] uniqueidentifier NOT NULL,
         [Day] int NOT NULL,
@@ -1155,35 +654,24 @@ BEGIN
         CONSTRAINT [PK_FacultyTimePreferences] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_FacultyTimePreferences_FacultyProfiles_FacultyProfileId] FOREIGN KEY ([FacultyProfileId]) REFERENCES [FacultyProfiles] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716142217_AddFacultyTimePreferences'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_FacultyTimePreferences_FacultyProfileId] ON [FacultyTimePreferences] ([FacultyProfileId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716142217_AddFacultyTimePreferences'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE INDEX [IX_FacultyTimePreferences_FacultyProfileId] ON [FacultyTimePreferences] ([FacultyProfileId]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260716142217_AddFacultyTimePreferences'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260716142217_AddFacultyTimePreferences';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
-BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716231155_AddNotifications'
-)
+-- 20260716231155_AddNotifications
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260716231155_AddNotifications';
+IF @Run = 1
 BEGIN
-    EXEC(N'    CREATE TABLE [Notifications] (
+BEGIN TRANSACTION;
+EXEC(N'    CREATE TABLE [Notifications] (
         [Id] uniqueidentifier NOT NULL,
         [UserId] uniqueidentifier NOT NULL,
         [Kind] nvarchar(30) NOT NULL,
@@ -1195,157 +683,68 @@ BEGIN
         CONSTRAINT [PK_Notifications] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_Notifications_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716231155_AddNotifications'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_Notifications_CreatedAtUtc] ON [Notifications] ([CreatedAtUtc]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716231155_AddNotifications'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_Notifications_UserId_IsRead] ON [Notifications] ([UserId], [IsRead]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716231155_AddNotifications'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE INDEX [IX_Notifications_CreatedAtUtc] ON [Notifications] ([CreatedAtUtc]);');
+EXEC(N'    CREATE INDEX [IX_Notifications_UserId_IsRead] ON [Notifications] ([UserId], [IsRead]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260716231155_AddNotifications'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260716231155_AddNotifications';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260716233438_AddAccountFlowsAndEmployeeId
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260716233438_AddAccountFlowsAndEmployeeId';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716233438_AddAccountFlowsAndEmployeeId'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Users] ADD [EmailChangeExpiresUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716233438_AddAccountFlowsAndEmployeeId'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Users] ADD [EmailChangeTokenHash] nvarchar(88) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716233438_AddAccountFlowsAndEmployeeId'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Users] ADD [PasswordResetExpiresUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716233438_AddAccountFlowsAndEmployeeId'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Users] ADD [PasswordResetTokenHash] nvarchar(88) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716233438_AddAccountFlowsAndEmployeeId'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Users] ADD [PendingEmail] nvarchar(256) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716233438_AddAccountFlowsAndEmployeeId'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [FacultyProfiles] ADD [EmployeeId] nvarchar(20) NOT NULL DEFAULT N'''';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260716233438_AddAccountFlowsAndEmployeeId'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [Users] ADD [EmailChangeExpiresUtc] datetime2 NULL;');
+EXEC(N'    ALTER TABLE [Users] ADD [EmailChangeTokenHash] nvarchar(88) NULL;');
+EXEC(N'    ALTER TABLE [Users] ADD [PasswordResetExpiresUtc] datetime2 NULL;');
+EXEC(N'    ALTER TABLE [Users] ADD [PasswordResetTokenHash] nvarchar(88) NULL;');
+EXEC(N'    ALTER TABLE [Users] ADD [PendingEmail] nvarchar(256) NULL;');
+EXEC(N'    ALTER TABLE [FacultyProfiles] ADD [EmployeeId] nvarchar(20) NOT NULL DEFAULT N'''';');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260716233438_AddAccountFlowsAndEmployeeId'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260716233438_AddAccountFlowsAndEmployeeId';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260717063803_AddArchiving
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260717063803_AddArchiving';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260717063803_AddArchiving'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Subjects] ADD [ArchiveReason] nvarchar(max) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260717063803_AddArchiving'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Subjects] ADD [ArchivedAtUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260717063803_AddArchiving'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Subjects] ADD [IsArchived] bit NOT NULL DEFAULT CAST(0 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260717063803_AddArchiving'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Semesters] ADD [ArchivedAtUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260717063803_AddArchiving'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Semesters] ADD [IsArchived] bit NOT NULL DEFAULT CAST(0 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260717063803_AddArchiving'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [Subjects] ADD [ArchiveReason] nvarchar(max) NULL;');
+EXEC(N'    ALTER TABLE [Subjects] ADD [ArchivedAtUtc] datetime2 NULL;');
+EXEC(N'    ALTER TABLE [Subjects] ADD [IsArchived] bit NOT NULL DEFAULT CAST(0 AS bit);');
+EXEC(N'    ALTER TABLE [Semesters] ADD [ArchivedAtUtc] datetime2 NULL;');
+EXEC(N'    ALTER TABLE [Semesters] ADD [IsArchived] bit NOT NULL DEFAULT CAST(0 AS bit);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260717063803_AddArchiving'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260717063803_AddArchiving';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
-BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260717121033_SystemParametersDomainMigrate'
-)
+-- 20260717121033_SystemParametersDomainMigrate
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260717121033_SystemParametersDomainMigrate';
+IF @Run = 1
 BEGIN
-    EXEC(N'    CREATE TABLE [SystemSettings] (
+BEGIN TRANSACTION;
+EXEC(N'    CREATE TABLE [SystemSettings] (
         [Id] int NOT NULL,
         [SectionCapacityCap] int NOT NULL,
         [UpdatedAtUtc] datetime2 NOT NULL,
@@ -1353,139 +752,71 @@ BEGIN
         CONSTRAINT [PK_SystemSettings] PRIMARY KEY ([Id]),
         CONSTRAINT [CK_SystemSettings_Singleton] CHECK ([Id] = 1 AND [SectionCapacityCap] >= 1)
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260717121033_SystemParametersDomainMigrate'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260717121033_SystemParametersDomainMigrate'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260717121033_SystemParametersDomainMigrate';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260720090529_CurriculumArchiving
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260720090529_CurriculumArchiving';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260720090529_CurriculumArchiving'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Curricula] ADD [ArchiveReason] nvarchar(max) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260720090529_CurriculumArchiving'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Curricula] ADD [ArchivedAtUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260720090529_CurriculumArchiving'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Curricula] ADD [IsArchived] bit NOT NULL DEFAULT CAST(0 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260720090529_CurriculumArchiving'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [Curricula] ADD [ArchiveReason] nvarchar(max) NULL;');
+EXEC(N'    ALTER TABLE [Curricula] ADD [ArchivedAtUtc] datetime2 NULL;');
+EXEC(N'    ALTER TABLE [Curricula] ADD [IsArchived] bit NOT NULL DEFAULT CAST(0 AS bit);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260720090529_CurriculumArchiving'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260720090529_CurriculumArchiving';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260720092458_AddEnrollmentStage
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260720092458_AddEnrollmentStage';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260720092458_AddEnrollmentStage'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Semesters] ADD [EnrollmentStage] nvarchar(30) NOT NULL DEFAULT N''Preparation'';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260720092458_AddEnrollmentStage'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [Semesters] ADD [EnrollmentStage] nvarchar(30) NOT NULL DEFAULT N''Preparation'';');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260720092458_AddEnrollmentStage'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260720092458_AddEnrollmentStage';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260721055402_AddRoomKindAndSubjectDelivery
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260721055402_AddRoomKindAndSubjectDelivery';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260721055402_AddRoomKindAndSubjectDelivery'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Rooms] ADD [Kind] nvarchar(30) NOT NULL DEFAULT N''LectureRoom'';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260721055402_AddRoomKindAndSubjectDelivery'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Subjects] ADD [Delivery] nvarchar(30) NOT NULL DEFAULT N''LectureOnly'';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260721055402_AddRoomKindAndSubjectDelivery'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Subjects] ADD [LabRoomKind] nvarchar(30) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260721055402_AddRoomKindAndSubjectDelivery'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Subjects] ADD [LaboratoryHours] int NOT NULL DEFAULT 0;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260721055402_AddRoomKindAndSubjectDelivery'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Subjects] ADD [LectureHours] int NOT NULL DEFAULT 0;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260721055402_AddRoomKindAndSubjectDelivery'
-)
-BEGIN
-    EXEC(N'
+EXEC(N'    ALTER TABLE [Rooms] ADD [Kind] nvarchar(30) NOT NULL DEFAULT N''LectureRoom'';');
+EXEC(N'    ALTER TABLE [Subjects] ADD [Delivery] nvarchar(30) NOT NULL DEFAULT N''LectureOnly'';');
+EXEC(N'    ALTER TABLE [Subjects] ADD [LabRoomKind] nvarchar(30) NULL;');
+EXEC(N'    ALTER TABLE [Subjects] ADD [LaboratoryHours] int NOT NULL DEFAULT 0;');
+EXEC(N'    ALTER TABLE [Subjects] ADD [LectureHours] int NOT NULL DEFAULT 0;');
+EXEC(N'
                     UPDATE Rooms
                     SET Kind = CASE
                         WHEN IsLaboratory = 0 THEN ''LectureRoom''
                         WHEN Name LIKE ''%Kitchen%'' OR Name LIKE ''%Culinary%'' THEN ''KitchenLaboratory''
                         ELSE ''ComputerLaboratory''
                     END;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260721055402_AddRoomKindAndSubjectDelivery'
-)
-BEGIN
-    EXEC(N'
+EXEC(N'
                     UPDATE Subjects
                     SET Delivery        = CASE WHEN RequiresLaboratory = 1 THEN ''LaboratoryOnly'' ELSE ''LectureOnly'' END,
                         LectureHours    = CASE WHEN RequiresLaboratory = 1 THEN 0 ELSE Hours END,
@@ -1495,159 +826,84 @@ BEGIN
                             WHEN ProgramCode IN (''HRA'', ''HRS'') THEN ''KitchenLaboratory''
                             ELSE ''ComputerLaboratory''
                         END;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260721055402_AddRoomKindAndSubjectDelivery'
-)
-BEGIN
-    EXEC(N'    DECLARE @var1 nvarchar(max);
+EXEC(N'    DECLARE @var1 nvarchar(max);
     SELECT @var1 = QUOTENAME([d].[name])
     FROM [sys].[default_constraints] [d]
     INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
     WHERE ([d].[parent_object_id] = OBJECT_ID(N''[Rooms]'') AND [c].[name] = N''IsLaboratory'');
     IF @var1 IS NOT NULL EXEC(N''ALTER TABLE [Rooms] DROP CONSTRAINT '' + @var1 + '';'');
     ALTER TABLE [Rooms] DROP COLUMN [IsLaboratory];');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260721055402_AddRoomKindAndSubjectDelivery'
-)
-BEGIN
-    EXEC(N'    DECLARE @var2 nvarchar(max);
+EXEC(N'    DECLARE @var2 nvarchar(max);
     SELECT @var2 = QUOTENAME([d].[name])
     FROM [sys].[default_constraints] [d]
     INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
     WHERE ([d].[parent_object_id] = OBJECT_ID(N''[Subjects]'') AND [c].[name] = N''RequiresLaboratory'');
     IF @var2 IS NOT NULL EXEC(N''ALTER TABLE [Subjects] DROP CONSTRAINT '' + @var2 + '';'');
     ALTER TABLE [Subjects] DROP COLUMN [RequiresLaboratory];');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260721055402_AddRoomKindAndSubjectDelivery'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260721055402_AddRoomKindAndSubjectDelivery'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260721055402_AddRoomKindAndSubjectDelivery';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260721130000_AddScheduleFinalization
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260721130000_AddScheduleFinalization';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260721130000_AddScheduleFinalization'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ScheduleAssignments] ADD [IsFinalized] bit NOT NULL DEFAULT CAST(0 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260721130000_AddScheduleFinalization'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ScheduleAssignments] ADD [FinalizedAtUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260721130000_AddScheduleFinalization'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [ScheduleAssignments] ADD [IsFinalized] bit NOT NULL DEFAULT CAST(0 AS bit);');
+EXEC(N'    ALTER TABLE [ScheduleAssignments] ADD [FinalizedAtUtc] datetime2 NULL;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260721130000_AddScheduleFinalization'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260721130000_AddScheduleFinalization';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260724100333_AddOfficialStudentNumber
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260724100333_AddOfficialStudentNumber';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724100333_AddOfficialStudentNumber'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [OfficialStudentNumber] nvarchar(30) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724100333_AddOfficialStudentNumber'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [OfficialStudentNumberSetAtUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724100333_AddOfficialStudentNumber'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [OfficialStudentNumberSetByUserId] uniqueidentifier NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724100333_AddOfficialStudentNumber'
-)
-BEGIN
-    EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_StudentRegistrations_OfficialStudentNumber] ON [StudentRegistrations] ([OfficialStudentNumber]) WHERE [OfficialStudentNumber] IS NOT NULL'');');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724100333_AddOfficialStudentNumber'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [OfficialStudentNumber] nvarchar(30) NULL;');
+EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [OfficialStudentNumberSetAtUtc] datetime2 NULL;');
+EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [OfficialStudentNumberSetByUserId] uniqueidentifier NULL;');
+EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_StudentRegistrations_OfficialStudentNumber] ON [StudentRegistrations] ([OfficialStudentNumber]) WHERE [OfficialStudentNumber] IS NOT NULL'');');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260724100333_AddOfficialStudentNumber'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260724100333_AddOfficialStudentNumber';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260724134942_AddRequirementCatalog
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260724134942_AddRequirementCatalog';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724134942_AddRequirementCatalog'
-)
-BEGIN
-    EXEC(N'    DROP INDEX [IX_RegistrationDocuments_StudentRegistrationId_DocumentType] ON [RegistrationDocuments];');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724134942_AddRequirementCatalog'
-)
-BEGIN
-    EXEC(N'    EXEC sp_rename N''[RegistrationDocuments].[DocumentType]'', N''RequirementCode'', ''COLUMN'';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724134942_AddRequirementCatalog'
-)
-BEGIN
-    EXEC(N'    DECLARE @var3 nvarchar(max);
+EXEC(N'    DROP INDEX [IX_RegistrationDocuments_StudentRegistrationId_DocumentType] ON [RegistrationDocuments];');
+EXEC(N'    EXEC sp_rename N''[RegistrationDocuments].[DocumentType]'', N''RequirementCode'', ''COLUMN'';');
+EXEC(N'    DECLARE @var3 nvarchar(max);
     SELECT @var3 = QUOTENAME([d].[name])
     FROM [sys].[default_constraints] [d]
     INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
     WHERE ([d].[parent_object_id] = OBJECT_ID(N''[RegistrationDocuments]'') AND [c].[name] = N''RequirementCode'');
     IF @var3 IS NOT NULL EXEC(N''ALTER TABLE [RegistrationDocuments] DROP CONSTRAINT '' + @var3 + '';'');
     ALTER TABLE [RegistrationDocuments] ALTER COLUMN [RequirementCode] nvarchar(40) NOT NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724134942_AddRequirementCatalog'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [AdmissionRequirements] (
+EXEC(N'    CREATE TABLE [AdmissionRequirements] (
         [Id] uniqueidentifier NOT NULL,
         [Code] nvarchar(40) NOT NULL,
         [Name] nvarchar(150) NOT NULL,
@@ -1657,52 +913,17 @@ BEGIN
         [CreatedAtUtc] datetime2 NOT NULL,
         CONSTRAINT [PK_AdmissionRequirements] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724134942_AddRequirementCatalog'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [AdmissionRequirementPrograms] (
+EXEC(N'    CREATE TABLE [AdmissionRequirementPrograms] (
         [Id] uniqueidentifier NOT NULL,
         [AdmissionRequirementId] uniqueidentifier NOT NULL,
         [Program] nvarchar(10) NOT NULL,
         CONSTRAINT [PK_AdmissionRequirementPrograms] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_AdmissionRequirementPrograms_AdmissionRequirements_AdmissionRequirementId] FOREIGN KEY ([AdmissionRequirementId]) REFERENCES [AdmissionRequirements] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724134942_AddRequirementCatalog'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_RegistrationDocuments_StudentRegistrationId_RequirementCode] ON [RegistrationDocuments] ([StudentRegistrationId], [RequirementCode]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724134942_AddRequirementCatalog'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_AdmissionRequirementPrograms_AdmissionRequirementId_Program] ON [AdmissionRequirementPrograms] ([AdmissionRequirementId], [Program]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724134942_AddRequirementCatalog'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_AdmissionRequirements_Code] ON [AdmissionRequirements] ([Code]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724134942_AddRequirementCatalog'
-)
-BEGIN
-    EXEC(N'    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N''Id'', N''Code'', N''Name'', N''Description'', N''IsActive'', N''SortOrder'', N''CreatedAtUtc'') AND [object_id] = OBJECT_ID(N''[AdmissionRequirements]''))
+EXEC(N'    CREATE UNIQUE INDEX [IX_RegistrationDocuments_StudentRegistrationId_RequirementCode] ON [RegistrationDocuments] ([StudentRegistrationId], [RequirementCode]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_AdmissionRequirementPrograms_AdmissionRequirementId_Program] ON [AdmissionRequirementPrograms] ([AdmissionRequirementId], [Program]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_AdmissionRequirements_Code] ON [AdmissionRequirements] ([Code]);');
+EXEC(N'    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N''Id'', N''Code'', N''Name'', N''Description'', N''IsActive'', N''SortOrder'', N''CreatedAtUtc'') AND [object_id] = OBJECT_ID(N''[AdmissionRequirements]''))
         SET IDENTITY_INSERT [AdmissionRequirements] ON;
     EXEC(N''INSERT INTO [AdmissionRequirements] ([Id], [Code], [Name], [Description], [IsActive], [SortOrder], [CreatedAtUtc])
     VALUES (''''a1000000-0000-0000-0000-000000000001'''', N''''Form138_SF9'''', N''''Form 138 / SF9-SHS (Report Card)'''', NULL, CAST(1 AS bit), 1, ''''2026-07-24T00:00:00.0000000Z''''),
@@ -1716,14 +937,7 @@ BEGIN
     (''''a1000000-0000-0000-0000-000000000009'''', N''''Xray'''', N''''Chest X-ray Result'''', NULL, CAST(1 AS bit), 9, ''''2026-07-24T00:00:00.0000000Z'''')'');
     IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N''Id'', N''Code'', N''Name'', N''Description'', N''IsActive'', N''SortOrder'', N''CreatedAtUtc'') AND [object_id] = OBJECT_ID(N''[AdmissionRequirements]''))
         SET IDENTITY_INSERT [AdmissionRequirements] OFF;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724134942_AddRequirementCatalog'
-)
-BEGIN
-    EXEC(N'    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N''Id'', N''AdmissionRequirementId'', N''Program'') AND [object_id] = OBJECT_ID(N''[AdmissionRequirementPrograms]''))
+EXEC(N'    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N''Id'', N''AdmissionRequirementId'', N''Program'') AND [object_id] = OBJECT_ID(N''[AdmissionRequirementPrograms]''))
         SET IDENTITY_INSERT [AdmissionRequirementPrograms] ON;
     EXEC(N''INSERT INTO [AdmissionRequirementPrograms] ([Id], [AdmissionRequirementId], [Program])
     VALUES (''''a2000000-0000-0000-0000-000000000001'''', ''''a1000000-0000-0000-0000-000000000001'''', N''''ITP''''),
@@ -1752,252 +966,123 @@ BEGIN
     (''''a2000000-0000-0000-0000-000000000024'''', ''''a1000000-0000-0000-0000-000000000009'''', N''''HRA'''')'');
     IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N''Id'', N''AdmissionRequirementId'', N''Program'') AND [object_id] = OBJECT_ID(N''[AdmissionRequirementPrograms]''))
         SET IDENTITY_INSERT [AdmissionRequirementPrograms] OFF;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724134942_AddRequirementCatalog'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260724134942_AddRequirementCatalog'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260724134942_AddRequirementCatalog';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260724160000_AddConstraintWeightsAndMustChangePassword
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260724160000_AddConstraintWeightsAndMustChangePassword';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724160000_AddConstraintWeightsAndMustChangePassword'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [WeightPreference] float NOT NULL DEFAULT 0.40000000000000002E0;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724160000_AddConstraintWeightsAndMustChangePassword'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [WeightIdleGap] float NOT NULL DEFAULT 0.34999999999999998E0;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724160000_AddConstraintWeightsAndMustChangePassword'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [WeightRoomFit] float NOT NULL DEFAULT 0.25E0;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724160000_AddConstraintWeightsAndMustChangePassword'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [GapSaturationHours] float NOT NULL DEFAULT 8.0E0;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724160000_AddConstraintWeightsAndMustChangePassword'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Users] ADD [MustChangePassword] bit NOT NULL DEFAULT CAST(0 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260724160000_AddConstraintWeightsAndMustChangePassword'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [WeightPreference] float NOT NULL DEFAULT 0.40000000000000002E0;');
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [WeightIdleGap] float NOT NULL DEFAULT 0.34999999999999998E0;');
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [WeightRoomFit] float NOT NULL DEFAULT 0.25E0;');
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [GapSaturationHours] float NOT NULL DEFAULT 8.0E0;');
+EXEC(N'    ALTER TABLE [Users] ADD [MustChangePassword] bit NOT NULL DEFAULT CAST(0 AS bit);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260724160000_AddConstraintWeightsAndMustChangePassword'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260724160000_AddConstraintWeightsAndMustChangePassword';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260725120000_AddClassSectionCurriculum
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260725120000_AddClassSectionCurriculum';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725120000_AddClassSectionCurriculum'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ClassSections] ADD [CurriculumId] uniqueidentifier NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725120000_AddClassSectionCurriculum'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_ClassSections_CurriculumId] ON [ClassSections] ([CurriculumId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725120000_AddClassSectionCurriculum'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ClassSections] ADD CONSTRAINT [FK_ClassSections_Curricula_CurriculumId] FOREIGN KEY ([CurriculumId]) REFERENCES [Curricula] ([Id]) ON DELETE NO ACTION;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725120000_AddClassSectionCurriculum'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [ClassSections] ADD [CurriculumId] uniqueidentifier NULL;');
+EXEC(N'    CREATE INDEX [IX_ClassSections_CurriculumId] ON [ClassSections] ([CurriculumId]);');
+EXEC(N'    ALTER TABLE [ClassSections] ADD CONSTRAINT [FK_ClassSections_Curricula_CurriculumId] FOREIGN KEY ([CurriculumId]) REFERENCES [Curricula] ([Id]) ON DELETE NO ACTION;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260725120000_AddClassSectionCurriculum'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260725120000_AddClassSectionCurriculum';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260725130000_AddTimeSlotIsAllowable
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260725130000_AddTimeSlotIsAllowable';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725130000_AddTimeSlotIsAllowable'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [TimeSlots] ADD [IsAllowable] bit NOT NULL DEFAULT CAST(1 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725130000_AddTimeSlotIsAllowable'
-)
-BEGIN
-    EXEC(N'    UPDATE [TimeSlots] SET [IsAllowable] = 0 WHERE [Id] IN (SELECT DISTINCT [TimeSlotId] FROM [ScheduleAssignments]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725130000_AddTimeSlotIsAllowable'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [TimeSlots] ADD [IsAllowable] bit NOT NULL DEFAULT CAST(1 AS bit);');
+EXEC(N'    UPDATE [TimeSlots] SET [IsAllowable] = 0 WHERE [Id] IN (SELECT DISTINCT [TimeSlotId] FROM [ScheduleAssignments]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260725130000_AddTimeSlotIsAllowable'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260725130000_AddTimeSlotIsAllowable';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260725140000_AddEnrollmentAndEngineParameters
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260725140000_AddEnrollmentAndEngineParameters';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725140000_AddEnrollmentAndEngineParameters'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [EnlistmentOpen] bit NOT NULL DEFAULT CAST(1 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725140000_AddEnrollmentAndEngineParameters'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [MaxEnlistmentUnitsPerStudent] int NOT NULL DEFAULT 0;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725140000_AddEnrollmentAndEngineParameters'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [MinSectionEnrollment] int NOT NULL DEFAULT 15;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725140000_AddEnrollmentAndEngineParameters'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [ScheduleTimeBudgetSeconds] int NOT NULL DEFAULT 20;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725140000_AddEnrollmentAndEngineParameters'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [ScheduleMaxStepsThousands] int NOT NULL DEFAULT 2000;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725140000_AddEnrollmentAndEngineParameters'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [EnlistmentOpen] bit NOT NULL DEFAULT CAST(1 AS bit);');
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [MaxEnlistmentUnitsPerStudent] int NOT NULL DEFAULT 0;');
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [MinSectionEnrollment] int NOT NULL DEFAULT 15;');
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [ScheduleTimeBudgetSeconds] int NOT NULL DEFAULT 20;');
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [ScheduleMaxStepsThousands] int NOT NULL DEFAULT 2000;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260725140000_AddEnrollmentAndEngineParameters'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260725140000_AddEnrollmentAndEngineParameters';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260725150000_AddTwoFactorAuth
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260725150000_AddTwoFactorAuth';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725150000_AddTwoFactorAuth'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Users] ADD [TwoFactorEnabled] bit NOT NULL DEFAULT CAST(0 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725150000_AddTwoFactorAuth'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Users] ADD [TwoFactorCodeHash] nvarchar(88) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725150000_AddTwoFactorAuth'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Users] ADD [TwoFactorChallengeHash] nvarchar(88) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725150000_AddTwoFactorAuth'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Users] ADD [TwoFactorCodeExpiresUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725150000_AddTwoFactorAuth'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Users] ADD [TwoFactorAttempts] int NOT NULL DEFAULT 0;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725150000_AddTwoFactorAuth'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [Users] ADD [TwoFactorEnabled] bit NOT NULL DEFAULT CAST(0 AS bit);');
+EXEC(N'    ALTER TABLE [Users] ADD [TwoFactorCodeHash] nvarchar(88) NULL;');
+EXEC(N'    ALTER TABLE [Users] ADD [TwoFactorChallengeHash] nvarchar(88) NULL;');
+EXEC(N'    ALTER TABLE [Users] ADD [TwoFactorCodeExpiresUtc] datetime2 NULL;');
+EXEC(N'    ALTER TABLE [Users] ADD [TwoFactorAttempts] int NOT NULL DEFAULT 0;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260725150000_AddTwoFactorAuth'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260725150000_AddTwoFactorAuth';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
-BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725160000_AddRatingSurvey'
-)
+-- 20260725160000_AddRatingSurvey
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260725160000_AddRatingSurvey';
+IF @Run = 1
 BEGIN
-    EXEC(N'    CREATE TABLE [SurveyInvitations] (
+BEGIN TRANSACTION;
+EXEC(N'    CREATE TABLE [SurveyInvitations] (
         [Id] uniqueidentifier NOT NULL,
         [UserId] uniqueidentifier NOT NULL,
         [RecipientName] nvarchar(201) NOT NULL,
@@ -2009,14 +1094,7 @@ BEGIN
         CONSTRAINT [PK_SurveyInvitations] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_SurveyInvitations_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725160000_AddRatingSurvey'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [SurveyResponses] (
+EXEC(N'    CREATE TABLE [SurveyResponses] (
         [Id] uniqueidentifier NOT NULL,
         [InvitationId] uniqueidentifier NOT NULL,
         [RespondentName] nvarchar(201) NOT NULL,
@@ -2034,91 +1112,31 @@ BEGIN
         CONSTRAINT [PK_SurveyResponses] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_SurveyResponses_SurveyInvitations_InvitationId] FOREIGN KEY ([InvitationId]) REFERENCES [SurveyInvitations] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725160000_AddRatingSurvey'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_SurveyInvitations_TokenHash] ON [SurveyInvitations] ([TokenHash]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725160000_AddRatingSurvey'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_SurveyInvitations_UserId] ON [SurveyInvitations] ([UserId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725160000_AddRatingSurvey'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_SurveyResponses_InvitationId] ON [SurveyResponses] ([InvitationId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260725160000_AddRatingSurvey'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE INDEX [IX_SurveyInvitations_TokenHash] ON [SurveyInvitations] ([TokenHash]);');
+EXEC(N'    CREATE INDEX [IX_SurveyInvitations_UserId] ON [SurveyInvitations] ([UserId]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_SurveyResponses_InvitationId] ON [SurveyResponses] ([InvitationId]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260725160000_AddRatingSurvey'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260725160000_AddRatingSurvey';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260726121743_AddSurveyCollectionControl
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260726121743_AddSurveyCollectionControl';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260726121743_AddSurveyCollectionControl'
-)
-BEGIN
-    EXEC(N'    DROP INDEX [IX_SurveyInvitations_UserId] ON [SurveyInvitations];');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260726121743_AddSurveyCollectionControl'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SurveyInvitations] ADD [InvitedBy] nvarchar(201) NOT NULL DEFAULT N'''';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260726121743_AddSurveyCollectionControl'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SurveyInvitations] ADD [Note] nvarchar(500) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260726121743_AddSurveyCollectionControl'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SurveyInvitations] ADD [NotifiedAtUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260726121743_AddSurveyCollectionControl'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SurveyInvitations] ADD [ReminderCount] int NOT NULL DEFAULT 0;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260726121743_AddSurveyCollectionControl'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [SurveyCampaigns] (
+EXEC(N'    DROP INDEX [IX_SurveyInvitations_UserId] ON [SurveyInvitations];');
+EXEC(N'    ALTER TABLE [SurveyInvitations] ADD [InvitedBy] nvarchar(201) NOT NULL DEFAULT N'''';');
+EXEC(N'    ALTER TABLE [SurveyInvitations] ADD [Note] nvarchar(500) NULL;');
+EXEC(N'    ALTER TABLE [SurveyInvitations] ADD [NotifiedAtUtc] datetime2 NULL;');
+EXEC(N'    ALTER TABLE [SurveyInvitations] ADD [ReminderCount] int NOT NULL DEFAULT 0;');
+EXEC(N'    CREATE TABLE [SurveyCampaigns] (
         [Id] uniqueidentifier NOT NULL,
         [IsOpen] bit NOT NULL,
         [TargetResponses] int NOT NULL,
@@ -2127,227 +1145,79 @@ BEGIN
         [LastChangedBy] nvarchar(201) NOT NULL,
         CONSTRAINT [PK_SurveyCampaigns] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260726121743_AddSurveyCollectionControl'
-)
-BEGIN
-    EXEC(N'    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N''Id'', N''ClosedAtUtc'', N''IsOpen'', N''LastChangedBy'', N''OpenedAtUtc'', N''TargetResponses'') AND [object_id] = OBJECT_ID(N''[SurveyCampaigns]''))
+EXEC(N'    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N''Id'', N''ClosedAtUtc'', N''IsOpen'', N''LastChangedBy'', N''OpenedAtUtc'', N''TargetResponses'') AND [object_id] = OBJECT_ID(N''[SurveyCampaigns]''))
         SET IDENTITY_INSERT [SurveyCampaigns] ON;
     EXEC(N''INSERT INTO [SurveyCampaigns] ([Id], [ClosedAtUtc], [IsOpen], [LastChangedBy], [OpenedAtUtc], [TargetResponses])
     VALUES (''''5e2f0a10-0000-4000-8000-000000000001'''', NULL, CAST(1 AS bit), N''''System'''', ''''2026-01-01T00:00:00.0000000Z'''', 30)'');
     IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N''Id'', N''ClosedAtUtc'', N''IsOpen'', N''LastChangedBy'', N''OpenedAtUtc'', N''TargetResponses'') AND [object_id] = OBJECT_ID(N''[SurveyCampaigns]''))
         SET IDENTITY_INSERT [SurveyCampaigns] OFF;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260726121743_AddSurveyCollectionControl'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_SurveyInvitations_UserId] ON [SurveyInvitations] ([UserId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260726121743_AddSurveyCollectionControl'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE UNIQUE INDEX [IX_SurveyInvitations_UserId] ON [SurveyInvitations] ([UserId]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260726121743_AddSurveyCollectionControl'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260726121743_AddSurveyCollectionControl';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260727111914_AddRequirementApplicabilityAndClassStart
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260727111914_AddRequirementApplicabilityAndClassStart';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727111914_AddRequirementApplicabilityAndClassStart'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [ClassDayStartMinutes] int NOT NULL DEFAULT 0;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727111914_AddRequirementApplicabilityAndClassStart'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [AdmissionRequirements] ADD [AcceptsCertificateOfGrades] bit NOT NULL DEFAULT CAST(0 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727111914_AddRequirementApplicabilityAndClassStart'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [AdmissionRequirements] ADD [AppliesToNewStudents] bit NOT NULL DEFAULT CAST(0 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727111914_AddRequirementApplicabilityAndClassStart'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [AdmissionRequirements] ADD [AppliesToTransferees] bit NOT NULL DEFAULT CAST(0 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727111914_AddRequirementApplicabilityAndClassStart'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [AdmissionRequirements] ADD [IsRequiredForAuthorization] bit NOT NULL DEFAULT CAST(0 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727111914_AddRequirementApplicabilityAndClassStart'
-)
-BEGIN
-    EXEC(N'    UPDATE [SystemSettings] SET [ClassDayStartMinutes] = 420;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727111914_AddRequirementApplicabilityAndClassStart'
-)
-BEGIN
-    EXEC(N'    UPDATE [AdmissionRequirements] SET [AppliesToNewStudents] = 1, [AppliesToTransferees] = 1;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727111914_AddRequirementApplicabilityAndClassStart'
-)
-BEGIN
-    EXEC(N'    UPDATE [AdmissionRequirements]
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [ClassDayStartMinutes] int NOT NULL DEFAULT 0;');
+EXEC(N'    ALTER TABLE [AdmissionRequirements] ADD [AcceptsCertificateOfGrades] bit NOT NULL DEFAULT CAST(0 AS bit);');
+EXEC(N'    ALTER TABLE [AdmissionRequirements] ADD [AppliesToNewStudents] bit NOT NULL DEFAULT CAST(0 AS bit);');
+EXEC(N'    ALTER TABLE [AdmissionRequirements] ADD [AppliesToTransferees] bit NOT NULL DEFAULT CAST(0 AS bit);');
+EXEC(N'    ALTER TABLE [AdmissionRequirements] ADD [IsRequiredForAuthorization] bit NOT NULL DEFAULT CAST(0 AS bit);');
+EXEC(N'    UPDATE [SystemSettings] SET [ClassDayStartMinutes] = 420;');
+EXEC(N'    UPDATE [AdmissionRequirements] SET [AppliesToNewStudents] = 1, [AppliesToTransferees] = 1;');
+EXEC(N'    UPDATE [AdmissionRequirements]
     SET [AppliesToTransferees] = 0
     WHERE [Code] IN (''Form138_SF9'', ''Form137_SF10'', ''GoodMoral'');');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727111914_AddRequirementApplicabilityAndClassStart'
-)
-BEGIN
-    EXEC(N'    UPDATE [AdmissionRequirements]
+EXEC(N'    UPDATE [AdmissionRequirements]
     SET [AppliesToNewStudents] = 0
     WHERE [Code] IN (''OfficialTranscript'', ''HonorableDismissal'');');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727111914_AddRequirementApplicabilityAndClassStart'
-)
-BEGIN
-    EXEC(N'    UPDATE [AdmissionRequirements]
+EXEC(N'    UPDATE [AdmissionRequirements]
     SET [IsRequiredForAuthorization] = 1
     WHERE [Code] IN (''Form138_SF9'', ''GoodMoral'', ''OfficialTranscript'', ''HonorableDismissal'');');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727111914_AddRequirementApplicabilityAndClassStart'
-)
-BEGIN
-    EXEC(N'    UPDATE [AdmissionRequirements] SET [AcceptsCertificateOfGrades] = 1 WHERE [Code] = ''OfficialTranscript'';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727111914_AddRequirementApplicabilityAndClassStart'
-)
-BEGIN
-    EXEC(N'    UPDATE d
+EXEC(N'    UPDATE [AdmissionRequirements] SET [AcceptsCertificateOfGrades] = 1 WHERE [Code] = ''OfficialTranscript'';');
+EXEC(N'    UPDATE d
     SET d.[Status] = ''CertificateOfGrades''
     FROM [RegistrationDocuments] d
     WHERE d.[RequirementCode] = ''OfficialTranscript'' AND d.[Status] = ''XeroxCopy'';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727111914_AddRequirementApplicabilityAndClassStart'
-)
-BEGIN
-    EXEC(N'    DELETE d
+EXEC(N'    DELETE d
     FROM [RegistrationDocuments] d
     INNER JOIN [StudentRegistrations] r ON r.[Id] = d.[StudentRegistrationId]
     INNER JOIN [AdmissionRequirements] a ON a.[Code] = d.[RequirementCode]
     WHERE (r.[StudentType] = ''Transferee'' AND a.[AppliesToTransferees] = 0)
        OR (r.[StudentType] <> ''Transferee'' AND a.[AppliesToNewStudents] = 0);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727111914_AddRequirementApplicabilityAndClassStart'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260727111914_AddRequirementApplicabilityAndClassStart'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260727111914_AddRequirementApplicabilityAndClassStart';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260727121150_AddTransfereeEvaluationAndYearLevel
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260727121150_AddTransfereeEvaluationAndYearLevel';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727121150_AddTransfereeEvaluationAndYearLevel'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [YearLevel] int NOT NULL DEFAULT 0;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727121150_AddTransfereeEvaluationAndYearLevel'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [YearLevelSetAtUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727121150_AddTransfereeEvaluationAndYearLevel'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [YearLevelSetByUserId] uniqueidentifier NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727121150_AddTransfereeEvaluationAndYearLevel'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ScheduleAssignments] ADD [AmendedAtUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727121150_AddTransfereeEvaluationAndYearLevel'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ScheduleAssignments] ADD [AmendedByUserId] uniqueidentifier NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727121150_AddTransfereeEvaluationAndYearLevel'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ScheduleAssignments] ADD [IsAmended] bit NOT NULL DEFAULT CAST(0 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727121150_AddTransfereeEvaluationAndYearLevel'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [TransfereeEvaluations] (
+EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [YearLevel] int NOT NULL DEFAULT 0;');
+EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [YearLevelSetAtUtc] datetime2 NULL;');
+EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [YearLevelSetByUserId] uniqueidentifier NULL;');
+EXEC(N'    ALTER TABLE [ScheduleAssignments] ADD [AmendedAtUtc] datetime2 NULL;');
+EXEC(N'    ALTER TABLE [ScheduleAssignments] ADD [AmendedByUserId] uniqueidentifier NULL;');
+EXEC(N'    ALTER TABLE [ScheduleAssignments] ADD [IsAmended] bit NOT NULL DEFAULT CAST(0 AS bit);');
+EXEC(N'    CREATE TABLE [TransfereeEvaluations] (
         [Id] uniqueidentifier NOT NULL,
         [StudentRegistrationId] uniqueidentifier NOT NULL,
         [CurriculumId] uniqueidentifier NULL,
@@ -2363,14 +1233,7 @@ BEGIN
         CONSTRAINT [FK_TransfereeEvaluations_Curricula_CurriculumId] FOREIGN KEY ([CurriculumId]) REFERENCES [Curricula] ([Id]) ON DELETE SET NULL,
         CONSTRAINT [FK_TransfereeEvaluations_StudentRegistrations_StudentRegistrationId] FOREIGN KEY ([StudentRegistrationId]) REFERENCES [StudentRegistrations] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727121150_AddTransfereeEvaluationAndYearLevel'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [TransfereeEvaluationItems] (
+EXEC(N'    CREATE TABLE [TransfereeEvaluationItems] (
         [Id] uniqueidentifier NOT NULL,
         [TransfereeEvaluationId] uniqueidentifier NOT NULL,
         [SubjectId] uniqueidentifier NOT NULL,
@@ -2381,133 +1244,65 @@ BEGIN
         CONSTRAINT [FK_TransfereeEvaluationItems_Subjects_SubjectId] FOREIGN KEY ([SubjectId]) REFERENCES [Subjects] ([Id]) ON DELETE NO ACTION,
         CONSTRAINT [FK_TransfereeEvaluationItems_TransfereeEvaluations_TransfereeEvaluationId] FOREIGN KEY ([TransfereeEvaluationId]) REFERENCES [TransfereeEvaluations] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727121150_AddTransfereeEvaluationAndYearLevel'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_TransfereeEvaluationItems_SubjectId] ON [TransfereeEvaluationItems] ([SubjectId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727121150_AddTransfereeEvaluationAndYearLevel'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_TransfereeEvaluationItems_TransfereeEvaluationId_SubjectId] ON [TransfereeEvaluationItems] ([TransfereeEvaluationId], [SubjectId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727121150_AddTransfereeEvaluationAndYearLevel'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_TransfereeEvaluations_CurriculumId] ON [TransfereeEvaluations] ([CurriculumId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727121150_AddTransfereeEvaluationAndYearLevel'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_TransfereeEvaluations_StudentRegistrationId] ON [TransfereeEvaluations] ([StudentRegistrationId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727121150_AddTransfereeEvaluationAndYearLevel'
-)
-BEGIN
-    EXEC(N'    UPDATE [StudentRegistrations] SET [YearLevel] = 1 WHERE [YearLevel] < 1;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727121150_AddTransfereeEvaluationAndYearLevel'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE INDEX [IX_TransfereeEvaluationItems_SubjectId] ON [TransfereeEvaluationItems] ([SubjectId]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_TransfereeEvaluationItems_TransfereeEvaluationId_SubjectId] ON [TransfereeEvaluationItems] ([TransfereeEvaluationId], [SubjectId]);');
+EXEC(N'    CREATE INDEX [IX_TransfereeEvaluations_CurriculumId] ON [TransfereeEvaluations] ([CurriculumId]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_TransfereeEvaluations_StudentRegistrationId] ON [TransfereeEvaluations] ([StudentRegistrationId]);');
+EXEC(N'    UPDATE [StudentRegistrations] SET [YearLevel] = 1 WHERE [YearLevel] < 1;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260727121150_AddTransfereeEvaluationAndYearLevel'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260727121150_AddTransfereeEvaluationAndYearLevel';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260727233553_AddTermActivationControlAndConfirmation
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260727233553_AddTermActivationControlAndConfirmation';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727233553_AddTermActivationControlAndConfirmation'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [TermActivations] ADD [DeclaredYearLevel] int NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727233553_AddTermActivationControlAndConfirmation'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [TermActivationOpen] bit NOT NULL DEFAULT CAST(1 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260727233553_AddTermActivationControlAndConfirmation'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [TermActivations] ADD [DeclaredYearLevel] int NULL;');
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [TermActivationOpen] bit NOT NULL DEFAULT CAST(1 AS bit);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260727233553_AddTermActivationControlAndConfirmation'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260727233553_AddTermActivationControlAndConfirmation';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260729112156_AddSeatDrop
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260729112156_AddSeatDrop';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260729112156_AddSeatDrop'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SlotRequests] ADD [DropReason] nvarchar(500) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260729112156_AddSeatDrop'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SlotRequests] ADD [DroppedAtUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260729112156_AddSeatDrop'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SlotRequests] ADD [DroppedByUserId] uniqueidentifier NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260729112156_AddSeatDrop'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [SlotRequests] ADD [DropReason] nvarchar(500) NULL;');
+EXEC(N'    ALTER TABLE [SlotRequests] ADD [DroppedAtUtc] datetime2 NULL;');
+EXEC(N'    ALTER TABLE [SlotRequests] ADD [DroppedByUserId] uniqueidentifier NULL;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260729112156_AddSeatDrop'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260729112156_AddSeatDrop';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
-BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260805132530_AddStudentSubjectRecord'
-)
+-- 20260805132530_AddStudentSubjectRecord
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260805132530_AddStudentSubjectRecord';
+IF @Run = 1
 BEGIN
-    EXEC(N'    CREATE TABLE [StudentSubjectRecords] (
+BEGIN TRANSACTION;
+EXEC(N'    CREATE TABLE [StudentSubjectRecords] (
         [Id] uniqueidentifier NOT NULL,
         [StudentRegistrationId] uniqueidentifier NOT NULL,
         [SubjectId] uniqueidentifier NOT NULL,
@@ -2522,133 +1317,65 @@ BEGIN
         CONSTRAINT [FK_StudentSubjectRecords_StudentRegistrations_StudentRegistrationId] FOREIGN KEY ([StudentRegistrationId]) REFERENCES [StudentRegistrations] ([Id]) ON DELETE CASCADE,
         CONSTRAINT [FK_StudentSubjectRecords_Subjects_SubjectId] FOREIGN KEY ([SubjectId]) REFERENCES [Subjects] ([Id]) ON DELETE NO ACTION
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260805132530_AddStudentSubjectRecord'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_StudentSubjectRecords_SemesterId] ON [StudentSubjectRecords] ([SemesterId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260805132530_AddStudentSubjectRecord'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_StudentSubjectRecords_StudentRegistrationId_SubjectId_SemesterId] ON [StudentSubjectRecords] ([StudentRegistrationId], [SubjectId], [SemesterId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260805132530_AddStudentSubjectRecord'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_StudentSubjectRecords_StudentRegistrationId_Verdict] ON [StudentSubjectRecords] ([StudentRegistrationId], [Verdict]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260805132530_AddStudentSubjectRecord'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_StudentSubjectRecords_SubjectId] ON [StudentSubjectRecords] ([SubjectId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260805132530_AddStudentSubjectRecord'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE INDEX [IX_StudentSubjectRecords_SemesterId] ON [StudentSubjectRecords] ([SemesterId]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_StudentSubjectRecords_StudentRegistrationId_SubjectId_SemesterId] ON [StudentSubjectRecords] ([StudentRegistrationId], [SubjectId], [SemesterId]);');
+EXEC(N'    CREATE INDEX [IX_StudentSubjectRecords_StudentRegistrationId_Verdict] ON [StudentSubjectRecords] ([StudentRegistrationId], [Verdict]);');
+EXEC(N'    CREATE INDEX [IX_StudentSubjectRecords_SubjectId] ON [StudentSubjectRecords] ([SubjectId]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260805132530_AddStudentSubjectRecord'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260805132530_AddStudentSubjectRecord';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260805140016_AddChecklistProvenanceAndScheduleConcurrency
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260805140016_AddChecklistProvenanceAndScheduleConcurrency';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260805140016_AddChecklistProvenanceAndScheduleConcurrency'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ScheduleAssignments] ADD [RowVersion] rowversion NOT NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260805140016_AddChecklistProvenanceAndScheduleConcurrency'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [RegistrationDocuments] ADD [UpdatedAtUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260805140016_AddChecklistProvenanceAndScheduleConcurrency'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [RegistrationDocuments] ADD [VerifiedByUserId] uniqueidentifier NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260805140016_AddChecklistProvenanceAndScheduleConcurrency'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [ScheduleAssignments] ADD [RowVersion] rowversion NOT NULL;');
+EXEC(N'    ALTER TABLE [RegistrationDocuments] ADD [UpdatedAtUtc] datetime2 NULL;');
+EXEC(N'    ALTER TABLE [RegistrationDocuments] ADD [VerifiedByUserId] uniqueidentifier NULL;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260805140016_AddChecklistProvenanceAndScheduleConcurrency'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260805140016_AddChecklistProvenanceAndScheduleConcurrency';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260805142320_AddLoginLockout
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260805142320_AddLoginLockout';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260805142320_AddLoginLockout'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Users] ADD [FailedLoginCount] int NOT NULL DEFAULT 0;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260805142320_AddLoginLockout'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Users] ADD [LockedOutUntilUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260805142320_AddLoginLockout'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [Users] ADD [FailedLoginCount] int NOT NULL DEFAULT 0;');
+EXEC(N'    ALTER TABLE [Users] ADD [LockedOutUntilUtc] datetime2 NULL;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260805142320_AddLoginLockout'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260805142320_AddLoginLockout';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20260805143506_AddEmailOutboxAndReminderInterval
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20260805143506_AddEmailOutboxAndReminderInterval';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260805143506_AddEmailOutboxAndReminderInterval'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [LastRemindedAtUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260805143506_AddEmailOutboxAndReminderInterval'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [OutboxEmails] (
+EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [LastRemindedAtUtc] datetime2 NULL;');
+EXEC(N'    CREATE TABLE [OutboxEmails] (
         [Id] uniqueidentifier NOT NULL,
         [ToEmail] nvarchar(256) NOT NULL,
         [ToName] nvarchar(200) NOT NULL,
@@ -2664,96 +1391,46 @@ BEGIN
         [SentAtUtc] datetime2 NULL,
         CONSTRAINT [PK_OutboxEmails] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260805143506_AddEmailOutboxAndReminderInterval'
-)
-BEGIN
-    EXEC(N'    EXEC(N''CREATE INDEX [IX_OutboxEmails_DedupeKey] ON [OutboxEmails] ([DedupeKey]) WHERE [Status] = ''''Pending'''''');');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260805143506_AddEmailOutboxAndReminderInterval'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_OutboxEmails_Status_NextAttemptAtUtc] ON [OutboxEmails] ([Status], [NextAttemptAtUtc]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20260805143506_AddEmailOutboxAndReminderInterval'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    EXEC(N''CREATE INDEX [IX_OutboxEmails_DedupeKey] ON [OutboxEmails] ([DedupeKey]) WHERE [Status] = ''''Pending'''''');');
+EXEC(N'    CREATE INDEX [IX_OutboxEmails_Status_NextAttemptAtUtc] ON [OutboxEmails] ([Status], [NextAttemptAtUtc]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20260805143506_AddEmailOutboxAndReminderInterval'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20260805143506_AddEmailOutboxAndReminderInterval';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20261008132414_AddInstitutionName
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261008132414_AddInstitutionName';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261008132414_AddInstitutionName'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [InstitutionName] nvarchar(120) NOT NULL DEFAULT N''STI College Alaminos'';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261008132414_AddInstitutionName'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [InstitutionName] nvarchar(120) NOT NULL DEFAULT N''STI College Alaminos'';');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261008132414_AddInstitutionName'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261008132414_AddInstitutionName';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20261112110628_AddReportFidelityFields
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261112110628_AddReportFidelityFields';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261112110628_AddReportFidelityFields'
-)
-BEGIN
-    EXEC(N'    CREATE SEQUENCE [ClassNumbers] AS int START WITH 1001 INCREMENT BY 1 NO CYCLE;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261112110628_AddReportFidelityFields'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Users] ADD [ProgramHeadOf] nvarchar(20) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261112110628_AddReportFidelityFields'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [LabTeachingCreditFactor] float NOT NULL DEFAULT 1.0E0;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261112110628_AddReportFidelityFields'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Sections] ADD [ClassNumber] int NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261112110628_AddReportFidelityFields'
-)
-BEGIN
-    EXEC(N'    WITH numbered AS (
+EXEC(N'    CREATE SEQUENCE [ClassNumbers] AS int START WITH 1001 INCREMENT BY 1 NO CYCLE;');
+EXEC(N'    ALTER TABLE [Users] ADD [ProgramHeadOf] nvarchar(20) NULL;');
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [LabTeachingCreditFactor] float NOT NULL DEFAULT 1.0E0;');
+EXEC(N'    ALTER TABLE [Sections] ADD [ClassNumber] int NULL;');
+EXEC(N'    WITH numbered AS (
         SELECT [ClassNumber], ROW_NUMBER() OVER (ORDER BY [SectionCode], [Id]) AS rn
         FROM [Sections])
     UPDATE numbered SET [ClassNumber] = 1000 + rn;
@@ -2761,14 +1438,7 @@ BEGIN
     DECLARE @next int = ISNULL((SELECT MAX([ClassNumber]) FROM [Sections]), 1000) + 1;
     DECLARE @restart nvarchar(100) = N''ALTER SEQUENCE [ClassNumbers] RESTART WITH '' + CAST(@next AS nvarchar(12));
     EXEC sp_executesql @restart;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261112110628_AddReportFidelityFields'
-)
-BEGIN
-    EXEC(N'    DECLARE @var4 nvarchar(max);
+EXEC(N'    DECLARE @var4 nvarchar(max);
     SELECT @var4 = QUOTENAME([d].[name])
     FROM [sys].[default_constraints] [d]
     INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
@@ -2777,82 +1447,46 @@ BEGIN
     EXEC(N''UPDATE [Sections] SET [ClassNumber] = NEXT VALUE FOR [ClassNumbers] WHERE [ClassNumber] IS NULL'');
     ALTER TABLE [Sections] ALTER COLUMN [ClassNumber] int NOT NULL;
     ALTER TABLE [Sections] ADD DEFAULT (NEXT VALUE FOR [ClassNumbers]) FOR [ClassNumber];');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261112110628_AddReportFidelityFields'
-)
-BEGIN
-    EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_Users_ProgramHeadOf] ON [Users] ([ProgramHeadOf]) WHERE [ProgramHeadOf] IS NOT NULL'');');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261112110628_AddReportFidelityFields'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_Sections_ClassNumber] ON [Sections] ([ClassNumber]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261112110628_AddReportFidelityFields'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_Users_ProgramHeadOf] ON [Users] ([ProgramHeadOf]) WHERE [ProgramHeadOf] IS NOT NULL'');');
+EXEC(N'    CREATE UNIQUE INDEX [IX_Sections_ClassNumber] ON [Sections] ([ClassNumber]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261112110628_AddReportFidelityFields'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261112110628_AddReportFidelityFields';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20261128045250_AddDocumentSubmittedOn
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261128045250_AddDocumentSubmittedOn';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261128045250_AddDocumentSubmittedOn'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [RegistrationDocuments] ADD [SubmittedOn] date NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261128045250_AddDocumentSubmittedOn'
-)
-BEGIN
-    EXEC(N'    UPDATE RegistrationDocuments
+EXEC(N'    ALTER TABLE [RegistrationDocuments] ADD [SubmittedOn] date NULL;');
+EXEC(N'    UPDATE RegistrationDocuments
     SET SubmittedOn = CAST(DATEADD(HOUR, 8, UpdatedAtUtc) AS date)
     WHERE Status <> ''NotSubmitted'' AND UpdatedAtUtc IS NOT NULL AND SubmittedOn IS NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261128045250_AddDocumentSubmittedOn'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261128045250_AddDocumentSubmittedOn'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261128045250_AddDocumentSubmittedOn';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20261128053355_AddUserAvatar
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261128053355_AddUserAvatar';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261128053355_AddUserAvatar'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Users] ADD [AvatarUpdatedAtUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261128053355_AddUserAvatar'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [UserAvatars] (
+EXEC(N'    ALTER TABLE [Users] ADD [AvatarUpdatedAtUtc] datetime2 NULL;');
+EXEC(N'    CREATE TABLE [UserAvatars] (
         [UserId] uniqueidentifier NOT NULL,
         [Content] varbinary(max) NOT NULL,
         [ContentType] nvarchar(20) NOT NULL,
@@ -2860,48 +1494,40 @@ BEGIN
         CONSTRAINT [PK_UserAvatars] PRIMARY KEY ([UserId]),
         CONSTRAINT [FK_UserAvatars_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261128053355_AddUserAvatar'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261128053355_AddUserAvatar'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261128053355_AddUserAvatar';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20261203133832_AddUserSessionVersion
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261203133832_AddUserSessionVersion';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261203133832_AddUserSessionVersion'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Users] ADD [SessionVersion] int NOT NULL DEFAULT 0;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261203133832_AddUserSessionVersion'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [Users] ADD [SessionVersion] int NOT NULL DEFAULT 0;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261203133832_AddUserSessionVersion'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261203133832_AddUserSessionVersion';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
-BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261214073154_AddFeedbackReports'
-)
+-- 20261214073154_AddFeedbackReports
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261214073154_AddFeedbackReports';
+IF @Run = 1
 BEGIN
-    EXEC(N'    CREATE TABLE [FeedbackReports] (
+BEGIN TRANSACTION;
+EXEC(N'    CREATE TABLE [FeedbackReports] (
         [Id] uniqueidentifier NOT NULL,
         [Reference] nvarchar(12) NOT NULL,
         [Kind] nvarchar(20) NOT NULL,
@@ -2925,81 +1551,35 @@ BEGIN
         CONSTRAINT [PK_FeedbackReports] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_FeedbackReports_Users_ReporterUserId] FOREIGN KEY ([ReporterUserId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261214073154_AddFeedbackReports'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [FeedbackScreenshots] (
+EXEC(N'    CREATE TABLE [FeedbackScreenshots] (
         [FeedbackReportId] uniqueidentifier NOT NULL,
         [Content] varbinary(max) NOT NULL,
         [ContentType] nvarchar(30) NOT NULL,
         CONSTRAINT [PK_FeedbackScreenshots] PRIMARY KEY ([FeedbackReportId]),
         CONSTRAINT [FK_FeedbackScreenshots_FeedbackReports_FeedbackReportId] FOREIGN KEY ([FeedbackReportId]) REFERENCES [FeedbackReports] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261214073154_AddFeedbackReports'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_FeedbackReports_Reference] ON [FeedbackReports] ([Reference]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261214073154_AddFeedbackReports'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_FeedbackReports_ReporterUserId_CreatedAtUtc] ON [FeedbackReports] ([ReporterUserId], [CreatedAtUtc]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261214073154_AddFeedbackReports'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_FeedbackReports_Status_CreatedAtUtc] ON [FeedbackReports] ([Status], [CreatedAtUtc]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261214073154_AddFeedbackReports'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE UNIQUE INDEX [IX_FeedbackReports_Reference] ON [FeedbackReports] ([Reference]);');
+EXEC(N'    CREATE INDEX [IX_FeedbackReports_ReporterUserId_CreatedAtUtc] ON [FeedbackReports] ([ReporterUserId], [CreatedAtUtc]);');
+EXEC(N'    CREATE INDEX [IX_FeedbackReports_Status_CreatedAtUtc] ON [FeedbackReports] ([Status], [CreatedAtUtc]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261214073154_AddFeedbackReports'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261214073154_AddFeedbackReports';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20261217034033_AddOjtAndClearance
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261217034033_AddOjtAndClearance';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [Subjects] ADD [IsInternship] bit NOT NULL DEFAULT CAST(0 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    UPDATE [Subjects] SET [IsInternship] = 1 WHERE [Title] LIKE ''%internship%'' OR [Title] LIKE ''%practicum%'' OR [Title] LIKE ''%on-the-job%'' OR [Title] LIKE ''%on the job%'' OR [Code] LIKE ''%OJT%'';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [ClearanceNoteTemplates] (
+EXEC(N'    ALTER TABLE [Subjects] ADD [IsInternship] bit NOT NULL DEFAULT CAST(0 AS bit);');
+EXEC(N'    UPDATE [Subjects] SET [IsInternship] = 1 WHERE [Title] LIKE ''%internship%'' OR [Title] LIKE ''%practicum%'' OR [Title] LIKE ''%on-the-job%'' OR [Title] LIKE ''%on the job%'' OR [Code] LIKE ''%OJT%'';');
+EXEC(N'    CREATE TABLE [ClearanceNoteTemplates] (
         [Id] uniqueidentifier NOT NULL,
         [OfficeId] uniqueidentifier NOT NULL,
         [Title] nvarchar(100) NOT NULL,
@@ -3008,14 +1588,7 @@ BEGIN
         [CreatedAtUtc] datetime2 NOT NULL,
         CONSTRAINT [PK_ClearanceNoteTemplates] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [ClearanceOffices] (
+EXEC(N'    CREATE TABLE [ClearanceOffices] (
         [Id] uniqueidentifier NOT NULL,
         [Name] nvarchar(100) NOT NULL,
         [Kind] nvarchar(20) NOT NULL,
@@ -3023,14 +1596,7 @@ BEGIN
         [IsActive] bit NOT NULL,
         CONSTRAINT [PK_ClearanceOffices] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [ClearancePeriods] (
+EXEC(N'    CREATE TABLE [ClearancePeriods] (
         [Id] uniqueidentifier NOT NULL,
         [SemesterId] uniqueidentifier NOT NULL,
         [OpenDate] date NOT NULL,
@@ -3040,14 +1606,7 @@ BEGIN
         CONSTRAINT [CK_ClearancePeriods_Dates] CHECK ([CloseDate] >= [OpenDate]),
         CONSTRAINT [FK_ClearancePeriods_Semesters_SemesterId] FOREIGN KEY ([SemesterId]) REFERENCES [Semesters] ([Id]) ON DELETE NO ACTION
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [HostEstablishments] (
+EXEC(N'    CREATE TABLE [HostEstablishments] (
         [Id] uniqueidentifier NOT NULL,
         [Name] nvarchar(200) NOT NULL,
         [Address] nvarchar(300) NOT NULL,
@@ -3057,14 +1616,7 @@ BEGIN
         [UpdatedAtUtc] datetime2 NOT NULL,
         CONSTRAINT [PK_HostEstablishments] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [OjtRequirements] (
+EXEC(N'    CREATE TABLE [OjtRequirements] (
         [Id] uniqueidentifier NOT NULL,
         [Program] nvarchar(10) NOT NULL,
         [SemesterId] uniqueidentifier NOT NULL,
@@ -3076,14 +1628,7 @@ BEGIN
         CONSTRAINT [CK_OjtRequirements_Hours] CHECK ([RequiredHours] > 0 AND [MaxHoursPerDay] > 0 AND [MaxHoursPerDay] <= 24),
         CONSTRAINT [FK_OjtRequirements_Semesters_SemesterId] FOREIGN KEY ([SemesterId]) REFERENCES [Semesters] ([Id]) ON DELETE NO ACTION
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [ResumeProfiles] (
+EXEC(N'    CREATE TABLE [ResumeProfiles] (
         [Id] uniqueidentifier NOT NULL,
         [StudentRegistrationId] uniqueidentifier NOT NULL,
         [Objective] nvarchar(1000) NOT NULL,
@@ -3091,14 +1636,7 @@ BEGIN
         CONSTRAINT [PK_ResumeProfiles] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_ResumeProfiles_StudentRegistrations_StudentRegistrationId] FOREIGN KEY ([StudentRegistrationId]) REFERENCES [StudentRegistrations] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [StoredFiles] (
+EXEC(N'    CREATE TABLE [StoredFiles] (
         [Id] uniqueidentifier NOT NULL,
         [FileName] nvarchar(200) NOT NULL,
         [ContentType] nvarchar(40) NOT NULL,
@@ -3109,14 +1647,7 @@ BEGIN
         [IsSensitive] bit NOT NULL,
         CONSTRAINT [PK_StoredFiles] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [StudentOjts] (
+EXEC(N'    CREATE TABLE [StudentOjts] (
         [Id] uniqueidentifier NOT NULL,
         [StudentRegistrationId] uniqueidentifier NOT NULL,
         [SemesterId] uniqueidentifier NOT NULL,
@@ -3130,14 +1661,7 @@ BEGIN
         CONSTRAINT [FK_StudentOjts_Semesters_SemesterId] FOREIGN KEY ([SemesterId]) REFERENCES [Semesters] ([Id]) ON DELETE NO ACTION,
         CONSTRAINT [FK_StudentOjts_StudentRegistrations_StudentRegistrationId] FOREIGN KEY ([StudentRegistrationId]) REFERENCES [StudentRegistrations] ([Id]) ON DELETE NO ACTION
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [ClearanceSignatories] (
+EXEC(N'    CREATE TABLE [ClearanceSignatories] (
         [Id] uniqueidentifier NOT NULL,
         [OfficeId] uniqueidentifier NOT NULL,
         [UserId] uniqueidentifier NOT NULL,
@@ -3150,14 +1674,7 @@ BEGIN
         CONSTRAINT [FK_ClearanceSignatories_ClearanceOffices_OfficeId] FOREIGN KEY ([OfficeId]) REFERENCES [ClearanceOffices] ([Id]) ON DELETE CASCADE,
         CONSTRAINT [FK_ClearanceSignatories_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [Deficiencies] (
+EXEC(N'    CREATE TABLE [Deficiencies] (
         [Id] uniqueidentifier NOT NULL,
         [StudentRegistrationId] uniqueidentifier NOT NULL,
         [OfficeId] uniqueidentifier NOT NULL,
@@ -3182,14 +1699,7 @@ BEGIN
         CONSTRAINT [FK_Deficiencies_ClearanceOffices_OfficeId] FOREIGN KEY ([OfficeId]) REFERENCES [ClearanceOffices] ([Id]) ON DELETE NO ACTION,
         CONSTRAINT [FK_Deficiencies_StudentRegistrations_StudentRegistrationId] FOREIGN KEY ([StudentRegistrationId]) REFERENCES [StudentRegistrations] ([Id]) ON DELETE NO ACTION
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [Clearances] (
+EXEC(N'    CREATE TABLE [Clearances] (
         [Id] uniqueidentifier NOT NULL,
         [StudentRegistrationId] uniqueidentifier NOT NULL,
         [PeriodId] uniqueidentifier NOT NULL,
@@ -3205,14 +1715,7 @@ BEGIN
         CONSTRAINT [FK_Clearances_ClearancePeriods_PeriodId] FOREIGN KEY ([PeriodId]) REFERENCES [ClearancePeriods] ([Id]) ON DELETE NO ACTION,
         CONSTRAINT [FK_Clearances_StudentRegistrations_StudentRegistrationId] FOREIGN KEY ([StudentRegistrationId]) REFERENCES [StudentRegistrations] ([Id]) ON DELETE NO ACTION
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [ResumeItems] (
+EXEC(N'    CREATE TABLE [ResumeItems] (
         [Id] uniqueidentifier NOT NULL,
         [ResumeProfileId] uniqueidentifier NOT NULL,
         [Section] nvarchar(20) NOT NULL,
@@ -3225,14 +1728,7 @@ BEGIN
         CONSTRAINT [CK_ResumeItems_Dates] CHECK ([DateTo] IS NULL OR [DateFrom] IS NULL OR [DateTo] >= [DateFrom]),
         CONSTRAINT [FK_ResumeItems_ResumeProfiles_ResumeProfileId] FOREIGN KEY ([ResumeProfileId]) REFERENCES [ResumeProfiles] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [OjtPlacements] (
+EXEC(N'    CREATE TABLE [OjtPlacements] (
         [Id] uniqueidentifier NOT NULL,
         [StudentOjtId] uniqueidentifier NOT NULL,
         [PlacementNo] int NOT NULL,
@@ -3273,14 +1769,7 @@ BEGIN
         CONSTRAINT [FK_OjtPlacements_HostEstablishments_HostEstablishmentId] FOREIGN KEY ([HostEstablishmentId]) REFERENCES [HostEstablishments] ([Id]) ON DELETE NO ACTION,
         CONSTRAINT [FK_OjtPlacements_StudentOjts_StudentOjtId] FOREIGN KEY ([StudentOjtId]) REFERENCES [StudentOjts] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [PromissoryNotes] (
+EXEC(N'    CREATE TABLE [PromissoryNotes] (
         [Id] uniqueidentifier NOT NULL,
         [DeficiencyId] uniqueidentifier NOT NULL,
         [Amount] decimal(12,2) NOT NULL,
@@ -3292,14 +1781,7 @@ BEGIN
         CONSTRAINT [PK_PromissoryNotes] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_PromissoryNotes_Deficiencies_DeficiencyId] FOREIGN KEY ([DeficiencyId]) REFERENCES [Deficiencies] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [ClearanceCertificates] (
+EXEC(N'    CREATE TABLE [ClearanceCertificates] (
         [Id] uniqueidentifier NOT NULL,
         [ClearanceId] uniqueidentifier NOT NULL,
         [ReferenceNo] nvarchar(30) NOT NULL,
@@ -3310,14 +1792,7 @@ BEGIN
         CONSTRAINT [PK_ClearanceCertificates] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_ClearanceCertificates_Clearances_ClearanceId] FOREIGN KEY ([ClearanceId]) REFERENCES [Clearances] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [ClearanceItems] (
+EXEC(N'    CREATE TABLE [ClearanceItems] (
         [Id] uniqueidentifier NOT NULL,
         [ClearanceId] uniqueidentifier NOT NULL,
         [OfficeId] uniqueidentifier NOT NULL,
@@ -3332,14 +1807,7 @@ BEGIN
         CONSTRAINT [FK_ClearanceItems_ClearanceOffices_OfficeId] FOREIGN KEY ([OfficeId]) REFERENCES [ClearanceOffices] ([Id]) ON DELETE NO ACTION,
         CONSTRAINT [FK_ClearanceItems_Clearances_ClearanceId] FOREIGN KEY ([ClearanceId]) REFERENCES [Clearances] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [DutyDays] (
+EXEC(N'    CREATE TABLE [DutyDays] (
         [Id] uniqueidentifier NOT NULL,
         [PlacementId] uniqueidentifier NOT NULL,
         [WorkDate] date NOT NULL,
@@ -3355,14 +1823,7 @@ BEGIN
         CONSTRAINT [PK_DutyDays] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_DutyDays_OjtPlacements_PlacementId] FOREIGN KEY ([PlacementId]) REFERENCES [OjtPlacements] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [OjtDocuments] (
+EXEC(N'    CREATE TABLE [OjtDocuments] (
         [Id] uniqueidentifier NOT NULL,
         [PlacementId] uniqueidentifier NOT NULL,
         [Type] nvarchar(30) NOT NULL,
@@ -3374,14 +1835,7 @@ BEGIN
         CONSTRAINT [PK_OjtDocuments] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_OjtDocuments_OjtPlacements_PlacementId] FOREIGN KEY ([PlacementId]) REFERENCES [OjtPlacements] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [SigningRequests] (
+EXEC(N'    CREATE TABLE [SigningRequests] (
         [Id] uniqueidentifier NOT NULL,
         [ItemId] uniqueidentifier NOT NULL,
         [OfficeId] uniqueidentifier NOT NULL,
@@ -3400,14 +1854,7 @@ BEGIN
         CONSTRAINT [PK_SigningRequests] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_SigningRequests_ClearanceItems_ItemId] FOREIGN KEY ([ItemId]) REFERENCES [ClearanceItems] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [DtrPunches] (
+EXEC(N'    CREATE TABLE [DtrPunches] (
         [Id] uniqueidentifier NOT NULL,
         [DutyDayId] uniqueidentifier NOT NULL,
         [TimeInUtc] datetime2 NOT NULL,
@@ -3419,14 +1866,7 @@ BEGIN
         CONSTRAINT [CK_DtrPunches_Order] CHECK ([TimeOutUtc] IS NULL OR [TimeOutUtc] > [TimeInUtc]),
         CONSTRAINT [FK_DtrPunches_DutyDays_DutyDayId] FOREIGN KEY ([DutyDayId]) REFERENCES [DutyDays] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [JournalImages] (
+EXEC(N'    CREATE TABLE [JournalImages] (
         [Id] uniqueidentifier NOT NULL,
         [DutyDayId] uniqueidentifier NOT NULL,
         [FileId] uniqueidentifier NOT NULL,
@@ -3435,344 +1875,77 @@ BEGIN
         CONSTRAINT [PK_JournalImages] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_JournalImages_DutyDays_DutyDayId] FOREIGN KEY ([DutyDayId]) REFERENCES [DutyDays] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_ClearanceCertificates_ClearanceId] ON [ClearanceCertificates] ([ClearanceId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_ClearanceCertificates_ReferenceNo] ON [ClearanceCertificates] ([ReferenceNo]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_ClearanceItems_ClearanceId_OfficeId] ON [ClearanceItems] ([ClearanceId], [OfficeId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_ClearanceItems_OfficeId] ON [ClearanceItems] ([OfficeId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_ClearanceNoteTemplates_OfficeId] ON [ClearanceNoteTemplates] ([OfficeId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_ClearanceOffices_Name] ON [ClearanceOffices] ([Name]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_ClearancePeriods_SemesterId] ON [ClearancePeriods] ([SemesterId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_Clearances_PeriodId] ON [Clearances] ([PeriodId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_Clearances_Status] ON [Clearances] ([Status]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_Clearances_StudentRegistrationId_PeriodId] ON [Clearances] ([StudentRegistrationId], [PeriodId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_ClearanceSignatories_OfficeId] ON [ClearanceSignatories] ([OfficeId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_ClearanceSignatories_UserId] ON [ClearanceSignatories] ([UserId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_Deficiencies_OfficeId] ON [Deficiencies] ([OfficeId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_Deficiencies_StudentRegistrationId_SemesterId_OfficeId] ON [Deficiencies] ([StudentRegistrationId], [SemesterId], [OfficeId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_DtrPunches_DutyDayId] ON [DtrPunches] ([DutyDayId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_DutyDays_PlacementId_WorkDate] ON [DutyDays] ([PlacementId], [WorkDate]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_DutyDays_Status] ON [DutyDays] ([Status]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_HostEstablishments_Name_Address] ON [HostEstablishments] ([Name], [Address]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_JournalImages_DutyDayId] ON [JournalImages] ([DutyDayId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_OjtDocuments_PlacementId_Type] ON [OjtDocuments] ([PlacementId], [Type]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_OjtPlacements_HostEstablishmentId] ON [OjtPlacements] ([HostEstablishmentId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_OjtPlacements_MoaNo] ON [OjtPlacements] ([MoaNo]) WHERE [MoaNo] IS NOT NULL'');');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_OjtPlacements_OneLive] ON [OjtPlacements] ([StudentOjtId]) WHERE [Status] IN (''''Preparing'''',''''Ready'''')'');');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_OjtPlacements_StudentOjtId_PlacementNo] ON [OjtPlacements] ([StudentOjtId], [PlacementNo]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_OjtRequirements_Program_SemesterId] ON [OjtRequirements] ([Program], [SemesterId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_OjtRequirements_SemesterId] ON [OjtRequirements] ([SemesterId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_PromissoryNotes_DeficiencyId] ON [PromissoryNotes] ([DeficiencyId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_ResumeItems_ResumeProfileId] ON [ResumeItems] ([ResumeProfileId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_ResumeProfiles_StudentRegistrationId] ON [ResumeProfiles] ([StudentRegistrationId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_SigningRequests_OfficeId_PeriodId_QueueNo] ON [SigningRequests] ([OfficeId], [PeriodId], [QueueNo]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_SigningRequests_OneOpen] ON [SigningRequests] ([ItemId]) WHERE [Status] IN (''''Waiting'''',''''BeingChecked'''')'');');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_StudentOjts_SemesterId] ON [StudentOjts] ([SemesterId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_StudentOjts_StudentRegistrationId_SemesterId] ON [StudentOjts] ([StudentRegistrationId], [SemesterId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217034033_AddOjtAndClearance'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE UNIQUE INDEX [IX_ClearanceCertificates_ClearanceId] ON [ClearanceCertificates] ([ClearanceId]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_ClearanceCertificates_ReferenceNo] ON [ClearanceCertificates] ([ReferenceNo]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_ClearanceItems_ClearanceId_OfficeId] ON [ClearanceItems] ([ClearanceId], [OfficeId]);');
+EXEC(N'    CREATE INDEX [IX_ClearanceItems_OfficeId] ON [ClearanceItems] ([OfficeId]);');
+EXEC(N'    CREATE INDEX [IX_ClearanceNoteTemplates_OfficeId] ON [ClearanceNoteTemplates] ([OfficeId]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_ClearanceOffices_Name] ON [ClearanceOffices] ([Name]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_ClearancePeriods_SemesterId] ON [ClearancePeriods] ([SemesterId]);');
+EXEC(N'    CREATE INDEX [IX_Clearances_PeriodId] ON [Clearances] ([PeriodId]);');
+EXEC(N'    CREATE INDEX [IX_Clearances_Status] ON [Clearances] ([Status]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_Clearances_StudentRegistrationId_PeriodId] ON [Clearances] ([StudentRegistrationId], [PeriodId]);');
+EXEC(N'    CREATE INDEX [IX_ClearanceSignatories_OfficeId] ON [ClearanceSignatories] ([OfficeId]);');
+EXEC(N'    CREATE INDEX [IX_ClearanceSignatories_UserId] ON [ClearanceSignatories] ([UserId]);');
+EXEC(N'    CREATE INDEX [IX_Deficiencies_OfficeId] ON [Deficiencies] ([OfficeId]);');
+EXEC(N'    CREATE INDEX [IX_Deficiencies_StudentRegistrationId_SemesterId_OfficeId] ON [Deficiencies] ([StudentRegistrationId], [SemesterId], [OfficeId]);');
+EXEC(N'    CREATE INDEX [IX_DtrPunches_DutyDayId] ON [DtrPunches] ([DutyDayId]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_DutyDays_PlacementId_WorkDate] ON [DutyDays] ([PlacementId], [WorkDate]);');
+EXEC(N'    CREATE INDEX [IX_DutyDays_Status] ON [DutyDays] ([Status]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_HostEstablishments_Name_Address] ON [HostEstablishments] ([Name], [Address]);');
+EXEC(N'    CREATE INDEX [IX_JournalImages_DutyDayId] ON [JournalImages] ([DutyDayId]);');
+EXEC(N'    CREATE INDEX [IX_OjtDocuments_PlacementId_Type] ON [OjtDocuments] ([PlacementId], [Type]);');
+EXEC(N'    CREATE INDEX [IX_OjtPlacements_HostEstablishmentId] ON [OjtPlacements] ([HostEstablishmentId]);');
+EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_OjtPlacements_MoaNo] ON [OjtPlacements] ([MoaNo]) WHERE [MoaNo] IS NOT NULL'');');
+EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_OjtPlacements_OneLive] ON [OjtPlacements] ([StudentOjtId]) WHERE [Status] IN (''''Preparing'''',''''Ready'''')'');');
+EXEC(N'    CREATE UNIQUE INDEX [IX_OjtPlacements_StudentOjtId_PlacementNo] ON [OjtPlacements] ([StudentOjtId], [PlacementNo]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_OjtRequirements_Program_SemesterId] ON [OjtRequirements] ([Program], [SemesterId]);');
+EXEC(N'    CREATE INDEX [IX_OjtRequirements_SemesterId] ON [OjtRequirements] ([SemesterId]);');
+EXEC(N'    CREATE INDEX [IX_PromissoryNotes_DeficiencyId] ON [PromissoryNotes] ([DeficiencyId]);');
+EXEC(N'    CREATE INDEX [IX_ResumeItems_ResumeProfileId] ON [ResumeItems] ([ResumeProfileId]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_ResumeProfiles_StudentRegistrationId] ON [ResumeProfiles] ([StudentRegistrationId]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_SigningRequests_OfficeId_PeriodId_QueueNo] ON [SigningRequests] ([OfficeId], [PeriodId], [QueueNo]);');
+EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_SigningRequests_OneOpen] ON [SigningRequests] ([ItemId]) WHERE [Status] IN (''''Waiting'''',''''BeingChecked'''')'');');
+EXEC(N'    CREATE INDEX [IX_StudentOjts_SemesterId] ON [StudentOjts] ([SemesterId]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_StudentOjts_StudentRegistrationId_SemesterId] ON [StudentOjts] ([StudentRegistrationId], [SemesterId]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261217034033_AddOjtAndClearance'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261217034033_AddOjtAndClearance';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20261217035813_OjtPlacementAgencyDetails
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261217035813_OjtPlacementAgencyDetails';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217035813_OjtPlacementAgencyDetails'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [HteContactNo] nvarchar(40) NOT NULL DEFAULT N'''';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217035813_OjtPlacementAgencyDetails'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [HteHeadName] nvarchar(150) NOT NULL DEFAULT N'''';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217035813_OjtPlacementAgencyDetails'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [HteHeadTitle] nvarchar(100) NOT NULL DEFAULT N'''';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217035813_OjtPlacementAgencyDetails'
-)
-BEGIN
-    EXEC(N'    UPDATE p SET p.[HteHeadName] = h.[HeadName], p.[HteHeadTitle] = h.[HeadTitle], p.[HteContactNo] = h.[ContactNo] FROM [OjtPlacements] p JOIN [HostEstablishments] h ON h.[Id] = p.[HostEstablishmentId];');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217035813_OjtPlacementAgencyDetails'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [OjtPlacements] ADD [HteContactNo] nvarchar(40) NOT NULL DEFAULT N'''';');
+EXEC(N'    ALTER TABLE [OjtPlacements] ADD [HteHeadName] nvarchar(150) NOT NULL DEFAULT N'''';');
+EXEC(N'    ALTER TABLE [OjtPlacements] ADD [HteHeadTitle] nvarchar(100) NOT NULL DEFAULT N'''';');
+EXEC(N'    UPDATE p SET p.[HteHeadName] = h.[HeadName], p.[HteHeadTitle] = h.[HeadTitle], p.[HteContactNo] = h.[ContactNo] FROM [OjtPlacements] p JOIN [HostEstablishments] h ON h.[Id] = p.[HostEstablishmentId];');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261217035813_OjtPlacementAgencyDetails'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261217035813_OjtPlacementAgencyDetails';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20261217043039_OjtMoaTemplate
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261217043039_OjtMoaTemplate';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217043039_OjtMoaTemplate'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaTemplateText] nvarchar(max) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217043039_OjtMoaTemplate'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [OjtTemplates] (
+EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaTemplateText] nvarchar(max) NULL;');
+EXEC(N'    CREATE TABLE [OjtTemplates] (
         [Id] uniqueidentifier NOT NULL,
         [Kind] nvarchar(20) NOT NULL,
         [Text] nvarchar(max) NOT NULL,
@@ -3780,35 +1953,24 @@ BEGIN
         [UpdatedAtUtc] datetime2 NOT NULL,
         CONSTRAINT [PK_OjtTemplates] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217043039_OjtMoaTemplate'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_OjtTemplates_Kind] ON [OjtTemplates] ([Kind]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261217043039_OjtMoaTemplate'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE UNIQUE INDEX [IX_OjtTemplates_Kind] ON [OjtTemplates] ([Kind]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261217043039_OjtMoaTemplate'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261217043039_OjtMoaTemplate';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
-BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218014904_OjtTimeLog'
-)
+-- 20261218014904_OjtTimeLog
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261218014904_OjtTimeLog';
+IF @Run = 1
 BEGIN
-    EXEC(N'    CREATE TABLE [DtrLogEntries] (
+BEGIN TRANSACTION;
+EXEC(N'    CREATE TABLE [DtrLogEntries] (
         [Id] uniqueidentifier NOT NULL,
         [PlacementId] uniqueidentifier NOT NULL,
         [WorkDate] date NOT NULL,
@@ -3824,43 +1986,25 @@ BEGIN
         CONSTRAINT [PK_DtrLogEntries] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_DtrLogEntries_OjtPlacements_PlacementId] FOREIGN KEY ([PlacementId]) REFERENCES [OjtPlacements] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218014904_OjtTimeLog'
-)
-BEGIN
-    EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_DtrPunches_OneOpen] ON [DtrPunches] ([DutyDayId]) WHERE [TimeOutUtc] IS NULL'');');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218014904_OjtTimeLog'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_DtrLogEntries_PlacementId_WorkDate] ON [DtrLogEntries] ([PlacementId], [WorkDate]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218014904_OjtTimeLog'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    EXEC(N''CREATE UNIQUE INDEX [IX_DtrPunches_OneOpen] ON [DtrPunches] ([DutyDayId]) WHERE [TimeOutUtc] IS NULL'');');
+EXEC(N'    CREATE INDEX [IX_DtrLogEntries_PlacementId_WorkDate] ON [DtrLogEntries] ([PlacementId], [WorkDate]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261218014904_OjtTimeLog'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261218014904_OjtTimeLog';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
-BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218064549_OjtDutySchedule'
-)
+-- 20261218064549_OjtDutySchedule
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261218064549_OjtDutySchedule';
+IF @Run = 1
 BEGIN
-    EXEC(N'    CREATE TABLE [OjtDutyHours] (
+BEGIN TRANSACTION;
+EXEC(N'    CREATE TABLE [OjtDutyHours] (
         [Id] uniqueidentifier NOT NULL,
         [PlacementId] uniqueidentifier NOT NULL,
         [Day] nvarchar(10) NOT NULL,
@@ -3870,163 +2014,40 @@ BEGIN
         CONSTRAINT [CK_OjtDutyHours_Minutes] CHECK ([StartMinutes] BETWEEN 0 AND 1439 AND [EndMinutes] BETWEEN 0 AND 1439),
         CONSTRAINT [FK_OjtDutyHours_OjtPlacements_PlacementId] FOREIGN KEY ([PlacementId]) REFERENCES [OjtPlacements] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218064549_OjtDutySchedule'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_OjtDutyHours_PlacementId_Day] ON [OjtDutyHours] ([PlacementId], [Day]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218064549_OjtDutySchedule'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE UNIQUE INDEX [IX_OjtDutyHours_PlacementId_Day] ON [OjtDutyHours] ([PlacementId], [Day]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261218064549_OjtDutySchedule'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261218064549_OjtDutySchedule';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20261218082846_OjtPapers
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261218082846_OjtPapers';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218082846_OjtPapers'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [Height] nvarchar(30) NOT NULL DEFAULT N'''';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218082846_OjtPapers'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [JuniorHighAddress] nvarchar(300) NOT NULL DEFAULT N'''';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218082846_OjtPapers'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [JuniorHighSchool] nvarchar(200) NOT NULL DEFAULT N'''';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218082846_OjtPapers'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [JuniorHighYears] nvarchar(40) NOT NULL DEFAULT N'''';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218082846_OjtPapers'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [PhotoFileId] uniqueidentifier NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218082846_OjtPapers'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [Religion] nvarchar(80) NOT NULL DEFAULT N'''';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218082846_OjtPapers'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [SeniorHighAddress] nvarchar(300) NOT NULL DEFAULT N'''';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218082846_OjtPapers'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [SeniorHighSchool] nvarchar(200) NOT NULL DEFAULT N'''';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218082846_OjtPapers'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [SeniorHighStrand] nvarchar(150) NOT NULL DEFAULT N'''';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218082846_OjtPapers'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [SeniorHighYears] nvarchar(40) NOT NULL DEFAULT N'''';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218082846_OjtPapers'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [TertiaryYears] nvarchar(40) NOT NULL DEFAULT N'''';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218082846_OjtPapers'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [Weight] nvarchar(30) NOT NULL DEFAULT N'''';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218082846_OjtPapers'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaAcademicHead] nvarchar(150) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218082846_OjtPapers'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaSchoolAddress] nvarchar(300) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218082846_OjtPapers'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaSchoolAdministrator] nvarchar(150) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218082846_OjtPapers'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaSigningPlace] nvarchar(150) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218082846_OjtPapers'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [OjtPaperDetails] (
+EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [Height] nvarchar(30) NOT NULL DEFAULT N'''';');
+EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [JuniorHighAddress] nvarchar(300) NOT NULL DEFAULT N'''';');
+EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [JuniorHighSchool] nvarchar(200) NOT NULL DEFAULT N'''';');
+EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [JuniorHighYears] nvarchar(40) NOT NULL DEFAULT N'''';');
+EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [PhotoFileId] uniqueidentifier NULL;');
+EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [Religion] nvarchar(80) NOT NULL DEFAULT N'''';');
+EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [SeniorHighAddress] nvarchar(300) NOT NULL DEFAULT N'''';');
+EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [SeniorHighSchool] nvarchar(200) NOT NULL DEFAULT N'''';');
+EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [SeniorHighStrand] nvarchar(150) NOT NULL DEFAULT N'''';');
+EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [SeniorHighYears] nvarchar(40) NOT NULL DEFAULT N'''';');
+EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [TertiaryYears] nvarchar(40) NOT NULL DEFAULT N'''';');
+EXEC(N'    ALTER TABLE [ResumeProfiles] ADD [Weight] nvarchar(30) NOT NULL DEFAULT N'''';');
+EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaAcademicHead] nvarchar(150) NULL;');
+EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaSchoolAddress] nvarchar(300) NULL;');
+EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaSchoolAdministrator] nvarchar(150) NULL;');
+EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaSigningPlace] nvarchar(150) NULL;');
+EXEC(N'    CREATE TABLE [OjtPaperDetails] (
         [Id] int NOT NULL,
         [SchoolAddress] nvarchar(300) NOT NULL,
         [SigningPlace] nvarchar(150) NOT NULL,
@@ -4043,311 +2064,130 @@ BEGIN
         CONSTRAINT [PK_OjtPaperDetails] PRIMARY KEY ([Id]),
         CONSTRAINT [CK_OjtPaperDetails_Singleton] CHECK ([Id] = 1)
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218082846_OjtPapers'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261218082846_OjtPapers'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261218082846_OjtPapers';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20261218122728_AuditOldAndNewValues
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261218122728_AuditOldAndNewValues';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218122728_AuditOldAndNewValues'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [AuditEntries] ADD [NewValue] nvarchar(1000) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218122728_AuditOldAndNewValues'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [AuditEntries] ADD [OldValue] nvarchar(1000) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218122728_AuditOldAndNewValues'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [AuditEntries] ADD [NewValue] nvarchar(1000) NULL;');
+EXEC(N'    ALTER TABLE [AuditEntries] ADD [OldValue] nvarchar(1000) NULL;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261218122728_AuditOldAndNewValues'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261218122728_AuditOldAndNewValues';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20261218141414_ClearanceTypes
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261218141414_ClearanceTypes';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
-)
-BEGIN
-    EXEC(N'    DROP INDEX [IX_ClearancePeriods_SemesterId] ON [ClearancePeriods];');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ClearancePeriods] ADD [ClearanceTypeId] uniqueidentifier NOT NULL DEFAULT ''c1ea0000-0000-4000-8000-000000000001'';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [ClearanceTypes] (
+EXEC(N'    DROP INDEX [IX_ClearancePeriods_SemesterId] ON [ClearancePeriods];');
+EXEC(N'    ALTER TABLE [ClearancePeriods] ADD [ClearanceTypeId] uniqueidentifier NOT NULL DEFAULT ''c1ea0000-0000-4000-8000-000000000001'';');
+EXEC(N'    CREATE TABLE [ClearanceTypes] (
         [Id] uniqueidentifier NOT NULL,
         [Name] nvarchar(100) NOT NULL,
         [IsActive] bit NOT NULL,
         CONSTRAINT [PK_ClearanceTypes] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [ClearanceTypeOffices] (
+EXEC(N'    CREATE TABLE [ClearanceTypeOffices] (
         [ClearanceTypeId] uniqueidentifier NOT NULL,
         [OfficeId] uniqueidentifier NOT NULL,
         CONSTRAINT [PK_ClearanceTypeOffices] PRIMARY KEY ([ClearanceTypeId], [OfficeId]),
         CONSTRAINT [FK_ClearanceTypeOffices_ClearanceOffices_OfficeId] FOREIGN KEY ([OfficeId]) REFERENCES [ClearanceOffices] ([Id]) ON DELETE CASCADE,
         CONSTRAINT [FK_ClearanceTypeOffices_ClearanceTypes_ClearanceTypeId] FOREIGN KEY ([ClearanceTypeId]) REFERENCES [ClearanceTypes] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
-)
-BEGIN
-    EXEC(N'    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N''Id'', N''IsActive'', N''Name'') AND [object_id] = OBJECT_ID(N''[ClearanceTypes]''))
+EXEC(N'    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N''Id'', N''IsActive'', N''Name'') AND [object_id] = OBJECT_ID(N''[ClearanceTypes]''))
         SET IDENTITY_INSERT [ClearanceTypes] ON;
     EXEC(N''INSERT INTO [ClearanceTypes] ([Id], [IsActive], [Name])
     VALUES (''''c1ea0000-0000-4000-8000-000000000001'''', CAST(1 AS bit), N''''Semester clearance'''')'');
     IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N''Id'', N''IsActive'', N''Name'') AND [object_id] = OBJECT_ID(N''[ClearanceTypes]''))
         SET IDENTITY_INSERT [ClearanceTypes] OFF;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
-)
-BEGIN
-    EXEC(N'    INSERT INTO ClearanceTypeOffices (ClearanceTypeId, OfficeId) SELECT ''c1ea0000-0000-4000-8000-000000000001'', Id FROM ClearanceOffices;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_ClearancePeriods_ClearanceTypeId] ON [ClearancePeriods] ([ClearanceTypeId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_ClearancePeriods_SemesterId_ClearanceTypeId] ON [ClearancePeriods] ([SemesterId], [ClearanceTypeId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_ClearanceTypeOffices_OfficeId] ON [ClearanceTypeOffices] ([OfficeId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_ClearanceTypes_Name] ON [ClearanceTypes] ([Name]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [ClearancePeriods] ADD CONSTRAINT [FK_ClearancePeriods_ClearanceTypes_ClearanceTypeId] FOREIGN KEY ([ClearanceTypeId]) REFERENCES [ClearanceTypes] ([Id]) ON DELETE NO ACTION;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218141414_ClearanceTypes'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    INSERT INTO ClearanceTypeOffices (ClearanceTypeId, OfficeId) SELECT ''c1ea0000-0000-4000-8000-000000000001'', Id FROM ClearanceOffices;');
+EXEC(N'    CREATE INDEX [IX_ClearancePeriods_ClearanceTypeId] ON [ClearancePeriods] ([ClearanceTypeId]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_ClearancePeriods_SemesterId_ClearanceTypeId] ON [ClearancePeriods] ([SemesterId], [ClearanceTypeId]);');
+EXEC(N'    CREATE INDEX [IX_ClearanceTypeOffices_OfficeId] ON [ClearanceTypeOffices] ([OfficeId]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_ClearanceTypes_Name] ON [ClearanceTypes] ([Name]);');
+EXEC(N'    ALTER TABLE [ClearancePeriods] ADD CONSTRAINT [FK_ClearancePeriods_ClearanceTypes_ClearanceTypeId] FOREIGN KEY ([ClearanceTypeId]) REFERENCES [ClearanceTypes] ([Id]) ON DELETE NO ACTION;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261218141414_ClearanceTypes'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261218141414_ClearanceTypes';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20261218141634_IdleSignOut
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261218141634_IdleSignOut';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218141634_IdleSignOut'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [StaffIdleMinutes] int NOT NULL DEFAULT 0;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218141634_IdleSignOut'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [StudentIdleMinutes] int NOT NULL DEFAULT 0;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218141634_IdleSignOut'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [StaffIdleMinutes] int NOT NULL DEFAULT 0;');
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [StudentIdleMinutes] int NOT NULL DEFAULT 0;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261218141634_IdleSignOut'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261218141634_IdleSignOut';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20261218212241_AgencyMoa
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261218212241_AgencyMoa';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218212241_AgencyMoa'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaFromAgency] bit NOT NULL DEFAULT CAST(0 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218212241_AgencyMoa'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaRemarks] nvarchar(500) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218212241_AgencyMoa'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaFromAgency] bit NOT NULL DEFAULT CAST(0 AS bit);');
+EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaRemarks] nvarchar(500) NULL;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261218212241_AgencyMoa'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261218212241_AgencyMoa';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20261218221008_ClearanceHoldsAndFileBackups
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261218221008_ClearanceHoldsAndFileBackups';
+IF @Run = 1
+BEGIN
 BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [BackupClearanceProofs] bit NOT NULL DEFAULT CAST(1 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [BackupFrequency] nvarchar(10) NOT NULL DEFAULT N''Weekly'';');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [BackupLastRunOn] date NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [BackupMedicalCertificates] bit NOT NULL DEFAULT CAST(0 AS bit);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [SystemSettings] ADD [BackupRemoveAfterDays] int NOT NULL DEFAULT 7;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [StoredFiles] ADD [ArchivedAtUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaTermsAcceptedAtUtc] datetime2 NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaTermsAcceptedByName] nvarchar(200) NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaTermsAcceptedByUserId] uniqueidentifier NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaTermsFileId] uniqueidentifier NULL;');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [ClearanceOverrides] (
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [BackupClearanceProofs] bit NOT NULL DEFAULT CAST(1 AS bit);');
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [BackupFrequency] nvarchar(10) NOT NULL DEFAULT N''Weekly'';');
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [BackupLastRunOn] date NULL;');
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [BackupMedicalCertificates] bit NOT NULL DEFAULT CAST(0 AS bit);');
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [BackupRemoveAfterDays] int NOT NULL DEFAULT 7;');
+EXEC(N'    ALTER TABLE [StoredFiles] ADD [ArchivedAtUtc] datetime2 NULL;');
+EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaTermsAcceptedAtUtc] datetime2 NULL;');
+EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaTermsAcceptedByName] nvarchar(200) NULL;');
+EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaTermsAcceptedByUserId] uniqueidentifier NULL;');
+EXEC(N'    ALTER TABLE [OjtPlacements] ADD [MoaTermsFileId] uniqueidentifier NULL;');
+EXEC(N'    CREATE TABLE [ClearanceOverrides] (
         [Id] uniqueidentifier NOT NULL,
         [StudentRegistrationId] uniqueidentifier NOT NULL,
         [SemesterId] uniqueidentifier NOT NULL,
@@ -4359,14 +2199,7 @@ BEGIN
         CONSTRAINT [FK_ClearanceOverrides_Semesters_SemesterId] FOREIGN KEY ([SemesterId]) REFERENCES [Semesters] ([Id]) ON DELETE NO ACTION,
         CONSTRAINT [FK_ClearanceOverrides_StudentRegistrations_StudentRegistrationId] FOREIGN KEY ([StudentRegistrationId]) REFERENCES [StudentRegistrations] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [FileBackups] (
+EXEC(N'    CREATE TABLE [FileBackups] (
         [Id] uniqueidentifier NOT NULL,
         [Name] nvarchar(60) NOT NULL,
         [Status] nvarchar(15) NOT NULL,
@@ -4385,14 +2218,7 @@ BEGIN
         [ClearedAtUtc] datetime2 NULL,
         CONSTRAINT [PK_FileBackups] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    CREATE TABLE [FileBackupItems] (
+EXEC(N'    CREATE TABLE [FileBackupItems] (
         [Id] uniqueidentifier NOT NULL,
         [BackupId] uniqueidentifier NOT NULL,
         [FileId] uniqueidentifier NOT NULL,
@@ -4407,113 +2233,56 @@ BEGIN
         CONSTRAINT [PK_FileBackupItems] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_FileBackupItems_FileBackups_BackupId] FOREIGN KEY ([BackupId]) REFERENCES [FileBackups] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_ClearanceOverrides_SemesterId_StudentRegistrationId] ON [ClearanceOverrides] ([SemesterId], [StudentRegistrationId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_ClearanceOverrides_StudentRegistrationId] ON [ClearanceOverrides] ([StudentRegistrationId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    CREATE INDEX [IX_FileBackupItems_BackupId] ON [FileBackupItems] ([BackupId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_FileBackupItems_FileId] ON [FileBackupItems] ([FileId]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_FileBackups_Name] ON [FileBackups] ([Name]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218221008_ClearanceHoldsAndFileBackups'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE UNIQUE INDEX [IX_ClearanceOverrides_SemesterId_StudentRegistrationId] ON [ClearanceOverrides] ([SemesterId], [StudentRegistrationId]);');
+EXEC(N'    CREATE INDEX [IX_ClearanceOverrides_StudentRegistrationId] ON [ClearanceOverrides] ([StudentRegistrationId]);');
+EXEC(N'    CREATE INDEX [IX_FileBackupItems_BackupId] ON [FileBackupItems] ([BackupId]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_FileBackupItems_FileId] ON [FileBackupItems] ([FileId]);');
+EXEC(N'    CREATE UNIQUE INDEX [IX_FileBackups_Name] ON [FileBackups] ([Name]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261218221008_ClearanceHoldsAndFileBackups'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261218221008_ClearanceHoldsAndFileBackups';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
-BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218230301_RoleAccess'
-)
+-- 20261218230301_RoleAccess
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261218230301_RoleAccess';
+IF @Run = 1
 BEGIN
-    EXEC(N'    CREATE TABLE [RoleFunctionRules] (
+BEGIN TRANSACTION;
+EXEC(N'    CREATE TABLE [RoleFunctionRules] (
         [Id] uniqueidentifier NOT NULL,
         [Function] nvarchar(60) NOT NULL,
         [Role] nvarchar(30) NOT NULL,
         [Allowed] bit NOT NULL,
         CONSTRAINT [PK_RoleFunctionRules] PRIMARY KEY ([Id])
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218230301_RoleAccess'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_RoleFunctionRules_Function_Role] ON [RoleFunctionRules] ([Function], [Role]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218230301_RoleAccess'
-)
-BEGIN
-    EXEC(N'    UPDATE Deficiencies
+EXEC(N'    CREATE UNIQUE INDEX [IX_RoleFunctionRules_Function_Role] ON [RoleFunctionRules] ([Function], [Role]);');
+EXEC(N'    UPDATE Deficiencies
        SET Status = ''Settled'', ResolvedAtUtc = SYSUTCDATETIME(),
            ReviewRemarks = ''An unfinished OJT no longer holds the clearance.''
      WHERE Source = ''Ojt'' AND Status IN (''Open'', ''ProofSubmitted'');');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261218230301_RoleAccess'
-)
-BEGIN
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261218230301_RoleAccess'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261218230301_RoleAccess';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
-BEGIN TRANSACTION;
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261219031510_OjtCoordinators'
-)
+-- 20261219031510_OjtCoordinators
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261219031510_OjtCoordinators';
+IF @Run = 1
 BEGIN
-    EXEC(N'    CREATE TABLE [OjtCoordinators] (
+BEGIN TRANSACTION;
+EXEC(N'    CREATE TABLE [OjtCoordinators] (
         [Id] uniqueidentifier NOT NULL,
         [UserId] uniqueidentifier NOT NULL,
         [Program] nvarchar(10) NOT NULL,
@@ -4522,25 +2291,43 @@ BEGIN
         CONSTRAINT [PK_OjtCoordinators] PRIMARY KEY ([Id]),
         CONSTRAINT [FK_OjtCoordinators_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
     );');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261219031510_OjtCoordinators'
-)
-BEGIN
-    EXEC(N'    CREATE UNIQUE INDEX [IX_OjtCoordinators_UserId_Program] ON [OjtCoordinators] ([UserId], [Program]);');
-END;
-
-IF NOT EXISTS (
-    SELECT * FROM [__EFMigrationsHistory]
-    WHERE [MigrationId] = N'20261219031510_OjtCoordinators'
-)
-BEGIN   
-    EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+EXEC(N'    CREATE UNIQUE INDEX [IX_OjtCoordinators_UserId_Program] ON [OjtCoordinators] ([UserId], [Program]);');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N''20261219031510_OjtCoordinators'', N''10.0.9'');');
-END;
-
 COMMIT;
+PRINT N'Applied 20261219031510_OjtCoordinators';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20261219092311_AddEnrollmentAutomation
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261219092311_AddEnrollmentAutomation';
+IF @Run = 1
+BEGIN
+BEGIN TRANSACTION;
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [AutoApproveSeats] bit NOT NULL DEFAULT CAST(0 AS bit);');
+EXEC(N'    ALTER TABLE [SystemSettings] ADD [AutoPreAuthorize] bit NOT NULL DEFAULT CAST(0 AS bit);');
+EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [PreAuthorizationRevokedAtUtc] datetime2 NULL;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261219092311_AddEnrollmentAutomation'', N''10.0.9'');');
+COMMIT;
+PRINT N'Applied 20261219092311_AddEnrollmentAutomation';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
+GO
+
+SET NOEXEC OFF;
+GO
+-- RESULT
+DECLARE @Applied int = 0;
+IF COL_LENGTH(N'[__EFMigrationsHistory]', N'MigrationId') IS NOT NULL
+    EXEC sp_executesql N'SELECT @Applied = COUNT(*) FROM [__EFMigrationsHistory] WHERE [MigrationId] IN (N''20260714061629_InitialCreate'', N''20260714065606_AddScheduling'', N''20260714124831_AddAuditTrail'', N''20260714203027_AddStudentRegistration'', N''20260715024048_AddAcademicSetup'', N''20260715033152_AddCurriculum'', N''20260715235931_AddFacultyLoad'', N''20260716011513_AddSubjectTerm'', N''20260716021545_AddSemesterTermAndCurriculumEffectivity'', N''20260716034720_AddClassSection'', N''20260716040158_AddClassSectionSemester'', N''20260716041413_AddClassSectionToFacultyLoad'', N''20260716094136_AddStudentLinkAndPreAuthorization'', N''20260716095327_AddEnlistment'', N''20260716120000_AddSubjectHours'', N''20260716142217_AddFacultyTimePreferences'', N''20260716231155_AddNotifications'', N''20260716233438_AddAccountFlowsAndEmployeeId'', N''20260717063803_AddArchiving'', N''20260717121033_SystemParametersDomainMigrate'', N''20260720090529_CurriculumArchiving'', N''20260720092458_AddEnrollmentStage'', N''20260721055402_AddRoomKindAndSubjectDelivery'', N''20260721130000_AddScheduleFinalization'', N''20260724100333_AddOfficialStudentNumber'', N''20260724134942_AddRequirementCatalog'', N''20260724160000_AddConstraintWeightsAndMustChangePassword'', N''20260725120000_AddClassSectionCurriculum'', N''20260725130000_AddTimeSlotIsAllowable'', N''20260725140000_AddEnrollmentAndEngineParameters'', N''20260725150000_AddTwoFactorAuth'', N''20260725160000_AddRatingSurvey'', N''20260726121743_AddSurveyCollectionControl'', N''20260727111914_AddRequirementApplicabilityAndClassStart'', N''20260727121150_AddTransfereeEvaluationAndYearLevel'', N''20260727233553_AddTermActivationControlAndConfirmation'', N''20260729112156_AddSeatDrop'', N''20260805132530_AddStudentSubjectRecord'', N''20260805140016_AddChecklistProvenanceAndScheduleConcurrency'', N''20260805142320_AddLoginLockout'', N''20260805143506_AddEmailOutboxAndReminderInterval'', N''20261008132414_AddInstitutionName'', N''20261112110628_AddReportFidelityFields'', N''20261128045250_AddDocumentSubmittedOn'', N''20261128053355_AddUserAvatar'', N''20261203133832_AddUserSessionVersion'', N''20261214073154_AddFeedbackReports'', N''20261217034033_AddOjtAndClearance'', N''20261217035813_OjtPlacementAgencyDetails'', N''20261217043039_OjtMoaTemplate'', N''20261218014904_OjtTimeLog'', N''20261218064549_OjtDutySchedule'', N''20261218082846_OjtPapers'', N''20261218122728_AuditOldAndNewValues'', N''20261218141414_ClearanceTypes'', N''20261218141634_IdleSignOut'', N''20261218212241_AgencyMoa'', N''20261218221008_ClearanceHoldsAndFileBackups'', N''20261218230301_RoleAccess'', N''20261219031510_OjtCoordinators'', N''20261219092311_AddEnrollmentAutomation'')',
+        N'@Applied int OUTPUT', @Applied OUTPUT;
+SELECT CASE WHEN @Applied = 61 THEN N'DONE: the database is up to date.'
+            ELSE N'NOT FINISHED: read the first red message in the Messages tab.' END AS Result,
+       DB_NAME() AS DatabaseName, @Applied AS UpdatesApplied, 61 AS UpdatesInScript;
+GO

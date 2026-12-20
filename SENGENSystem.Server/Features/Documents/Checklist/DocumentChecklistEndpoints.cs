@@ -4,6 +4,7 @@ using SENGENSystem.Server.Common.Auditing;
 using SENGENSystem.Server.Common.Paging;
 using SENGENSystem.Server.Common.Persistence;
 using SENGENSystem.Server.Domain;
+using SENGENSystem.Server.Features.PreEnrollment.PreAuthorize;
 
 namespace SENGENSystem.Server.Features.Documents.Checklist
 {
@@ -330,6 +331,7 @@ namespace SENGENSystem.Server.Features.Documents.Checklist
                     $"Set {catalog.Label(document.RequirementCode)} of {registration.StudentNumber} {what}" +
                     (document.SubmittedOn is { } on ? $" (received {on:MMM d, yyyy})." : "."),
                     "StudentRegistration", registration.Id.ToString());
+                await PreAuthorizeEndpoints.GrantReadyAsync(db, audit, [registration], cancellationToken);
                 await db.SaveChangesAsync(cancellationToken);
             }
 

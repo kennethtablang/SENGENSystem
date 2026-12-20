@@ -25,7 +25,9 @@ namespace SENGENSystem.Server.Features.SystemParameters
         string? InstitutionName,
         double? LabTeachingCreditFactor = null,
         int? StaffIdleMinutes = null,
-        int? StudentIdleMinutes = null);
+        int? StudentIdleMinutes = null,
+        bool? AutoApproveSeats = null,
+        bool? AutoPreAuthorize = null);
 
     /// <summary>Designates (or, with a null id, clears) the head of one program.</summary>
     public record ProgramHeadRequest(Guid? UserId);
@@ -116,6 +118,8 @@ namespace SENGENSystem.Server.Features.SystemParameters
                 enrollment = new
                 {
                     enlistmentOpen = settings.EnlistmentOpen,
+                    autoApproveSeats = settings.AutoApproveSeats,
+                    autoPreAuthorize = settings.AutoPreAuthorize,
                     maxEnlistmentUnitsPerStudent = settings.MaxEnlistmentUnitsPerStudent,
                     maxEnlistmentUnitsCeiling = MaxEnlistmentUnitsCeiling,
                     minSectionEnrollment = settings.MinSectionEnrollment,
@@ -208,6 +212,16 @@ namespace SENGENSystem.Server.Features.SystemParameters
             {
                 settings.EnlistmentOpen = open;
                 changes.Add(open ? "opened enlistment" : "closed enlistment");
+            }
+            if (request.AutoApproveSeats is { } approve && approve != settings.AutoApproveSeats)
+            {
+                settings.AutoApproveSeats = approve;
+                changes.Add(approve ? "turned on automatic seat approval" : "turned off automatic seat approval");
+            }
+            if (request.AutoPreAuthorize is { } clear && clear != settings.AutoPreAuthorize)
+            {
+                settings.AutoPreAuthorize = clear;
+                changes.Add(clear ? "turned on automatic pre-authorization" : "turned off automatic pre-authorization");
             }
             if (request.MaxEnlistmentUnitsPerStudent is { } mu && mu != settings.MaxEnlistmentUnitsPerStudent)
             {

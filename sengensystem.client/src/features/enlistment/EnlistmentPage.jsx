@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { browseSections, requestSlot, myEnlistment, cancelRequest } from './api';
+import { browseSections, requestSlot, requestBlock, myEnlistment, cancelRequest } from './api';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 import { hhmm } from '../scheduling/calendarUtils';
@@ -50,6 +50,7 @@ function EnlistmentPage() {
     const [alert, setAlert] = useState(null);
     const [search, setSearch] = useState('');
     const [showAll, setShowAll] = useState(false);
+    const [blockChoice, setBlockChoice] = useState(null);
 
     async function load(all = showAll) {
         try {
@@ -105,6 +106,29 @@ function EnlistmentPage() {
                 })) await request(section, true);
                 return;
             }
+            setAlert({ kind: 'error', text: err.message, reasons: err.reasons });
+            notifyError(err.message);
+        } finally {
+            setBusyId(null);
+        }
+    }
+
+    /* Every subject still needed, in one block. The server asks for each seat on its own, so some can
+       be refused while the rest go through: the ones not requested are listed with the reason. */
+    async function requestWhole(option) {
+        setBusyId('block');
+        setAlert(null);
+        try {
+            const res = await requestBlock(option.block);
+            const left = res.subjects.filter(s => s.status === 'NotRequested');
+            setAlert({
+                kind: res.approved + res.requested > 0 ? 'success' : 'error',
+                text: res.message,
+                reasons: left.map(s => `${s.subjectCode}: ${s.message}`)
+            });
+            notifySuccess(res.message);
+            await load();
+        } catch (err) {
             setAlert({ kind: 'error', text: err.message, reasons: err.reasons });
             notifyError(err.message);
         } finally {
@@ -176,6 +200,12 @@ function EnlistmentPage() {
     const eligibility = data?.eligibility;
     const plan = data?.plan;
     const hasPlan = plan?.resolved && plan.subjects.length > 0;
+    const blocks = data?.blocks;
+    const block = blocks?.options.find(o => o.block === blockChoice)
+        ?? blocks?.options.find(o => o.block === blocks.suggested) ?? null;
+    const confirmedWhen = data?.autoApprove
+        ? 'A request that passes every check is confirmed at once; the Registrar decides the rest.'
+        : 'Seats are confirmed once the Registrar approves your request.';
 
     return (
         <div className="enl-page">
@@ -187,14 +217,13 @@ function EnlistmentPage() {
                             <>
                                 Your <strong>{plan.programCode} {plan.yearLevelLabel}</strong> subjects for
                                 {data?.semesterName ? <> <strong>{data.semesterName}</strong></> : ' the active semester'},
-                                with live seat availability. Seats are confirmed once the Registrar approves
-                                your request.
+                                with live seat availability. {confirmedWhen}
                             </>
                         ) : (
                             <>
                                 Published sections for
                                 {data?.semesterName ? <> <strong>{data.semesterName}</strong></> : ' the active semester'} with
-                                live seat availability. Seats are confirmed once the Registrar approves your request.
+                                live seat availability. {confirmedWhen}
                             </>
                         )}
                     </p>
@@ -219,6 +248,16 @@ function EnlistmentPage() {
 
             {plan?.notice && <div className="alert" role="alert">{plan.notice}</div>}
 
+            {alert && (
+                <div className={alert.kind === 'success' ? 'alert alert-success' : 'alert'}
+                    role={alert.kind === 'success' ? 'status' : 'alert'}>
+                    <p>{alert.text}</p>
+                    {alert.reasons?.length > 0 && (
+                        <ul>{alert.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
+                    )}
+                </div>
+            )}
+
             {hasPlan && (
                 <section className="card enl-plan">
                     <header className="enl-plan-head">
@@ -232,6 +271,29 @@ function EnlistmentPage() {
                             {plan.subjectCount} {plan.subjectCount === 1 ? 'subject' : 'subjects'} · {plan.units} units
                         </span>
                     </header>
+                    {eligibility?.eligible && block && blocks.remaining > 0 && (
+                        <div className="enl-block">
+                            <div className="enl-block-text">
+                                <strong>Request your whole block</strong>
+                                <span>
+                                    {block.label} has a seat in {block.subjects} of the {blocks.remaining}{' '}
+                                    {blocks.remaining === 1 ? 'subject' : 'subjects'} you still need
+                                    {block.full > 0 && `, and ${block.full} full`}.
+                                </span>
+                            </div>
+                            {blocks.options.length > 1 && (
+                                <select aria-label="Block" value={block.block} disabled={busyId === 'block'}
+                                    onChange={e => setBlockChoice(e.target.value)}>
+                                    {blocks.options.map(o => <option key={o.block} value={o.block}>{o.label}</option>)}
+                                </select>
+                            )}
+                            <button className="btn btn-primary" type="button"
+                                disabled={busyId !== null || block.subjects === 0}
+                                onClick={() => requestWhole(block)}>
+                                {busyId === 'block' ? 'Requesting…' : `Request ${block.subjects} ${block.subjects === 1 ? 'subject' : 'subjects'}`}
+                            </button>
+                        </div>
+                    )}
                     <div className="enl-table-wrap">
                         <table className="enl-table">
                             <thead>
@@ -273,16 +335,6 @@ function EnlistmentPage() {
                         <Pagination {...planTable} />
                     </div>
                 </section>
-            )}
-
-            {alert && (
-                <div className={alert.kind === 'success' ? 'alert alert-success' : 'alert'}
-                    role={alert.kind === 'success' ? 'status' : 'alert'}>
-                    <p>{alert.text}</p>
-                    {alert.reasons?.length > 0 && (
-                        <ul>{alert.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
-                    )}
-                </div>
             )}
 
             {mine && mine.count > 0 && (

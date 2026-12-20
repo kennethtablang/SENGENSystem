@@ -195,3 +195,15 @@
   width: 100%;
   max-width: 360px;
 }
+
+.param-autos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 0.6rem 1.6rem;
+  margin: 0.4rem 0 0.9rem;
+}
+
+.param-autos .param-switch {
+  white-space: normal;
+  margin-bottom: 0.4rem;
+}

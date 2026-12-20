@@ -99,6 +99,15 @@ namespace SENGENSystem.Server.Tests.Integration
         }
     }
 
+    /// <summary>The same, for a test that runs once per set of data.</summary>
+    public sealed class SqlTheoryAttribute : TheoryAttribute
+    {
+        public SqlTheoryAttribute()
+        {
+            if (!SqlServerTestDatabase.IsAvailable) Skip = SqlServerTestDatabase.SkipReason;
+        }
+    }
+
     /// <summary>
     /// One migrated, empty database shared by the database-level tests — migrating is the slow
     /// part, so it is done once. Tests stay independent by creating their own uniquely-coded rows.

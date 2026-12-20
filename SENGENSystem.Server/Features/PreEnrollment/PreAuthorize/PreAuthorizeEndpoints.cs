@@ -27,7 +27,9 @@ namespace SENGENSystem.Server.Features.PreEnrollment.PreAuthorize
         IReadOnlyList<string> MissingAuthorizationRequirements,
         bool HasLinkedAccount,
         bool IsPreAuthorized,
-        string? PreAuthorizedAtUtc)
+        string? PreAuthorizedAtUtc,
+        // Staff took the clearance back, so the system will not give it again by itself.
+        bool WasRevoked)
     {
         public static PreAuthorizationRowDto From(StudentRegistration r, RequirementCatalog catalog)
         {
@@ -48,7 +50,8 @@ namespace SENGENSystem.Server.Features.PreEnrollment.PreAuthorize
                 r.IsPreAuthorized,
                 r.PreAuthorizedAtUtc is { } at
                     ? DateTime.SpecifyKind(at, DateTimeKind.Utc).ToString("o")
-                    : null);
+                    : null,
+                r.PreAuthorizationRevokedAtUtc is not null);
         }
     }
 
@@ -177,6 +180,7 @@ namespace SENGENSystem.Server.Features.PreEnrollment.PreAuthorize
                 .ToResponse("students");
             body["authorizedCount"] = authorizedCount;
             body["eligibleCount"] = eligibleCount;
+            body["automatic"] = (await db.GetSettingsAsync(cancellationToken)).AutoPreAuthorize;
             return Results.Ok(body);
         }
 
@@ -331,14 +335,50 @@ namespace SENGENSystem.Server.Features.PreEnrollment.PreAuthorize
             await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.IsActive, ct) is { } term
                 ? await Clearance.ClearanceHolds.BlockedAsync(db, term, ids, ct) : [];
 
+        /// <summary>
+        /// Clears the given students who are ready, when the school lets the system do it
+        /// (<see cref="SystemSettings.AutoPreAuthorize"/>). Called wherever one of the conditions can become
+        /// true: the SIS is confirmed, or a paper is recorded. Opening the enlistment page also calls it, for
+        /// what has no single moment, such as a clearance finishing or a requirement being relaxed.
+        /// <para>
+        /// The same gate as the Authorize button, plus two: a student whose clearance was revoked waits for a
+        /// person, and a required paper with no row on the checklist counts as missing. The caller saves.
+        /// Registrations must be tracked, with their documents.
+        /// </para>
+        /// </summary>
+        internal static async Task<int> GrantReadyAsync(
+            AppDbContext db, AuditLog audit, IEnumerable<StudentRegistration> registrations, CancellationToken ct)
+        {
+            var waiting = registrations.Where(r => !r.IsPreAuthorized && r.PreAuthorizationRevokedAtUtc is null
+                && r.Status == RegistrationStatus.Confirmed).ToList();
+            if (waiting.Count == 0 || !(await db.GetSettingsAsync(ct)).AutoPreAuthorize) return 0;
+
+            var catalog = await DocumentChecklist.LoadCatalogAsync(db, ct);
+            bool OnFile(StudentRegistration r, string code) => r.Documents.Any(d =>
+                string.Equals(d.RequirementCode, code, StringComparison.OrdinalIgnoreCase) && d.Status != DocumentStatus.NotSubmitted);
+            var ready = waiting.Where(r => catalog.GatingCodesFor(r.StudentType, r.Program).All(code => OnFile(r, code))).ToList();
+            if (ready.Count == 0) return 0;
+
+            var clearanceBlocks = await ClearanceBlocksAsync(db, ready.Select(r => r.Id).ToList(), ct);
+            var granted = 0;
+            foreach (var registration in ready.Where(r => Blockers(r, catalog, clearanceBlocks).Count == 0))
+            {
+                Authorize(registration, null, audit);
+                granted++;
+            }
+            return granted;
+        }
+
+        /// <param name="actorId">Who cleared the student; null when the system did.</param>
         private static void Authorize(StudentRegistration registration, Guid? actorId, AuditLog audit)
         {
             registration.IsPreAuthorized = true;
             registration.PreAuthorizedAtUtc = DateTime.UtcNow;
             registration.PreAuthorizedByUserId = actorId;
+            registration.PreAuthorizationRevokedAtUtc = null;
 
             audit.Record(AuditAction.StudentPreAuthorized,
-                $"Pre-authorized {registration.StudentNumber} ({registration.FullName}) for online subject enlistment.",
+                $"{(actorId is null ? "Automatically pre-authorized" : "Pre-authorized")} {registration.StudentNumber} ({registration.FullName}) for online subject enlistment.",
                 "StudentRegistration", registration.Id.ToString());
         }
 
@@ -363,6 +403,7 @@ namespace SENGENSystem.Server.Features.PreEnrollment.PreAuthorize
                 registration.IsPreAuthorized = false;
                 registration.PreAuthorizedAtUtc = null;
                 registration.PreAuthorizedByUserId = null;
+                registration.PreAuthorizationRevokedAtUtc = DateTime.UtcNow;
 
                 audit.Record(AuditAction.StudentPreAuthorized,
                     $"Revoked the enlistment pre-authorization of {registration.StudentNumber} ({registration.FullName}).",

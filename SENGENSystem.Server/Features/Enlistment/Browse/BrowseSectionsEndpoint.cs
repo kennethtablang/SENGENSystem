@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SENGENSystem.Server.Common.Persistence;
 using SENGENSystem.Server.Domain;
+using SENGENSystem.Server.Features.PreEnrollment.PreAuthorize;
 using SENGENSystem.Server.Features.Ojt;
 using SENGENSystem.Server.Features.Registration;
 
@@ -68,6 +69,7 @@ namespace SENGENSystem.Server.Features.Enlistment.Browse
             System.Security.Claims.ClaimsPrincipal principal,
             bool? all,
             AppDbContext db,
+            Common.Auditing.AuditLog audit,
             CancellationToken cancellationToken)
         {
             var semester = await db.Semesters.AsNoTracking()
@@ -78,6 +80,14 @@ namespace SENGENSystem.Server.Features.Enlistment.Browse
             }
 
             var eligibility = await EnlistmentEligibility.ResolveAsync(principal, db, cancellationToken);
+            // A student whose last condition was met with nobody there to notice (a clearance finished, a
+            // requirement was relaxed) is cleared as they arrive, if the school lets the system do it.
+            if (eligibility.Registration is { IsPreAuthorized: false } waiting
+                && await PreAuthorizeEndpoints.GrantReadyAsync(db, audit, [waiting], cancellationToken) > 0)
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                eligibility = await EnlistmentEligibility.ResolveAsync(principal, db, cancellationToken);
+            }
             var plan = await EnlistmentPlanner.ResolveAsync(
                 db, eligibility.Registration, semester, cancellationToken);
 
@@ -196,6 +206,11 @@ namespace SENGENSystem.Server.Features.Enlistment.Browse
                     units = plan.Subjects.Sum(s => s.Units),
                     subjects = planned
                 },
+                // What the whole-block button can ask for; null when there is no plan to read it from.
+                blocks = eligibility.Registration is { } student
+                    ? await EnlistmentBlocks.ForStudentAsync(db, student, plan, semester, cancellationToken)
+                    : null,
+                autoApprove = (await db.GetSettingsAsync(cancellationToken)).AutoApproveSeats,
                 count = visible.Count,
                 totalCount = sections.Count,
                 sections = visible

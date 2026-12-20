@@ -101,13 +101,6 @@
   width: 100%;
   max-width: 26rem;
   margin-top: 0.25rem;
-  padding: 0.4rem 0.55rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text-1);
-  font: inherit;
-  font-size: 0.82rem;
 }
 
 .arec-term small {
@@ -120,12 +113,6 @@
 }
 
 .arec-item .eval-item-decide select {
-  padding: 0.25rem 0.4rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text-1);
-  font: inherit;
   font-size: 0.78rem;
 }
 
@@ -149,4 +136,23 @@
 
 .arec-prereq {
   font-weight: 600;
+}
+
+.arec-close {
+  display: grid;
+  justify-items: start;
+  gap: 0.7rem;
+}
+
+.arec-close .arec-term {
+  width: 100%;
+  margin-bottom: 0;
+}
+
+.arec-close ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--text-2);
 }

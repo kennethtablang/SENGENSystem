@@ -56,6 +56,13 @@ namespace SENGENSystem.Server.Features.Enlistment
                 return new(nameof(EnrollmentCompletionState.NoPlan), 0, 0, []);
             }
 
+            // A verdict for this very term settles the subject, so it leaves the plan. It is still a subject the
+            // student was enrolled in: without this, closing the term would turn everyone to "not enrolled".
+            var passedThisTerm = await db.StudentSubjectRecords.AsNoTracking()
+                .Where(r => r.StudentRegistrationId == registration.Id && r.SemesterId == semester.Id && r.Verdict == SubjectVerdict.Passed)
+                .Select(r => new PlannedSubject(r.SubjectId, r.Subject!.Code, r.Subject.Title, r.Subject.Units, r.Subject.YearLevel, false, false))
+                .ToListAsync(ct);
+
             var approvedSubjectIds = (await db.SlotRequests.AsNoTracking()
                     .Where(r => r.StudentRegistrationId == registration.Id
                         && r.Status == SlotRequestStatus.Approved
@@ -64,7 +71,8 @@ namespace SENGENSystem.Server.Features.Enlistment
                     .ToListAsync(ct))
                 .ToHashSet();
 
-            return Summarise(plan.Subjects, approvedSubjectIds);
+            var taken = passedThisTerm.Where(s => approvedSubjectIds.Contains(s.SubjectId) && !plan.SubjectIds.Contains(s.SubjectId));
+            return Summarise([.. plan.Subjects, .. taken], approvedSubjectIds);
         }
 
         /// <summary>The pure half — split out so the rule can be tested without a database.</summary>

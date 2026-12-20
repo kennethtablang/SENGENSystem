@@ -2592,6 +2592,9 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                     b.Property<Guid?>("OfficialStudentNumberSetByUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("PreAuthorizationRevokedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("PreAuthorizedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -3009,6 +3012,12 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                 {
                     b.Property<int>("Id")
                         .HasColumnType("int");
+
+                    b.Property<bool>("AutoApproveSeats")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AutoPreAuthorize")
+                        .HasColumnType("bit");
 
                     b.Property<bool>("BackupClearanceProofs")
                         .ValueGeneratedOnAdd()

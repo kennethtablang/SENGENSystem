@@ -212,6 +212,17 @@ function EnrollmentRulesCard({ data, onChanged }) {
         } finally { setSaving(false); }
     }
 
+    async function setAutomation(patch, text) {
+        setSaving(true);
+        try {
+            await updateSettings(patch);
+            notifySuccess(text);
+            onChanged();
+        } catch (ex) {
+            notifyError(ex.message);
+        } finally { setSaving(false); }
+    }
+
     async function saveNumbers(e) {
         e.preventDefault();
         setFieldErrors({}); setSaving(true);
@@ -251,6 +262,36 @@ function EnrollmentRulesCard({ data, onChanged }) {
                     <span>{open ? 'Enlistment open' : 'Enlistment closed'}</span>
                 </label>
             </header>
+
+            <div className="param-autos">
+                <div>
+                    <label className="param-switch">
+                        <input type="checkbox" checked={data.autoPreAuthorize} disabled={saving}
+                            onChange={e => setAutomation({ autoPreAuthorize: e.target.checked },
+                                e.target.checked ? 'Students are now cleared automatically.' : 'Students are cleared by hand again.')} />
+                        <span>Clear students for enlistment automatically</span>
+                    </label>
+                    <p className="param-hint">
+                        A student is cleared once the Registrar has confirmed the SIS and every paper required
+                        for authorization is on file. Revoking stays manual, and a student whose clearance was
+                        revoked is never cleared again automatically.
+                    </p>
+                </div>
+                <div>
+                    <label className="param-switch">
+                        <input type="checkbox" checked={data.autoApproveSeats} disabled={saving}
+                            onChange={e => setAutomation({ autoApproveSeats: e.target.checked },
+                                e.target.checked ? 'Seat requests that pass every check are now approved at once.'
+                                    : 'Every seat request waits for the Registrar again.')} />
+                        <span>Approve seat requests automatically</span>
+                    </label>
+                    <p className="param-hint">
+                        A request that passes every check is approved at once. The Registrar still decides a class
+                        during OJT duty, a missing prerequisite on a student with no academic record, and a
+                        program with no curriculum. Requests already waiting stay in the queue.
+                    </p>
+                </div>
+            </div>
 
             <form className="param-grid-form" onSubmit={saveNumbers} noValidate>
                 <div className="field">
@@ -720,7 +761,7 @@ export default function ParametersPage() {
             <SeatCapCard key={data.sectionCapacity.cap} data={data.sectionCapacity} onChanged={refresh} />
 
             <EnrollmentRulesCard
-                key={`enroll-${data.enrollment.enlistmentOpen}-${data.enrollment.maxEnlistmentUnitsPerStudent}-${data.enrollment.minSectionEnrollment}`}
+                key={`enroll-${data.enrollment.enlistmentOpen}-${data.enrollment.maxEnlistmentUnitsPerStudent}-${data.enrollment.minSectionEnrollment}-${data.enrollment.autoApproveSeats}-${data.enrollment.autoPreAuthorize}`}
                 data={data.enrollment} onChanged={refresh} />
 
             <EngineBudgetsCard

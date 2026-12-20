@@ -23,7 +23,7 @@ namespace SENGENSystem.Server.Domain
 
         public DateTime? DecidedAtUtc { get; set; }
 
-        /// <summary>The Registrar who approved/rejected, when decided.</summary>
+        /// <summary>The Registrar who approved/rejected. Null on an approved seat the system approved itself.</summary>
         public Guid? DecidedByUserId { get; set; }
 
         public string? RejectionReason { get; set; }

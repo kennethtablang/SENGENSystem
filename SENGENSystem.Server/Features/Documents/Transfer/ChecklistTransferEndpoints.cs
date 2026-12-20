@@ -6,6 +6,7 @@ using SENGENSystem.Server.Common;
 using SENGENSystem.Server.Common.Auditing;
 using SENGENSystem.Server.Common.Persistence;
 using SENGENSystem.Server.Domain;
+using SENGENSystem.Server.Features.PreEnrollment.PreAuthorize;
 using SENGENSystem.Server.Features.Documents.Checklist;
 
 namespace SENGENSystem.Server.Features.Documents.Transfer
@@ -208,6 +209,7 @@ namespace SENGENSystem.Server.Features.Documents.Transfer
                     (idsRecorded > 0 ? $", {idsRecorded} Student ID(s) recorded" : string.Empty) +
                     (opts.AllowDowngrade ? ", downgrades allowed" : string.Empty) + ".", 500),
                 "RegistrationDocument", string.Empty);
+            await PreAuthorizeEndpoints.GrantReadyAsync(db, audit, registrations.Values, ct);
             await db.SaveChangesAsync(ct);
 
             return Results.Ok(new

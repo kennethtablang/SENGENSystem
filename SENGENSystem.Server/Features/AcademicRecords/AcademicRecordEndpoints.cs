@@ -98,6 +98,7 @@ namespace SENGENSystem.Server.Features.AcademicRecords
             group.MapPut("{registrationId:guid}", SaveAsync);
             group.MapPost("import", ImportAsync).DisableAntiforgery();
             group.MapGet("template", Template);
+            group.MapCloseTerm();
             return app;
         }
 

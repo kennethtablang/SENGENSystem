@@ -390,3 +390,29 @@
 
 /* A class that meets during the student's OJT duty hours: a warning, not a refusal. */
 .enl-ojt-overlap { display: block; margin: 0.3rem 0 0; max-width: 26rem; font-size: 0.78rem; line-height: 1.4; color: var(--down); white-space: normal; }
+
+/* The whole block in one button, above the checklist it fills in. */
+.enl-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.8rem;
+  margin-bottom: 0.9rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.enl-block-text {
+  flex: 1 1 16rem;
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.82rem;
+  color: var(--text-2);
+}
+
+.enl-block-text strong {
+  font-size: 0.9rem;
+  color: var(--text-1);
+}

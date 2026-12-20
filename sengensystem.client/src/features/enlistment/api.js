@@ -23,6 +23,11 @@ export function requestSlot(sectionId, acceptOjtOverlap = false) {
     return authRequest('/api/enlistment/requests', { method: 'POST', body: { sectionId, acceptOjtOverlap } });
 }
 
+/** Asks for every subject still needed, in one block's sections. The answer lists each subject's outcome. */
+export function requestBlock(block) {
+    return authRequest('/api/enlistment/requests/block', { method: 'POST', body: { block } });
+}
+
 export function myEnlistment() {
     return authRequest('/api/enlistment/mine');
 }

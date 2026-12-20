@@ -6,6 +6,7 @@ using SENGENSystem.Server.Common.Notifications;
 using SENGENSystem.Server.Common.Persistence;
 using SENGENSystem.Server.Common.Validation;
 using SENGENSystem.Server.Domain;
+using SENGENSystem.Server.Features.PreEnrollment.PreAuthorize;
 using SENGENSystem.Server.Features.Documents;
 
 namespace SENGENSystem.Server.Features.Registration.Manage
@@ -285,6 +286,7 @@ namespace SENGENSystem.Server.Features.Registration.Manage
                 }
             }
 
+            await PreAuthorizeEndpoints.GrantReadyAsync(db, audit, [registration], cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             return Results.Ok(StudentRegistrationDto.From(registration, catalog));
         }

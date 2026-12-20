@@ -19,12 +19,12 @@ const steps = [
     {
         icon: 'check',
         title: 'Get pre-authorized',
-        text: 'Once your registration is confirmed and your documents are complete, staff authorize you for online slot selection.'
+        text: 'Once your registration is confirmed and your documents are complete, you are cleared for online slot selection, by staff or automatically if the school has turned that on.'
     },
     {
         icon: 'listcheck',
         title: 'Enlist in subjects',
-        text: 'Browse published sections with live seat counts and request the slots you want. The Registrar approves requests while seats last — approvals are first-come, first-served and conflict-checked.'
+        text: 'Request every subject you need in one click with your block’s classes, or pick sections one by one with live seat counts. Every request is conflict-checked, and seats are first-come, first-served. The Registrar approves requests, or the system does at once if the school has turned that on.'
     },
     {
         icon: 'bolt',
@@ -83,7 +83,7 @@ const roles = [
     },
     {
         name: 'Registrar',
-        text: 'Reviews registrations, imports pre-enrollment lists, approves slot requests, publishes schedules, and runs reports.'
+        text: 'Reviews registrations, imports pre-enrollment lists, approves slot requests, publishes schedules, closes the term and records its results, and runs reports.'
     },
     {
         name: 'Academic Head',

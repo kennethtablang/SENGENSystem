@@ -4,6 +4,7 @@ import {
     listAcademicRecords, getAcademicRecord, saveAcademicRecord,
     importAcademicRecords, downloadAcademicRecordTemplate
 } from './api';
+import CloseTermPanel from './CloseTermPanel';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { formatPHT } from '../registration/options';
 import { useServerTable } from '../shell/useServerTable';
@@ -140,6 +141,7 @@ export default function AcademicRecordsPage() {
                 </div>
             )}
 
+            <CloseTermPanel onClosed={refreshQueue} />
             <ImportPanel onImported={refreshQueue} />
 
             {/* The gate falls open for a student with nothing on file, so an empty backlog is not a

@@ -73,6 +73,18 @@ namespace SENGENSystem.Server.Domain
         /// </summary>
         public int MinSectionEnrollment { get; set; } = 15;
 
+        /// <summary>
+        /// Approve a seat request at once when it passes every check, so the Registrar's queue holds
+        /// only the ones that need a person (see <c>RequestSlotEndpoint</c>). Off by default.
+        /// </summary>
+        public bool AutoApproveSeats { get; set; }
+
+        /// <summary>
+        /// Clear a student for enlistment as soon as the SIS is confirmed and the papers required for
+        /// authorization are on file (FR-PRE-02). Revoking stays manual. Off by default.
+        /// </summary>
+        public bool AutoPreAuthorize { get; set; }
+
         // ---- Scheduling engine budgets (FR-SCHED-07) ----
 
         /// <summary>Wall-clock ceiling for one CSP generation run, in seconds (the engine's safety budget).</summary>
