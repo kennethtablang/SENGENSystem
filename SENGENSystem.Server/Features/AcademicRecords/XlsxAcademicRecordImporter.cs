@@ -52,8 +52,8 @@ namespace SENGENSystem.Server.Features.AcademicRecords
             // whichever one their source sheet used — SEN-GEN's own registration number, or the
             // official number issued by the student-records system.
             var registrations = await db.StudentRegistrations.AsNoTracking()
-                .Select(r => new { r.Id, r.StudentNumber, r.OfficialStudentNumber })
                 .ToListAsync(ct);
+            var studentById = registrations.ToDictionary(r => r.Id);
             var byStudentNumber = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
             foreach (var r in registrations)
             {
@@ -64,22 +64,41 @@ namespace SENGENSystem.Server.Features.AcademicRecords
                 }
             }
 
-            // A subject code is unique per curriculum, not globally, so the same code can exist in
-            // two catalogs. Ambiguity is reported rather than guessed at — silently picking one
-            // would write a record against the wrong programme's subject.
+            // A subject code is unique per curriculum, not globally: the general education subjects are
+            // in every program's catalog under one code. The student settles which one is meant, by the
+            // class they took that term or else by their own curriculum. Only a code that neither
+            // settles is reported, because a guess would write to the wrong program's subject.
             var subjects = await db.Subjects.AsNoTracking()
                 .Where(s => !s.IsArchived)
-                .Select(s => new { s.Id, s.Code })
+                .Select(s => new { s.Id, s.Code, s.CurriculumId })
                 .ToListAsync(ct);
             var subjectsByCode = subjects
                 .GroupBy(s => s.Code, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.Select(s => s.Id).ToList(), StringComparer.OrdinalIgnoreCase);
+                .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
 
             var semesters = await db.Semesters.AsNoTracking()
                 .Select(s => new { s.Id, s.Name, s.IsActive })
                 .ToListAsync(ct);
             var semestersByName = semesters.ToDictionary(s => s.Name, s => s.Id, StringComparer.OrdinalIgnoreCase);
             var activeSemesterId = semesters.FirstOrDefault(s => s.IsActive)?.Id;
+
+            var sharedIds = subjectsByCode.Values.Where(g => g.Count > 1).SelectMany(g => g.Select(s => s.Id)).ToHashSet();
+            var taken = (await db.SlotRequests.AsNoTracking()
+                .Where(r => (r.Status == SlotRequestStatus.Approved || r.Status == SlotRequestStatus.Dropped)
+                    && sharedIds.Contains(r.Section!.SubjectId))
+                .Select(r => new { r.StudentRegistrationId, r.Section!.SubjectId, r.Section.SemesterId })
+                .ToListAsync(ct))
+                .Select(r => (r.StudentRegistrationId, r.SubjectId, r.SemesterId)).ToHashSet();
+            var curriculumOf = new Dictionary<Guid, Guid?>();
+            async Task<Guid?> CurriculumOfAsync(Guid studentId)
+            {
+                if (!curriculumOf.TryGetValue(studentId, out var id))
+                {
+                    id = (await AcademicRecordEndpoints.ResolveCurriculumAsync(db, studentById[studentId], ct))?.Id;
+                    curriculumOf[studentId] = id;
+                }
+                return id;
+            }
 
             // Everything already on file, so a re-import updates rather than colliding with the
             // unique (student, subject, term) index.
@@ -118,23 +137,6 @@ namespace SENGENSystem.Server.Features.AcademicRecords
                     errors.Add($"No student found with number {studentNumber}.");
                 }
 
-                Guid subjectId = default;
-                if (subjectCode.Length > 0)
-                {
-                    if (!subjectsByCode.TryGetValue(subjectCode, out var matches))
-                    {
-                        errors.Add($"No live subject found with code {subjectCode}.");
-                    }
-                    else if (matches.Count > 1)
-                    {
-                        errors.Add($"{subjectCode} exists in more than one curriculum — it cannot be matched by code alone.");
-                    }
-                    else
-                    {
-                        subjectId = matches[0];
-                    }
-                }
-
                 // A blank term means the active one. That is the common case for a school recording
                 // the term that just ended, and typing the full semester name on every row is the
                 // kind of friction that gets an import abandoned.
@@ -147,6 +149,30 @@ namespace SENGENSystem.Server.Features.AcademicRecords
                 else if (!semestersByName.TryGetValue(termName, out semesterId))
                 {
                     errors.Add($"No term named \"{termName}\". Use the exact semester name from the Terms sheet.");
+                }
+
+                Guid subjectId = default;
+                if (subjectCode.Length > 0)
+                {
+                    if (!subjectsByCode.TryGetValue(subjectCode, out var matches))
+                    {
+                        errors.Add($"No live subject found with code {subjectCode}.");
+                    }
+                    else if (matches.Count == 1)
+                    {
+                        subjectId = matches[0].Id;
+                    }
+                    else if (registrationId != default) // an unknown student is already reported
+                    {
+                        var own = matches.Where(s => taken.Contains((registrationId, s.Id, semesterId))).ToList();
+                        if (own.Count != 1)
+                        {
+                            var curriculumId = await CurriculumOfAsync(registrationId);
+                            own = matches.Where(s => curriculumId is not null && s.CurriculumId == curriculumId).ToList();
+                        }
+                        if (own.Count == 1) subjectId = own[0].Id;
+                        else errors.Add($"{subjectCode} is in more than one curriculum, but not in this student's. Record it on the student's sheet.");
+                    }
                 }
 
                 var verdict = SubjectVerdict.Passed;
@@ -232,7 +258,7 @@ namespace SENGENSystem.Server.Features.AcademicRecords
             [
                 ["Column", "What to put"],
                 ["StudentNumber", "The SEN-GEN registration number (2026-000001) or the official student number."],
-                ["SubjectCode", "The curriculum subject code, e.g. CS101. Must be unique across curricula."],
+                ["SubjectCode", "The curriculum subject code, e.g. CS101. A code used by several programs is matched to the student's own curriculum."],
                 ["Term", "The exact semester name. Leave blank to use the active term."],
                 ["Verdict", "Passed, Failed, or Dropped. Only Passed earns credit and satisfies a prerequisite."],
                 ["Remarks", "Optional note — where the record came from, or why a verdict was corrected."],

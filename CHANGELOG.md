@@ -29,6 +29,7 @@ The student Android app has its own number, because it is released separately (`
 
 ### Fixes
 
+- Importing results from Excel works for subjects that several programs share, such as NSTP and general education. They were refused before.
 - Pressing Cancel when asked for a reason no longer rejects a term activation.
 - A click outside a form, or the Escape key, no longer throws away what you typed without asking.
 - Escape closes only the box on top, not the form under it.

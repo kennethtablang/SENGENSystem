@@ -1,3 +1,4 @@
+using ClosedXML.Excel;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -211,6 +212,52 @@ namespace SENGENSystem.Server.Tests.Integration
             Assert.Equal(2, verdicts.Count);
             Assert.Equal(SubjectVerdict.Passed, verdicts[subjects[0].Id]);
             Assert.Equal(SubjectVerdict.Failed, verdicts[subjects[1].Id]);
+        }
+
+        [SqlFact]
+        public async Task A_result_for_a_subject_code_shared_by_programs_goes_to_the_students_own_subject()
+        {
+            var term = await scenario.PastTermAsync();
+            var subjects = await scenario.SubjectsAsync(term, 3);
+            var tag = Guid.NewGuid().ToString("N")[..6];
+            Subject[] others;
+            await using (var scope = app.Scope(out var db))
+            {
+                // Another program's catalog with the same codes. The third subject is in that one and a
+                // second other catalog only, so nothing says which is meant.
+                var elsewhere = new[] { "X", "Y" }.Select(p => new Curriculum { ProgramCode = p + tag, ProgramName = p, IsActive = true }).ToArray();
+                others = elsewhere.SelectMany(c => subjects.Select(s => new Subject
+                {
+                    Curriculum = c, ProgramCode = c.ProgramCode, Code = s.Code, Title = s.Title, Units = 3, Hours = 3, LectureHours = 3, YearLevel = 1, Term = term.Term
+                })).ToArray();
+                db.Subjects.AddRange(others);
+                (await db.Subjects.SingleAsync(s => s.Id == subjects[2].Id)).IsArchived = true;
+                await db.SaveChangesAsync();
+            }
+            var (student, _) = await scenario.StudentAsync(term);
+            // The second subject was taken in another program's class, which counts before the curriculum.
+            await scenario.RequestAsync(student, await scenario.SectionAsync(others[1], term), SlotRequestStatus.Approved);
+
+            using var book = new XLWorkbook();
+            var sheet = book.AddWorksheet();
+            sheet.Cell(1, 1).InsertData(new[]
+            {
+                new[] { "StudentNumber", "SubjectCode", "Term", "Verdict" },
+                [student.StudentNumber, subjects[0].Code, term.Name, "Failed"],
+                [student.StudentNumber, subjects[1].Code, term.Name, "Failed"],
+                [student.StudentNumber, subjects[2].Code, term.Name, "Failed"]
+            });
+            using var stream = new MemoryStream();
+            book.SaveAs(stream);
+            using var form = new MultipartFormDataContent { { new ByteArrayContent(stream.ToArray()), "file", "results.xlsx" } };
+            var registrar = await app.SignedInAsync(Registrar, StaffPassword);
+            var report = await JsonAsync(await registrar.PostAsync("/api/academic-records/import", form));
+
+            Assert.Equal(2, report.GetProperty("loaded").GetInt32());
+            Assert.Contains("not in this student's", report.GetProperty("rows")[2].GetProperty("errors")[0].GetString());
+            await using var check = app.Scope(out var read);
+            var recorded = await read.StudentSubjectRecords.Where(r => r.StudentRegistrationId == student.Id).Select(r => r.SubjectId).ToListAsync();
+            Assert.Equal(new[] { subjects[0].Id, others[1].Id }.Order(), recorded.Order());
         }
 
         [SqlFact]
