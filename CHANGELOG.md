@@ -36,6 +36,7 @@ The student Android app has its own number, because it is released separately (`
 - Pressing Cancel when asked for a reason no longer rejects a term activation.
 - A click outside a form, or the Escape key, no longer throws away what you typed without asking.
 - Escape closes only the box on top, not the form under it.
+- After you sign out, the browser's Back button no longer shows your dashboard to the next person at the computer.
 
 ## 2.0.0 - 2026-12-20
 
