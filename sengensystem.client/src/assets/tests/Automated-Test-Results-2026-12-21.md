@@ -19,7 +19,7 @@ printed. Those stay for you to check by hand.
 | Seat requests, recommended subjects, approvals | 22 | 22 | 0 |
 | Seat cap, pre-authorization, editing a confirmed SIS | 9 | 9 | 0 |
 
-**Round 1 found no faults. Round 2 found one, now fixed, and two gaps waiting for your decision. Round 3 found four, all fixed** (see Rounds 2 and 3).
+**Round 1 found no faults. Round 2 found one, now fixed, and two gaps waiting for your decision. Round 3 found four, all fixed. Round 4 found none** (see Rounds 2 to 4).
 Some first runs failed because of mistakes in my own scripts (wrong field names,
 or the server's sign-in limit being reached by the script itself). Those were fixed and run again; only the final runs
 are counted. The checks also showed **7 lines in the checklist that described an older version of the rules**. Those
@@ -246,11 +246,60 @@ number already used, then confirming saves only the new one.
 Small things seen, not changed: a results row for an unknown student also says its subject is unknown, though CS101
 exists; importing the same results again reports the rows as Updated rather than unchanged.
 
+## Round 4
+
+A fresh copy, about 30 checks: accounts and passwords, two-factor sign-in, email change, user management, system
+parameters, the work-today panel, linking a student record, bulk term activation and clearing, the email outbox, bug
+reports, the evaluation survey, the faculty schedule, and rolling over to the next semester. **No faults found.**
+
+**How the emailed links and codes were checked.** The copy has no mail server, and account emails (the temporary
+password, reset links, two-factor codes, the email-change link) are sent at once rather than through the outbox, so
+they could not be read. SEN-GEN keeps only a fingerprint of each link and code, so on the copy the check put the
+fingerprint of a code it chose in its place and used that code. This proves the links and codes work; it does not show
+the emails themselves, which still need checking with real mail.
+
+### Passed in round 4
+
+- **Temporary password:** a SIS makes a login that must change its password; signing in with it opens nothing else
+  ("Set a new password before continuing"); a 7-character password and one with no digit are refused; after the change
+  the old password no longer works.
+- **Forgot password:** the same answer for a known and an unknown email; the link sets a new password; a second use and
+  a wrong link are refused.
+- **Email change:** the email changes only after the link is opened; then you sign in with the new one.
+- **Two-factor:** turning it on needs the emailed code; sign-in then asks for a code; a wrong code is refused with the
+  attempts left; a new code can be asked for; the right code signs in; turning it off needs the right password.
+- **User accounts (Super Admin):** a weak password and a used email are refused; an account is created, edited, given a
+  new role, has its password reset (no forced change), is deactivated, which also ends its open session, and is
+  reactivated; you cannot deactivate yourself or the last School Admin.
+- **System parameters:** the unit ceiling is saved and audited; lowering the seat cap below the sections reports how
+  many are above it and changes none of them; the three automatic switches are off by default.
+- **Your work today:** the Registrar's counts match the lists they open; a faculty member has no queues.
+- **Linking a record:** a wrong date of birth is refused without saying which fact is wrong; a record linked to someone
+  else is refused; the right number and date of birth link it, when the account email matches the SIS.
+- **Term activation:** approving two at once approves the one with the same year level and leaves the changed one, with
+  the reason; rejecting keeps the reason.
+- **Clearing:** "select all" on 21 students clears only the 2 that are ready and names the reason for each of the rest.
+- **Email outbox:** failed mail is listed with its error, and Retry queues it again.
+- **Bug reports:** a student's report appears for the School Admin.
+- **Survey:** an invitation link opens without signing in; every item must be answered; the answer is thanked, counted,
+  and a second answer is refused ("already been answered").
+- **Faculty:** My schedule shows the teacher's classes with block, room, time and seats.
+- **Roll over:** activating the next semester leaves only it active, the queues follow it, and settings stay the same;
+  the old term can then be archived, and its schedule is read-only.
+
+### Seen, not a fault
+
+- Some refusals say only "One or more validation errors occurred." at the top, with the rule given beside the field
+  (password rules, user edits). The page shows the field messages.
+- An unknown student number on the link card is told the number was not found, while a wrong date of birth is not told
+  which fact is wrong.
+- Editing a user needs every field sent, as the page does.
+
 ## Not covered by this run
 
-Everything else in the checklist, notably: two-factor codes, email links (password reset, email change, survey),
-arriving emails, the contents of PDFs, dragging on the schedule board, whether the generator follows preferred times,
-the live report update across two computers, OJT and Clearance, and the Android app. The
+Everything else in the checklist, notably: the emails themselves (wording and arrival, with real mail), the contents
+of PDFs, dragging on the schedule board, whether the generator follows preferred times, the live report update across
+two computers, language switching on the survey, OJT and Clearance, and the Android app. The
 recommended subjects for a transferee, closing a term, and the other 2.0/2.1 functions were checked earlier, on Dec 21,
 when they were built.
 

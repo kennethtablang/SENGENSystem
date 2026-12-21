@@ -58,24 +58,24 @@ Keep the passwords out of this file.
 - [ ] More than 20 sign-in attempts in a minute from one computer → you are told to wait.
   - Partly checked by Claude, Dec 21: the server refuses with "429 too many requests"; the wording on the page was not seen.
 - [ ] With two-factor sign-in on: a code is emailed; a wrong code is refused; a new code can be asked for.
-- [ ] Sign in with a temporary password → you must change it before any other page opens.
-  - Partly checked by Claude, Dec 21: the account is flagged to change its password; the page was not seen.
-- [ ] Audit trail shows the successful and the failed sign-in.
-  - Partly checked by Claude, Dec 21: the failed sign-ins are listed; the successful one was not looked for.
+  - Partly checked by Claude, Dec 21: a wrong code is refused ("4 attempts left"), a new code can be asked for, and the right code signs in. (No mail server on the copy, so the email itself was not seen.)
+- [x] Sign in with a temporary password → you must change it before any other page opens. _(Claude, Dec 21)_
+- [x] Audit trail shows the successful and the failed sign-in. _(Claude, Dec 21)_
 
 ### ALL-02 Recover a forgotten password
 - [x] Forgot password? with a real email and with an unknown one → the same message for both. _(Claude, Dec 21)_
 - [ ] Open the emailed link and set a new password → you can sign in with it.
-- [ ] Open the same link again → refused as used.
-- [ ] Try a password of 7 characters, and one with no digit → refused with the rule.
-  - Partly checked by Claude, Dec 21: both are refused; the wording of the rule on the page was not seen.
+  - Partly checked by Claude, Dec 21: the reset link works and you can sign in with the new password; a wrong link is refused, and an unknown email gets the same answer as a known one. (No mail server on the copy, so the email itself was not seen.)
+- [x] Open the same link again → refused as used. _(Claude, Dec 21)_
+- [x] Try a password of 7 characters, and one with no digit → refused with the rule. _(Claude, Dec 21)_
 
 ### ALL-03 Manage own profile
 - [x] Change your name → saved, shown in the top bar. _(Claude, Dec 21)_
 - [x] Change your password (current + new) → the old one no longer works. _(Claude, Dec 21)_
 - [ ] Ask for an email change → a link goes to the **new** address; the email changes only after it is opened.
+  - Partly checked by Claude, Dec 21: the email changes only after the link is opened, and you then sign in with the new one. (No mail server on the copy, so the email itself was not seen.)
 - [x] Ask for an email already used by another account → refused. _(Claude, Dec 21)_
-- [ ] Turn two-factor sign-in on and off.
+- [x] Turn two-factor sign-in on and off. _(Claude, Dec 21)_
 - [x] As a student: the **Student record** card shows the official number, program and year level, and cannot be edited. _(Claude, Dec 21)_
 - [x] Sign in on a second browser, then change your password in the first → the second browser is signed out ("Your password was changed"). _(Claude, Dec 21)_
 
@@ -89,8 +89,10 @@ Keep the passwords out of this file.
 - [ ] Each role sees its own dashboard: staff figures, a student's steps, a faculty member's week.
 - [ ] The enrollment stage at the top is the same for every role.
 - [ ] Staff: **Your work today** lists each queue that has work, with a count and a link.
+  - Partly checked by Claude, Dec 21: the Registrar's counts match the lists they open (8 registrations, 1 transferee, 2 ready to clear); the panel itself was not seen.
 - [ ] Open each link → the page opens already filtered, and the number of rows matches the count.
-- [ ] A role with nothing waiting sees no empty list.
+  - Partly checked by Claude, Dec 21: registrations, transferees and students ready to clear match their lists; the other queues and the filtered pages were not opened.
+- [x] A role with nothing waiting sees no empty list. _(Claude, Dec 21)_
 
 ### ALL-06 Settings and help
 - [ ] Switch light / dark theme → every card, table, dialog and form follows; nothing stays bright white in dark theme.
@@ -102,8 +104,10 @@ Keep the passwords out of this file.
 
 ### ALL-07 Evaluation survey
 - [ ] Open the survey link from the email without signing in → the survey opens.
+  - Partly checked by Claude, Dec 21: the link opens signed out, all 11 items must be answered, and the answers are thanked and counted. (No mail server on the copy, so the email itself was not seen.)
 - [ ] Switch English / Filipino, rate every item, add a comment, submit → thanked.
-- [ ] Open the same link again → "already answered".
+  - Partly checked by Claude, Dec 21: rating every item and submitting is thanked; switching language was not tried.
+- [x] Open the same link again → "already answered". _(Claude, Dec 21)_
 
 ### ALL-08 Sign out
 - [x] Sign out → the sign-in page; the Back button does not show the old page's data. _(Claude, Dec 21)_
@@ -131,7 +135,7 @@ Keep the passwords out of this file.
 - [x] Submit without opening, reading and accepting the terms → refused, with "You must read and accept the terms and conditions to register." (Submit is not disabled; it says why.) _(Claude, Dec 21)_
 - [x] Submit with required fields empty, a bad email and a bad date → each field says what is wrong; nothing is saved. _(Claude, Dec 21)_
 - [ ] Submit a complete form → a registration number is shown; an email has the login and a temporary password.
-  - Partly checked by Claude, Dec 21: the registration number is given; no mail server on the copy, so the email was not seen.
+  - Partly checked by Claude, Dec 21: the number is given and a login is made that must change its password. (No mail server on the copy, so the email itself was not seen.)
 - [x] Submit again with the same email → "This email is already registered to the system." _(Claude, Dec 21)_
 - [x] Submit a second form with the same name and birth date (student D) → saved. (The Registrar's page no longer tags it as a possible duplicate: FR-SIS-14 was withdrawn.) _(Claude, Dec 21)_
 - [x] Set the stage to Preparation or Enrollment closed and open the form → it refuses and says why. _(Claude, Dec 21)_
@@ -149,12 +153,14 @@ Keep the passwords out of this file.
 
 ### STU-01 Change the temporary password
 - [ ] First sign-in with the emailed password → the change-password page; nothing else opens until it is done.
-- [ ] Set a new password → the dashboard opens; the temporary password no longer works.
+  - Partly checked by Claude, Dec 21: signing in with the temporary password opens nothing else until it is changed (the server refuses other pages).
+- [x] Set a new password → the dashboard opens; the temporary password no longer works. _(Claude, Dec 21)_
 
 ### STU-02 Link the account to a student record
 - [ ] On an account not linked yet: Document requirements → claim card → wrong date of birth → refused without saying which fact is wrong.
-- [ ] Right number and date of birth → linked.
-- [ ] Try to link a record already linked to another account → refused.
+  - Partly checked by Claude, Dec 21: a wrong date of birth is refused without saying which fact is wrong. The account email must also match the SIS. An unknown student number is told the number was not found.
+- [x] Right number and date of birth → linked. _(Claude, Dec 21)_
+- [x] Try to link a record already linked to another account → refused. _(Claude, Dec 21)_
 
 ### STU-03 View and correct own SIS
 - [ ] My SIS before confirmation: correct the mobile number and the address → saved.
@@ -210,18 +216,18 @@ Keep the passwords out of this file.
 ### ADM-05 Validate a term activation
 - [x] Open Term activations → student C's request with the year level they will enter. _(Claude, Dec 21)_
 - [ ] Approve it → the student is active for the term and gets an email; the year level is updated.
-  - Partly checked by Claude, Dec 21: approved, with the year level updated; no mail server, so the email was not seen.
+  - Partly checked by Claude, Dec 21: approved, with the year level updated. (No mail server on the copy, so the email itself was not seen.)
 - [x] Approve another with a changed year level → saved, and the change is in the audit trail. _(Claude, Dec 21)_
 - [ ] Reject one with a reason → the student is told.
+  - Partly checked by Claude, Dec 21: rejected with the reason kept. (No mail server on the copy, so the email itself was not seen.)
 - [x] Reject a term activation, then press Cancel in the reason box → not rejected. _(Claude, Dec 21)_
-- [ ] **Select several → Approve**: the ones whose declared year level differs are left for you, one by one, with the reason.
+- [x] **Select several → Approve**: the ones whose declared year level differs are left for you, one by one, with the reason. _(Claude, Dec 21)_
 
 ### ADM-06 Pre-authorize (also the Registrar)
 - [x] Pre-authorization lists each student as Ready or Blocked, with what blocks them. _(Claude, Dec 21)_
 - [x] Clear a Ready student → their Subject enlistment opens. _(Claude, Dec 21)_
 - [x] Try a Blocked one → refused, naming the missing paper or the unconfirmed SIS. _(Claude, Dec 21)_
-- [ ] **Select all on this page → clear** → only Ready students are cleared; the rest are named with the reason.
-  - Partly checked by Claude, Dec 21: not-ready students were skipped with their reasons; a Ready student was not in the selection.
+- [x] **Select all on this page → clear** → only Ready students are cleared; the rest are named with the reason. _(Claude, Dec 21)_
 - [ ] Revoke a clearance → the student cannot enlist again; the audit trail has it.
   - Partly checked by Claude, Dec 21: the student cannot enlist after the revoke; the audit entry was not looked for.
 - [x] With **Clear students for enlistment automatically** on (System parameters): a student is cleared as soon as the SIS is confirmed and the required papers are recorded. _(Claude, Dec 21)_
@@ -450,6 +456,7 @@ evaluated; student C has a failed subject on record.
 ## 8. Faculty Member
 
 - [ ] FAC-01: My schedule shows the week with block, room, time and seats taken; "Preview · not yet published" before publishing.
+  - Partly checked by Claude, Dec 21: the faculty member's week shows their classes with block, room, time and seats; the preview mark before publishing was not seen.
 - [ ] FAC-02: notified when the load changes, the schedule is published, and a class is moved.
 - [ ] FAC-03: the dashboard shows this week's classes.
 
@@ -466,31 +473,35 @@ evaluated; student C has a failed subject on record.
 - [ ] SA-06 Audit trail: filter by action, user and date; entries for sign-ins, checklists, seats, schedules, overrides, publishing and users are there; nothing can be edited or deleted.
   - Partly checked by Claude, Dec 21: an entry cannot be deleted (there is no way to), and filtering by action works; the rest was not tried.
 - [ ] SA-07 Email outbox: queued, sent and failed mail listed; Retry resends a failed one.
-- [ ] SA-08 Roll over: create and activate the next semester → the old one is deactivated; every queue follows the new term; settings unchanged.
+  - Partly checked by Claude, Dec 21: failed mail is listed with the reason, and Retry puts it back in the queue; sent mail was not seen (no mail server).
+- [x] SA-08 Roll over: create and activate the next semester → the old one is deactivated; every queue follows the new term; settings unchanged. _(Claude, Dec 21)_
 - [ ] SA-09 Archive an old term → its schedule is read-only; archiving the active term → refused. Export the semester and settings bundles.
-  - Partly checked by Claude, Dec 21: archiving the active term is refused; the rest was not tried.
+  - Partly checked by Claude, Dec 21: an old term can be archived and its schedule is then read-only; archiving the active term is refused. The two bundles were not exported this round.
 - [x] Role access: clear a page for a role → that role loses the page and the server refuses it; tick it again → back. _(Claude, Dec 21)_
-- [ ] Bug reports & feedback: a report sent with **Report a problem** appears here.
+- [x] Bug reports & feedback: a report sent with **Report a problem** appears here. _(Claude, Dec 21)_
 
 ## 10. Super Admin
 
 - [ ] SUP-01 Survey recipients: pick users by role, send → each gets a single-use link.
+  - Partly checked by Claude, Dec 21: one person invited by name gets a link that works once; inviting by role was not tried.
 - [ ] SUP-02 Rating survey: response rate, mean per ISO 25010 characteristic with its meaning, and comments.
+  - Partly checked by Claude, Dec 21: one answer is counted in the response rate; the means and their meaning were not read.
 - [x] SUP-03 Only the Super Admin can create or assign a School Admin. _(Claude, Dec 21)_
 
 ### User accounts (FR-AUTH-07, use cases AH-13 / SA-05)
 - [ ] Create, edit, reset the password, deactivate and reactivate an account of each role.
+  - Partly checked by Claude, Dec 21: a Registrar account: created, renamed and moved to Admission Officer, password reset, deactivated (an open session stops too) and reactivated. The other roles were not tried.
 - [x] A deactivated account cannot sign in. _(Claude, Dec 21)_
-- [ ] You cannot deactivate yourself or the last School Admin.
-  - Partly checked by Claude, Dec 21: deactivating yourself is refused; the last School Admin was not tried.
+- [x] You cannot deactivate yourself or the last School Admin. _(Claude, Dec 21)_
 - [x] An account with an email already in use → refused. _(Claude, Dec 21)_
 - [x] An account you create is not forced to change its password; a student account from the SIS is. _(Claude, Dec 21)_
 
 ### System parameters (FR-PARAM, use case SA-04)
 - [ ] Change the seat cap, enlistment switch, unit ceiling, minimum enrollment, engine limits, weights, day start, lab factor and school name → saved and audited.
+  - Partly checked by Claude, Dec 21: the unit ceiling and the seat cap are saved and audited; the other values were not tried.
 - [ ] Lowering a value below existing records → the conflicts are listed, nothing is changed silently.
-- [ ] The three automatic switches (approve seats, clear students for enlistment, let the Registrar close a term) are **off** on a new installation.
-  - Partly checked by Claude, Dec 21: all three are off on your database; a new installation was not tried.
+  - Partly checked by Claude, Dec 21: lowering the seat cap to 1 is saved and says 24 sections are above it, and no section is changed. It is reported as a count, not a list.
+- [x] The three automatic switches (approve seats, clear students for enlistment, let the Registrar close a term) are **off** on a new installation. _(Claude, Dec 21)_
 
 ---
 
