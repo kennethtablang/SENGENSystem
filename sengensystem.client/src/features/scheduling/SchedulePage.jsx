@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import FullCalendar from '@fullcalendar/react';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import { getMySchedule } from './api';
-import { DAY_NAMES, REF_DATES, toIso, hhmm, fmtHours, subjectColor, slotLabelFormat } from './calendarUtils';
+import { DAY_NAMES, REF_DATES, toIso, hhmm, fmtHours, subjectColor, slotLabelFormat, calendarEnd } from './calendarUtils';
 import ScheduleTooltip from './ScheduleTooltip';
 import './board.css';
 import './myschedule.css';
@@ -45,6 +45,7 @@ export default function SchedulePage() {
             backgroundColor: c.bg,
             borderColor: c.border,
             textColor: c.text,
+            classNames: e.isAmended ? ['ev-amended'] : [],
             extendedProps: e
         };
     }), [entries]);
@@ -105,7 +106,7 @@ export default function SchedulePage() {
                             allDaySlot={false}
                             dayHeaderFormat={{ weekday: 'long' }}
                             slotMinTime="07:00:00"
-                            slotMaxTime="18:00:00"
+                            slotMaxTime={calendarEnd(entries)}
                             slotDuration="00:30:00"
                             slotLabelFormat={slotLabelFormat()}
                             expandRows
@@ -123,7 +124,7 @@ export default function SchedulePage() {
                                 const e = arg.event.extendedProps;
                                 return (
                                     <div className="ev">
-                                        <span className="ev-code">{e.subjectCode}</span>
+                                        <span className="ev-code">{e.subjectCode}{e.isAmended && ' · Changed'}</span>
                                         <span className="ev-meta">{e.room}</span>
                                         <span className="ev-meta">{isStudent ? e.facultyName : e.cohortLabel}</span>
                                     </div>
@@ -143,6 +144,9 @@ export default function SchedulePage() {
                                             <div className="myx-item-main">
                                                 <span className="myx-item-code">{e.subjectCode}</span>
                                                 <span className="myx-item-title">{e.subjectTitle}</span>
+                                                {e.isAmended && (
+                                                    <span className="chip chip-draft" title="This class was moved or changed after the schedule was published.">Changed</span>
+                                                )}
                                             </div>
                                             <div className="myx-item-meta">
                                                 <span>{e.cohortLabel}</span>

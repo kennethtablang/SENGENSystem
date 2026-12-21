@@ -37,6 +37,10 @@ The student Android app has its own number, because it is released separately (`
 - A click outside a form, or the Escape key, no longer throws away what you typed without asking.
 - Escape closes only the box on top, not the form under it.
 - After you sign out, the browser's Back button no longer shows your dashboard to the next person at the computer.
+- My schedule marks a class that was moved after the schedule was published, as the certificate of registration already did.
+- Classes after 6 pm now show on My schedule and on the schedule board. They were left off the calendar.
+- A completed transferee evaluation can only be changed after it is reopened.
+- Two requirements in use can no longer have the same name, which made a checklist list a paper twice.
 
 ## 2.0.0 - 2026-12-20
 

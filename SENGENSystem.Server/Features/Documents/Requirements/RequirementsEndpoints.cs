@@ -79,6 +79,10 @@ namespace SENGENSystem.Server.Features.Documents.Requirements
             {
                 return problem;
             }
+            if ((request.IsActive ?? true) && await NameTakenAsync(db, parsed.Name, null, ct))
+            {
+                return NameTaken(parsed.Name);
+            }
 
             var maxOrder = await db.AdmissionRequirements.Select(r => (int?)r.SortOrder).MaxAsync(ct) ?? 0;
             var requirement = new AdmissionRequirement
@@ -123,6 +127,10 @@ namespace SENGENSystem.Server.Features.Documents.Requirements
             {
                 return problem;
             }
+            if ((request.IsActive ?? requirement.IsActive) && await NameTakenAsync(db, parsed.Name, requirement.Id, ct))
+            {
+                return NameTaken(parsed.Name);
+            }
 
             requirement.Name = parsed.Name;
             requirement.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
@@ -165,6 +173,17 @@ namespace SENGENSystem.Server.Features.Documents.Requirements
 
             return Results.Ok(RequirementDto.From(requirement));
         }
+
+        // Two papers in use with one name would print as two identical lines on a checklist, and the
+        // Excel import, which reads a column by its heading, could not tell them apart. An archived
+        // paper may share a name: it is history, and this is how a paper is replaced.
+        private static Task<bool> NameTakenAsync(AppDbContext db, string name, Guid? except, CancellationToken ct) =>
+            db.AdmissionRequirements.AnyAsync(r => r.IsActive && r.Id != except && r.Name == name, ct);
+
+        private static IResult NameTaken(string name) => Results.Conflict(new
+        {
+            message = $"A requirement named \"{name}\" is already in use. Edit that one, or give this one a different name."
+        });
 
         // Soft-delete: archived requirements stop seeding onto new checklists but historical
         // RegistrationDocument rows keep a resolvable label.

@@ -39,6 +39,14 @@ export function hhmm(minutes) {
 }
 
 // FullCalendar axis labels follow the same Settings preference as hhmm().
+/* Where a calendar's day ends: 18:00, or later when a class runs into the evening. Time slots go
+   on until 21:00, so the generator or a move can place a class there, and a fixed 18:00 end hid it. */
+export function calendarEnd(entries, earliest = 18 * 60) {
+    const last = entries.reduce((m, e) => Math.max(m, e.endMinutes ?? 0), earliest);
+    const end = Math.min(24 * 60, Math.ceil(last / 60) * 60);
+    return `${String(Math.floor(end / 60)).padStart(2, '0')}:00:00`;
+}
+
 export function slotLabelFormat() {
     return uses12HourTime()
         ? { hour: 'numeric', minute: '2-digit', hour12: true }

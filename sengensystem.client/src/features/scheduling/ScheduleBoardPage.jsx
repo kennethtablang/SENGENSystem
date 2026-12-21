@@ -5,7 +5,7 @@ import interactionPlugin, { Draggable } from '@fullcalendar/interaction';
 import { getBoard, placeEntry, moveEntry, removeEntry } from './boardApi';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
-import { REF_DATES, toIso, fromDate, fmtHours, hhmm, subjectColor, slotLabelFormat } from './calendarUtils';
+import { REF_DATES, toIso, fromDate, fmtHours, hhmm, subjectColor, slotLabelFormat, calendarEnd } from './calendarUtils';
 import RoomPickerModal from './RoomPickerModal';
 import ScheduleTooltip from './ScheduleTooltip';
 import './board.css';
@@ -534,7 +534,7 @@ export default function ScheduleBoardPage() {
                                 allDaySlot={false}
                                 dayHeaderFormat={{ weekday: 'long' }}
                                 slotMinTime={`${String(Math.floor(classStartMinutes / 60)).padStart(2, '0')}:${String(classStartMinutes % 60).padStart(2, '0')}:00`}
-                                slotMaxTime="18:00:00"
+                                slotMaxTime={calendarEnd(entries)}
                                 slotDuration="00:30:00"
                                 snapDuration="00:30:00"
                                 slotLabelFormat={slotLabelFormat()}

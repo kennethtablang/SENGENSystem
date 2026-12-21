@@ -232,6 +232,16 @@ namespace SENGENSystem.Server.Features.Registration.TransfereeEvaluation
             }
 
             var evaluation = await LoadEvaluationAsync(db, registrationId, tracking: true, ct);
+            // A completed sheet is signed off: the student was told the result and enlists by it. A change
+            // goes through Reopen, which is audited and holds the student back until it is completed again.
+            // The page already locks a completed sheet; this keeps a direct request from going around it.
+            if (evaluation?.Status == TransfereeEvaluationStatus.Completed)
+            {
+                return Results.Conflict(new
+                {
+                    message = "This evaluation is completed. Reopen it to make a correction."
+                });
+            }
             var curriculum = await ResolveCurriculumAsync(db, registration, evaluation, ct);
             var subjects = await CurriculumSubjectsAsync(db, curriculum, ct);
             var subjectIds = subjects.Select(s => s.Id).ToHashSet();

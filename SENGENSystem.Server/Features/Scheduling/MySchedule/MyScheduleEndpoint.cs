@@ -21,7 +21,9 @@ namespace SENGENSystem.Server.Features.Scheduling.MySchedule
         string FacultyName,
         int Capacity,
         int Enrolled,
-        bool IsPublished);
+        bool IsPublished,
+        // Moved or changed after it was published (FR-PUB-04): the student was told one time, then another.
+        bool IsAmended);
 
     public static class MyScheduleEndpoint
     {
@@ -126,7 +128,8 @@ namespace SENGENSystem.Server.Features.Scheduling.MySchedule
                     a.FacultyProfile?.User?.FullName ?? string.Empty,
                     a.Section.Capacity,
                     a.Section.EnrolledCount,
-                    a.IsPublished))
+                    a.IsPublished,
+                    a.IsAmended))
                 .ToList();
 
             var totalHours = entries.Sum(e => e.EndMinutes - e.StartMinutes) / 60.0;

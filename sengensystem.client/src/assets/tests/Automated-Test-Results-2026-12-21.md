@@ -19,7 +19,7 @@ printed. Those stay for you to check by hand.
 | Seat requests, recommended subjects, approvals | 22 | 22 | 0 |
 | Seat cap, pre-authorization, editing a confirmed SIS | 9 | 9 | 0 |
 
-**Round 1 found no faults. Round 2 found one, now fixed, and two gaps waiting for your decision** (see Round 2).
+**Round 1 found no faults. Round 2 found one, now fixed, and two gaps waiting for your decision. Round 3 found four, all fixed** (see Rounds 2 and 3).
 Some first runs failed because of mistakes in my own scripts (wrong field names,
 or the server's sign-in limit being reached by the script itself). Those were fixed and run again; only the final runs
 are counted. The checks also showed **7 lines in the checklist that described an older version of the rules**. Those
@@ -187,11 +187,70 @@ waits for the province; leaving a half-filled SIS asks first; Escape on a typed 
 closes only the question; a dark dialog is dark; Dark theme stays after a reload; What's new has no Staff section for
 students; sorting a column; opening a row with Tab and Enter; Cancel and Back in reason boxes do not reject.
 
+## Round 3
+
+Fresh copies again, about 75 checks: prerequisites, co-requisites, overlaps and seat caps; the transferee credit
+evaluation; class sections, faculty load and time preferences; generating, finalizing, publishing and amending the
+schedule; the faculty loading reports; the requirements catalog; and the three Excel imports (papers checklist, results,
+official student numbers). After the fixes, all 483 server tests pass.
+
+### Problems found (all fixed, not committed)
+
+| # | Where | What happened | Fix |
+|---|---|---|---|
+| 4 | REG-04 | The page locks a completed evaluation, but the server still saved changes sent straight to it, even setting subjects back to undecided, with no reopen and nobody told. | Saving a completed evaluation is refused: "This evaluation is completed. Reopen it to make a correction." Reopen, change and complete still work. `TransfereeEvaluationEndpoints.cs` |
+| 5 | AH-09 | My schedule did not mark a class that was moved after publishing. Use case STU-13 promises the mark; only the COR printed it. | My schedule now says **Changed** on the class, in the day list and on the calendar. `MyScheduleEndpoint.cs`, `SchedulePage.jsx` |
+| 6 | AH-06 | Time slots run until 9 pm, but the board and My schedule calendars stopped at 6 pm, so an evening class was not on either. | Both calendars run to the end of the latest class. `calendarUtils.js`, `SchedulePage.jsx`, `ScheduleBoardPage.jsx` |
+| 7 | ADM-01 | A second requirement could be given the name of one in use. A checklist would list it twice, and the import, which reads columns by heading, could not tell them apart. | Refused, whatever the capitals: "A requirement named … is already in use." An archived paper may still share a name. `RequirementsEndpoints.cs` |
+
+Each fix has a line under Fixes in CHANGELOG.md.
+
+### Different from the checklist (by design)
+
+- A co-requisite pair is shown as Ready on the recommended list when both are recommended together. **Enroll in all** sends them in the right order even if the dependent one comes first.
+- Co-requisites and prerequisites are only enforced for a student with something on record (a result or a credit evaluation). A student with nothing on file is not locked out, as the code explains.
+- Reopening an evaluation stops the student enlisting with "You are not yet cleared to enlist." (the reason is the reopened evaluation).
+- Archiving a requirement keeps it on checklists that already have it, as history, and stops it reaching new ones.
+- An import never lowers a paper (original to photocopy) unless **allow lowering** is chosen.
+- SEN-GEN has no evaluation PDF; the checklist line asking for one was noted.
+- The official student number import belongs to the Admission Officer; the Registrar is refused.
+
+### Passed in round 3
+
+Enlisting: asking for the dependent of a co-requisite first is refused ("request a seat in CITE1001 first"); in order
+both are requested; rejecting or dropping the first while the second is held is refused, for the student and the
+Registrar; a class at the same time as one held is refused naming it and the time, and the list recommends another class
+that fits; a subject whose prerequisite was failed is Locked with "Pass CITE1001 first.", asking anyway is refused and
+audited, and the failed subject is offered again. Seat caps: lowering below the seats taken is refused; a full section
+refuses the student; a waiting request is refused while full, then approved after the cap is raised by one.
+Evaluation: a transferee's curriculum opens term by term, all undecided; a new student is refused; credits with the old
+subject and grade are saved and kept; a decision that does not exist and a subject outside the curriculum are refused;
+completing with 13 undecided says so; year 9 is refused, year 2 is saved; completing is audited; reopening stops the
+student enlisting; completing again lets them enlist, marks them irregular and sends a bell notice. Faculty load: a load
+over the ceiling and a class held by another teacher are refused; the copy preview answers; preferred times are saved,
+and a window ending before it starts is refused. Scheduling: generating over a published schedule asks first; arrangement
+7 places all 26 meetings with no room, teacher or block overlap and every lab in a lab, the score is shown, and
+arrangement 7 again gives the same schedule while 8 gives another; publishing before finalizing is refused; finalizing
+locks the board and the generator, reopening unlocks them; moving a class onto a booked room or to a Sunday is refused
+with the reason; after finalizing the preview counts 26 classes, 6 teachers and 11 students, and publishing queues 17
+emails; moving a published class marks it amended, queues 5 emails and puts "moved from Friday 13:00–16:00 … to
+Saturday 18:00–21:00" on the student's bell; the COR downloads. Reports: the teacher's Confirmation of Faculty Loading,
+the consolidated loading (PDF and Excel), the bulk ZIP, the teacher, block and room grids all download. Catalog: a paper
+for ITP new students only reaches only them; a paper with no student type is refused; renaming and the two switches are
+saved; a certificate of grades is then accepted. Imports: the papers checklist exports, and importing it back matches
+every student by registration number, lists the unknown name and leaves it out, saves only the raised paper, and refuses
+a .txt file; results: two good rows saved and three bad ones listed with their reasons, and the same file again adds
+nothing; student numbers: the preview saves nothing and lists a student who already has a number, an unknown row and a
+number already used, then confirming saves only the new one.
+
+Small things seen, not changed: a results row for an unknown student also says its subject is unknown, though CS101
+exists; importing the same results again reports the rows as Updated rather than unchanged.
+
 ## Not covered by this run
 
 Everything else in the checklist, notably: two-factor codes, email links (password reset, email change, survey),
-arriving emails, Excel imports, the contents of PDFs, schedule generation, the schedule board, faculty load, publishing,
-transferee evaluation, prerequisites and co-requisites, OJT and Clearance, and the Android app. The
+arriving emails, the contents of PDFs, dragging on the schedule board, whether the generator follows preferred times,
+the live report update across two computers, OJT and Clearance, and the Android app. The
 recommended subjects for a transferee, closing a term, and the other 2.0/2.1 functions were checked earlier, on Dec 21,
 when they were built.
 

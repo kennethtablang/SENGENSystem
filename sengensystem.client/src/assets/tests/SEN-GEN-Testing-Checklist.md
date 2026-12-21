@@ -181,11 +181,12 @@ Keep the passwords out of this file.
 ## 4. Admission Officer
 
 ### ADM-01 Requirements catalog
-- [ ] Manage requirements: add a requirement for one program and new students only → only those checklists get it.
+- [x] Manage requirements: add a requirement for one program and new students only → only those checklists get it. _(Claude, Dec 21)_
 - [ ] Rename, reorder, mark "required for pre-authorization", allow a certificate of grades.
-- [ ] Archive one → it leaves new checklists; old checklists keep their history.
+- [x] Archive one → it leaves new checklists; old checklists keep their history. _(Claude, Dec 21)_
 - [ ] Import a checklist from .xlsx or .csv → students are matched by Student ID first, then by name; unmatched rows are listed.
-- [ ] Export the checklists → the file opens in Excel.
+  - Partly checked by Claude, Dec 21: matched by registration number; an unknown name is listed and left out; a paper is not lowered unless "allow lowering" is chosen; only the chosen rows are saved. Matching by Student ID or by name alone was not tried.
+- [x] Export the checklists → the file opens in Excel. _(Claude, Dec 21)_
 
 ### ADM-02 Record document submissions
 - [x] Open a student and set papers to original / photocopy / certificate of grades → saved, and the student sees it. _(Claude, Dec 21)_
@@ -202,9 +203,9 @@ Keep the passwords out of this file.
 ### ADM-04 Official student number
 - [ ] Assign a number to one student → shown on their record card.
 - [x] Assign a number already used by another student → refused. _(Claude, Dec 21)_
-- [ ] **Import from Excel**: preview first → nothing changes until you confirm.
-- [ ] Confirm the import → new numbers saved; a student who already has a different number is left as is and listed.
-- [ ] Rows that cannot be matched, or match two students, are listed with the reason.
+- [x] **Import from Excel**: preview first → nothing changes until you confirm. _(Claude, Dec 21)_
+- [x] Confirm the import → new numbers saved; a student who already has a different number is left as is and listed. _(Claude, Dec 21)_
+- [x] Rows that cannot be matched, or match two students, are listed with the reason. _(Claude, Dec 21)_
 
 ### ADM-05 Validate a term activation
 - [x] Open Term activations → student C's request with the year level they will enter. _(Claude, Dec 21)_
@@ -246,37 +247,40 @@ Keep the passwords out of this file.
 - [x] **Select several → Confirm**: records with the same name and birth date as another are skipped and named. _(Claude, Dec 21)_
 
 ### REG-02 Pre-enrollment import
-- [ ] Download the template, fill in 5 rows with 1 bad row and 1 duplicate, upload → a row-by-row report; good rows are loaded.
+- [x] Download the template, fill in 5 rows with 1 bad row and 1 duplicate, upload → a row-by-row report; good rows are loaded. _(Claude, Dec 21)_
 - [ ] Upload the same file again → nothing new is created.
+  - Partly checked by Claude, Dec 21: the same results file again adds nothing; the rows are reported as Updated rather than unchanged.
 
 ### REG-04 Evaluate a transferee (student B)
-- [ ] Open the transferee → the curriculum in terms, every subject undecided.
+- [x] Open the transferee → the curriculum in terms, every subject undecided. _(Claude, Dec 21)_
 - [ ] Mark some Credited (with the old school's subject and grade) and some To take; **Credit all** and **All to take** work on a block.
-- [ ] Save → "In progress"; leave and come back → decisions kept.
-- [ ] Complete with a subject undecided → refused, naming it.
-- [ ] Complete → a year level is suggested from the credited units; change it → saved.
+  - Partly checked by Claude, Dec 21: credited with the old subject and grade, and To take, are saved; the Credit all and All to take buttons were not tried.
+- [x] Save → "In progress"; leave and come back → decisions kept. _(Claude, Dec 21)_
+- [x] Complete with a subject undecided → refused, naming it. _(Claude, Dec 21)_
+- [x] Complete → a year level is suggested from the credited units; change it → saved. _(Claude, Dec 21)_
 - [ ] The student is notified and can now enlist. Download the evaluation PDF.
-- [ ] Reopen → the student cannot enlist until it is completed again.
+  - Partly checked by Claude, Dec 21: the student gets a bell notice and can enlist again. SEN-GEN has no evaluation PDF to download; this line asks for something that does not exist.
+- [x] Reopen → the student cannot enlist until it is completed again. _(Claude, Dec 21)_
 
 ### REG-05 Publish the schedule
-- [ ] Before the Academic Head finalizes: publishing is refused.
-- [ ] After: the preview shows the classes, faculty and students to be told; confirm → published, emails in the outbox.
+- [x] Before the Academic Head finalizes: publishing is refused. _(Claude, Dec 21)_
+- [x] After: the preview shows the classes, faculty and students to be told; confirm → published, emails in the outbox. _(Claude, Dec 21)_
 - [ ] View the schedule by class, by week and by day, and print each.
 
 ### REG-06 Decide seat requests
 - [ ] Enlistment approvals shows this term's requests; filter and sort by student, subject and seats left.
 - [ ] Approve one → the student's schedule shows the class; the seat count goes up by one.
-  - Partly checked by Claude, Dec 21: approved; the seat count was not compared.
+  - Partly checked by Claude, Dec 21: approved; a section's count is right after approval (2 of 2).
 - [ ] Reject one with a reason, and one without (the reason is optional) → the student is told by email and bell, with the reason when one was given.
-- [x] Reject a seat request, then press Back in the reason box → not rejected. _(Claude, Dec 21)_
   - Partly checked by Claude, Dec 21: a rejection with no reason is accepted; the student's email and bell were not checked.
+- [x] Reject a seat request, then press Back in the reason box → not rejected. _(Claude, Dec 21)_
 - [ ] Approve a student's whole load, a selection, and the whole queue → each request is checked; full sections and overlaps are skipped with the reason.
   - Partly checked by Claude, Dec 21: a selection across two students: the one that no longer fit was skipped as full, the rest approved; the whole queue was not tried.
 - [x] Two staff approve the last seat at the same time → only one gets it. _(Claude, Dec 21)_
 
 ### REG-07 Raise a section's seat cap
-- [ ] Raise a full section's cap with a reason → the waiting request can be approved.
-- [ ] Below the seats already taken → refused.
+- [x] Raise a full section's cap with a reason → the waiting request can be approved. _(Claude, Dec 21)_
+- [x] Below the seats already taken → refused. _(Claude, Dec 21)_
 - [ ] Above 40, or above the smallest room it meets in → refused for the Academic Head; the Registrar can go past with a reason and it is marked *Override*.
   - Partly checked by Claude, Dec 21: the Academic Head is refused past 40, and the Registrar is saved with a reason; the room limit and the *Override* mark were not checked.
 
@@ -300,9 +304,10 @@ Keep the passwords out of this file.
 - [x] Open student C's sheet → their curriculum; mark subjects Passed / Failed / Dropped and save. _(Claude, Dec 21)_
 - [ ] The Academic Head can open a sheet but not save it (FR-ENL-15: the Registrar maintains the records).
   - FAIL (Claude, Dec 21): the Academic Head can save a sheet. Waiting for your decision whether that is wanted.
-- [ ] Import results from .xlsx → added and updated rows are reported; a bad row does not stop the good ones.
+- [x] Import results from .xlsx → added and updated rows are reported; a bad row does not stop the good ones. _(Claude, Dec 21)_
 - [ ] Import a row for a subject code used by several programs (NSTP, GEDC) → it goes to the student's own subject.
 - [ ] Import the same file again with one verdict changed → that row is updated, not duplicated.
+  - Partly checked by Claude, Dec 21: importing again updates the same rows instead of adding new ones; a changed verdict was not tried.
 
 ### Close the term (FR-ENL-23)
 - [ ] With **Let the Registrar close a term** off → the card is not shown, and the server refuses.
@@ -330,29 +335,34 @@ Keep the passwords out of this file.
 
 ### AH-02 Class sections
 - [ ] Create ITP 1-A and 1-B for the active term → they appear in Faculty load and on the board.
+  - Partly checked by Claude, Dec 21: a block is created, a second with the same name is refused, and an unused one can be deleted. It was made without choosing a curriculum, and no subjects for it showed in Faculty load; why was not looked into. Try it on the page, choosing the curriculum.
 
 ### AH-03 Faculty load
 - [ ] Assign load: tick subject × block pairs; the footer shows units against the ceiling.
+  - Partly checked by Claude, Dec 21: the server refuses a load over the ceiling and a pair held by another teacher; the footer on the page was not seen.
 - [ ] Go over the ceiling → Save is disabled.
 - [ ] A pair held by another teacher shows who holds it.
 - [ ] **Copy last year's load** → a preview of what will be added, what is already assigned and what cannot be copied (with the reason); Copy → added, and no class has two teachers.
+  - Partly checked by Claude, Dec 21: the preview answers (nothing to copy on the test data); copying was not tried.
 
 ### AH-04 Time preferences
 - [ ] Set a teacher's preferred times → the generated schedule follows them where it can.
+  - Partly checked by Claude, Dec 21: preferred times are saved, and a window that ends before it starts is refused; whether the schedule follows them was not checked.
 
 ### AH-05 Generate the schedule
-- [ ] Generate → a schedule with no room, teacher or block overlap; labs in labs; the score and arrangement number shown.
-- [ ] Generate again with the same arrangement number → the same schedule.
-- [ ] Generate when a schedule is already published → it asks first and says what will be replaced.
+- [x] Generate → a schedule with no room, teacher or block overlap; labs in labs; the score and arrangement number shown. _(Claude, Dec 21)_
+- [x] Generate again with the same arrangement number → the same schedule. _(Claude, Dec 21)_
+- [x] Generate when a schedule is already published → it asks first and says what will be replaced. _(Claude, Dec 21)_
 - [ ] A co-requisite not offered to a block → refused with the reason.
 
 ### AH-06 Adjust the schedule by hand
 - [ ] On the board, drag a subject from the pool, move and resize a class, pick a room.
+  - Partly checked by Claude, Dec 21: moving a class onto a room already in use, or to a Sunday, is refused with the reason; dragging on the page was not tried.
 - [ ] Move a class onto a room or teacher already in use → refused with the reason.
 - [ ] The hours tracker shows plotted against required hours.
 
 ### AH-07 Finalize or reopen
-- [ ] Finalize → the board and generator are locked; Reopen → editable again.
+- [x] Finalize → the board and generator are locked; Reopen → editable again. _(Claude, Dec 21)_
 
 ### AH-08 Enrollment stage
 - [x] Advance the stage one step at a time → every role sees the change; the SIS and enlistment open and close with it. _(Claude, Dec 21)_
@@ -360,14 +370,15 @@ Keep the passwords out of this file.
 
 ### AH-09 Amend a published class
 - [ ] Move a published class → a warning first; then the teacher and every student with a seat are told "moved from … to …".
-- [ ] The class is marked amended on My schedule and on the COR.
+  - Partly checked by Claude, Dec 21: the moved class is marked amended, and the students' bell says "moved from … to …"; 5 emails were queued. The warning on the page was not seen.
+- [x] The class is marked amended on My schedule and on the COR. _(Claude, Dec 21)_
 
 ### AH-10 Load and transparency
 - [ ] Dashboard load bars show Balanced / Above / Below average / Overloaded / Unassigned correctly.
 - [ ] The transparency panel says which rules and preferences placed a class.
 
 ### AH-12 Faculty loading and room reports
-- [ ] Search a teacher; download the Confirmation of Faculty Loading, the consolidated loading, block grids, room use and the bulk ZIP.
+- [x] Search a teacher; download the Confirmation of Faculty Loading, the consolidated loading, block grids, room use and the bulk ZIP. _(Claude, Dec 21)_
 
 ### AH-13 User accounts (Super Admin only, FR-AUTH-07)
 - [x] The Academic Head does not see User management, and the server refuses them. Test the accounts themselves in part 10. _(Claude, Dec 21)_
@@ -393,8 +404,9 @@ evaluated; student C has a failed subject on record.
 ### Regular or irregular (FR-ENL-25)
 - [ ] Student A is labeled **Regular student**.
 - [ ] Student B (transferee) is labeled **Irregular student** with the credited subjects and units.
-- [ ] Student B before the evaluation is completed → no list, only "Your list appears here once the Registrar finishes the evaluation."
+- [x] Student B before the evaluation is completed → no list, only "Your list appears here once the Registrar finishes the evaluation." _(Claude, Dec 21)_
 - [ ] Student B after → subjects not credited from an earlier year are marked "From year 1", and classes can come from different blocks and years without overlapping.
+  - Partly checked by Claude, Dec 21: the transferee is labeled irregular, with the credited subjects counted; the "From year 1" marks were not looked at.
 
 ### Enroll in all
 - [x] **Enroll in all N subjects** → one message with the result for every subject; the list now shows Awaiting approval (or Enrolled). _(Claude, Dec 21)_
@@ -405,11 +417,11 @@ evaluated; student C has a failed subject on record.
 ### STU-07 / STU-08 Browse and reserve one seat
 - [x] **Reserve seat** on one recommended subject → only that one is requested. _(Claude, Dec 21)_
 - [ ] The section cards below show live seats left; "Show every section" shows the wider list, which cannot be requested.
-- [ ] Request a section that overlaps one you hold → refused, naming the class and time.
+- [x] Request a section that overlaps one you hold → refused, naming the class and time. _(Claude, Dec 21)_
 - [x] Request a second section of a subject you already requested → refused. _(Claude, Dec 21)_
 - [x] Request a subject over the unit ceiling (System parameters) → refused, naming the ceiling. _(Claude, Dec 21)_
-- [ ] Request a subject whose prerequisite is not passed → refused, naming it.
-- [ ] A co-requisite pair: request the dependent first → refused, "request a seat in X first"; request X, then the dependent → allowed.
+- [x] Request a subject whose prerequisite is not passed → refused, naming it. _(Claude, Dec 21)_
+- [x] A co-requisite pair: request the dependent first → refused, "request a seat in X first"; request X, then the dependent → allowed. _(Claude, Dec 21)_
 - [x] Double-click Request seat → only one request is created. _(Claude, Dec 21)_
 - [x] Turn the enlistment switch off → requests are refused, naming the switch. _(Claude, Dec 21)_
 - [ ] A class during the student's OJT duty → the student is asked first, and can request it anyway.
@@ -419,16 +431,17 @@ evaluated; student C has a failed subject on record.
 - [x] Turn it on → a request that passes every check is approved at once; the page says so. _(Claude, Dec 21)_
 - [x] Requests made before the switch still wait for the Registrar. _(Claude, Dec 21)_
 - [ ] A full class, a class during OJT duty, and a student with no academic record and a missing prerequisite still go to the Registrar.
+  - Partly checked by Claude, Dec 21: a full class is refused to the student ("pick another section"); the rest was not tried.
 
 ### STU-09 / STU-10 Cancel and drop
 - [x] Cancel a pending request → Cancelled. _(Claude, Dec 21)_
 - [ ] Drop an approved class → it asks first; the seat goes back; the class leaves My schedule.
-- [ ] Drop a co-requisite while keeping the subject that needs it → refused, naming that subject.
+- [x] Drop a co-requisite while keeping the subject that needs it → refused, naming that subject. _(Claude, Dec 21)_
 - [x] After enlistment closes, Drop is refused and points to the Registrar. _(Claude, Dec 21)_
 
 ### STU-11 / STU-12 / STU-13 Enrolled, COR, schedule, notices
 - [x] With every possible subject approved → the student shows Enrolled; download the COR. _(Claude, Dec 21)_
-- [ ] My schedule shows the week with room, teacher and amended marks.
+- [x] My schedule shows the week with room, teacher and amended marks. _(Claude, Dec 21)_
 - [ ] The student received emails and bell notices for: login details, SIS confirmed, reminders, evaluation completed, seat approved / rejected / released, schedule published, class moved.
   - Partly checked by Claude, Dec 21: bell notices for seat approved and seat released arrived; the others and the emails were not checked.
 
@@ -537,7 +550,11 @@ and late adds, AH-P1 dissolve a section, AH-P2 forecast demand.
 | 1 | ALL-08 Sign out | After signing out, Back showed the student's dashboard (name, student number, papers) | Sign in as a student, open two pages, sign out, press Back | Student A | High | Fixed by Claude on Dec 21, not yet in a version |
 | 2 | REG-01 Correct the program | Nobody can change a student's program or student type after the SIS is sent | Open a registration as the Registrar: Program is read-only | Registrar | Medium | Waiting for your decision |
 | 3 | REG-13 Academic records | The Academic Head can save a student's academic record; FR-ENL-15 says the Registrar maintains it | Sign in as the Academic Head, open Academic records, change a result, save | Academic Head | Low | Waiting for your decision |
-| 4 | | | | | | |
+| 4 | REG-04 Evaluation | A completed evaluation could still be changed by a request sent straight to the server, even setting subjects back to undecided, without reopening it | Send a save for a completed sheet | Registrar | Medium | Fixed by Claude on Dec 21, not yet in a version |
+| 5 | AH-09 / STU-13 | My schedule did not mark a class moved after publishing; only the COR did | Move a published class, open My schedule as a student with a seat | Student A | Low | Fixed by Claude on Dec 21, not yet in a version |
+| 6 | AH-06 / STU-13 | A class after 6 pm was not shown on the board or on My schedule; time slots run until 9 pm | Place or move a class to 18:00–21:00 | Academic Head, student | Medium | Fixed by Claude on Dec 21, not yet in a version |
+| 7 | ADM-01 | A second requirement with the same name as one in use was accepted; the checklist would show it twice and the import could not tell the columns apart | Add a requirement with the name of an existing one | Admission Officer | Low | Fixed by Claude on Dec 21, not yet in a version |
+| 8 | | | | | | |
 
 ## Summary
 
