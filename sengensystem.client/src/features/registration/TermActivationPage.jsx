@@ -105,8 +105,10 @@ function TermActivationPage() {
                         <strong>{result.studentNumber}</strong>
                     </div>
                     <p className="reg-hint">
-                        A receipt has been emailed to you as proof of this request. Once it's validated,
-                        you'll receive a confirmation email. No need to re-submit your SIS.
+                        {result.emailSent === false
+                            ? 'We could not email your receipt just now, but your request is saved. Keep your student number as your proof. '
+                            : 'A receipt has been emailed to you as proof of this request. '}
+                        Once it's validated, you'll receive a confirmation email. No need to re-submit your SIS.
                     </p>
                     <Link className="btn btn-primary btn-block" to="/login">Back to sign in</Link>
                 </div>

@@ -115,8 +115,13 @@ namespace SENGENSystem.Server.Features.Auth.TwoFactor
             await db.SaveChangesAsync(cancellationToken);
 
             var (subject, body) = AccountEmails.TwoFactorCode(user, code, TwoFactorChallenge.CodeMinutes);
-            await email.SendAsync(user.Email, user.FullName, subject, body, cancellationToken);
-            return neutral;
+            var sent = await email.SendAsync(user.Email, user.FullName, subject, body, cancellationToken);
+            // Only someone who passed the password step holds a live challenge, so saying the mail
+            // failed tells them nothing new, and spares them waiting for a code that is not coming.
+            return sent.Sent
+                ? neutral
+                : Results.Json(new { message = "We could not send a new code right now. Try again in a few minutes." },
+                    statusCode: StatusCodes.Status503ServiceUnavailable);
         }
 
         private static Task<User?> FindByChallengeAsync(AppDbContext db, string challengeToken, CancellationToken ct)

@@ -34,7 +34,8 @@ namespace SENGENSystem.Server.Features.Registration.TermActivation
         string Status,
         string SemesterName,
         int DeclaredYearLevel,
-        string DeclaredYearLevelLabel);
+        string DeclaredYearLevelLabel,
+        bool EmailSent);
 
     public static class RequestTermActivationEndpoint
     {
@@ -159,7 +160,8 @@ namespace SENGENSystem.Server.Features.Registration.TermActivation
                     activation.Status.ToString(),
                     semester.Name,
                     declaredYearLevel,
-                    YearLevelPolicy.Label(declaredYearLevel)));
+                    YearLevelPolicy.Label(declaredYearLevel),
+                    result.Sent));
         }
     }
 }

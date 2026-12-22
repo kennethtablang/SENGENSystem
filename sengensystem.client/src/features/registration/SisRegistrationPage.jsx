@@ -131,15 +131,32 @@ function SisRegistrationPage() {
     }
 
     if (result) {
+        // Say plainly when an email did not go: a student told to wait for a password that is not
+        // coming has no way in. The registration itself is saved either way.
+        const noLogin = result.loginDetailsSent === false;
+        const mailFailed = result.emailSent === false || noLogin;
         return (
             <FormShell>
                 <article className="sisform-doc sisform-done">
                     <div className="sisform-done-check" aria-hidden="true">✓</div>
                     <h1>Registration received</h1>
-                    <p className="sisform-lead">
-                        Your Student Information Sheet has been submitted. A confirmation email is on its way
-                        to <strong>{form.email}</strong>.
-                    </p>
+                    {mailFailed ? (
+                        <p className="sisform-lead">
+                            Your Student Information Sheet has been submitted and saved, but we could not
+                            email <strong>{form.email}</strong> just now.
+                            {noLogin
+                                ? ' Your sign-in details were not sent, so ask the Admission Office for them. Bring your registration number below.'
+                                : ' Keep your registration number below as your proof.'}
+                        </p>
+                    ) : (
+                        <p className="sisform-lead">
+                            Your Student Information Sheet has been submitted.{' '}
+                            {result.loginDetailsSent
+                                ? 'A confirmation email and one with your sign-in details are on their way to '
+                                : 'A confirmation email is on its way to '}
+                            <strong>{form.email}</strong>.
+                        </p>
+                    )}
                     <div className="reg-number-card">
                         <span>Your registration number</span>
                         <strong>{result.studentNumber}</strong>

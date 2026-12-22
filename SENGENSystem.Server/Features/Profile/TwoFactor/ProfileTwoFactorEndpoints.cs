@@ -44,7 +44,14 @@ namespace SENGENSystem.Server.Features.Profile.TwoFactor
             await db.SaveChangesAsync(ct);
 
             var (subject, body) = AccountEmails.TwoFactorCode(user, code, TwoFactorChallenge.CodeMinutes);
-            await email.SendAsync(user.Email, user.FullName, subject, body, ct);
+            var sent = await email.SendAsync(user.Email, user.FullName, subject, body, ct);
+            if (!sent.Sent)
+            {
+                return Results.Json(new
+                {
+                    message = "We could not email the code right now, so two-factor sign-in is still off. Try again in a few minutes."
+                }, statusCode: StatusCodes.Status503ServiceUnavailable);
+            }
             return Results.Ok(new { message = $"We emailed a code to {user.Email}. Enter it to turn on two-factor sign-in." });
         }
 

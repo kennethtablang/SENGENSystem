@@ -48,7 +48,9 @@ namespace SENGENSystem.Server.Features.Registration.RegisterStudent
         string? ReferredBy,
         bool AcceptedTerms);
 
-    public record RegisterStudentResponse(Guid Id, string StudentNumber, string FullName, bool EmailSent);
+    /// <param name="EmailSent">The confirmation email went out.</param>
+    /// <param name="LoginDetailsSent">The email with the login and temporary password went out; null when no new account was made.</param>
+    public record RegisterStudentResponse(Guid Id, string StudentNumber, string FullName, bool EmailSent, bool? LoginDetailsSent);
 
     public static class RegisterStudentEndpoint
     {
@@ -271,12 +273,14 @@ namespace SENGENSystem.Server.Features.Registration.RegisterStudent
 
             // Deliver the login credentials to the SIS email — only the mailbox owner receives the
             // temporary password. Best-effort, like the confirmation above.
+            bool? loginDetailsSent = null;
             if (provision is { Created: true, TemporaryPassword: { } temporaryPassword })
             {
                 var (credSubject, credBody) =
                     RegistrationEmails.AccountCredentials(registration, provision.User.Email, temporaryPassword);
                 var credResult = await email.SendAsync(
                     registration.Email, registration.FullName, credSubject, credBody, cancellationToken);
+                loginDetailsSent = credResult.Sent;
                 if (credResult.Sent)
                 {
                     audit.RecordAnonymous(AuditAction.NotificationDispatched,
@@ -288,7 +292,7 @@ namespace SENGENSystem.Server.Features.Registration.RegisterStudent
 
             broadcaster.Announce("registration");
             return Results.Created($"/api/registration/{registration.Id}",
-                new RegisterStudentResponse(registration.Id, registration.StudentNumber, registration.FullName, result.Sent));
+                new RegisterStudentResponse(registration.Id, registration.StudentNumber, registration.FullName, result.Sent, loginDetailsSent));
         }
 
         /// <summary>

@@ -29,7 +29,13 @@ function ChangeEmailModal({ currentEmail, onClose }) {
         }
         setSubmitting(true);
         try {
-            const { message, pendingEmail } = await requestEmailChange(form);
+            const { message, pendingEmail, sent } = await requestEmailChange(form);
+            if (sent === false) {
+                // Registered, but the link did not go out: say so rather than "sent".
+                setError(message);
+                notifyError(message);
+                return;
+            }
             setSentTo(pendingEmail);
             notifySuccess(message);
         } catch (err) {

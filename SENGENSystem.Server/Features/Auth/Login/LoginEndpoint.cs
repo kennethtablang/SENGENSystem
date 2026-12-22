@@ -126,9 +126,11 @@ namespace SENGENSystem.Server.Features.Auth.Login
                 await db.SaveChangesAsync(cancellationToken);
 
                 var (subject, body) = AccountEmails.TwoFactorCode(user, challenge.Code, TwoFactorChallenge.CodeMinutes);
-                await emailSender.SendAsync(user.Email, user.FullName, subject, body, cancellationToken);
+                var sent = await emailSender.SendAsync(user.Email, user.FullName, subject, body, cancellationToken);
 
-                return Results.Ok(new { twoFactorRequired = true, challengeToken = challenge.Token });
+                // codeSent: the page must not say "we emailed a code" when the mail server refused it;
+                // the challenge still stands, so Resend works once mail is back.
+                return Results.Ok(new { twoFactorRequired = true, challengeToken = challenge.Token, codeSent = sent.Sent });
             }
 
             audit.RecordFor(user, AuditAction.LoginSucceeded, "Signed in.", "User", user.Id.ToString());

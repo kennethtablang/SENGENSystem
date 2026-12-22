@@ -19,6 +19,8 @@ function LoginPage() {
     const [challengeToken, setChallengeToken] = useState(null);
     const [code, setCode] = useState('');
     const [resending, setResending] = useState(false);
+    // False when the server could not email the code: the page then says so instead of "we emailed".
+    const [codeSent, setCodeSent] = useState(true);
 
     const justRegistered = location.state?.registered;
 
@@ -37,6 +39,7 @@ function LoginPage() {
                 // Password accepted; a code was emailed. Switch to the code-entry step.
                 setChallengeToken(result.challengeToken);
                 setCode('');
+                setCodeSent(result.codeSent !== false);
             } else {
                 await finish(result.token, result.user);
             }
@@ -68,8 +71,10 @@ function LoginPage() {
         setError('');
         try {
             await resendTwoFactor(challengeToken);
+            setCodeSent(true);
             notifySuccess('A new code is on its way.');
         } catch (err) {
+            setError(err.message);
             notifyError(err.message);
         } finally {
             setResending(false);
@@ -88,7 +93,9 @@ function LoginPage() {
                 <form className="auth-card" onSubmit={verifyCode} noValidate>
                     <h1>Enter your code</h1>
                     <p className="auth-subtitle">
-                        We emailed a 6-digit sign-in code to <strong>{form.email}</strong>. It expires in 10 minutes.
+                        {codeSent
+                            ? <>We emailed a 6-digit sign-in code to <strong>{form.email}</strong>. It expires in 10 minutes.</>
+                            : <>Your password is right, but we could not email your sign-in code to <strong>{form.email}</strong> just now. Wait a moment, then choose Resend code.</>}
                     </p>
 
                     {error && <div className="alert" role="alert">{error}</div>}

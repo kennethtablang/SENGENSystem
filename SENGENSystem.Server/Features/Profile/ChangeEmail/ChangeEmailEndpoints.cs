@@ -97,7 +97,8 @@ namespace SENGENSystem.Server.Features.Profile.ChangeEmail
                 message = sent.Sent
                     ? $"Confirmation link sent to {newEmail}. Your email changes once you open it."
                     : $"The change is registered, but the confirmation email could not be sent right now. Try again later.",
-                pendingEmail = newEmail
+                pendingEmail = newEmail,
+                sent = sent.Sent
             });
         }
 

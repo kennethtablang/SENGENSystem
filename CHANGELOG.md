@@ -47,6 +47,8 @@ The student Android app has its own number, because it is released separately (`
 - Classes after 6 pm now show on My schedule and on the schedule board. They were left off the calendar.
 - A completed transferee evaluation can only be changed after it is reopened.
 - Two requirements in use can no longer have the same name, which made a checklist list a paper twice.
+- When an email cannot be sent, sign-in, turning on two-step sign-in and changing your email now say so. Before, they said the code or link was emailed.
+- After submitting an SIS or requesting a term activation, the page says when the confirmation, the sign-in details or the receipt could not be emailed, instead of saying they are on their way.
 - Saving a shiftee's credit evaluation no longer fails once the Registrar decides the rest of the subjects.
 - The server no longer fails to start when an old semester without a school year has the same term as one in the active year.
 
