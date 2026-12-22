@@ -1081,6 +1081,26 @@ input[type='file']::file-selector-button {
   outline-offset: 3px;
 }
 
+/* Typeface (Settings → Appearance): the device's own interface font instead of IBM Plex Sans,
+   for screens where it reads more clearly. Figures in Plex Mono stay as they are. */
+:root[data-typeface='system'] {
+  --sans: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* Line spacing (Settings → Appearance): taller lines in running text, lists and table cells. */
+:root[data-leading='relaxed'] body,
+:root[data-leading='relaxed'] :is(p, li, td, dd, .field-hint) {
+  line-height: 1.75;
+}
+
+/* Underline links (Settings → Appearance): links in the text are underlined all the time, not
+   only when pointed at. Links drawn as buttons, tabs or menu entries are left alone. */
+:root[data-links='underline'] :is(main, .modal, .site-footer) a:not(.btn, [class*='btn'], [role='tab'], [role='menuitem'], [class*='tab'], [class*='brand']),
+:root[data-links='underline'] .link-btn {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* Settings-page opt-out mirrors the prefers-reduced-motion media query below. */
 :root[data-motion='reduced'] *,
 :root[data-motion='reduced'] *::before,

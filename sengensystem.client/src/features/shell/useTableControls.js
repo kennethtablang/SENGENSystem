@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { preferredPageSize } from '../settings/prefs';
 
 /* Reusable client-side filtering + sorting + resizable pagination for every data table in the
    system. The lists are already fetched in full (the server caps at 500), so all three happen in
@@ -36,7 +37,8 @@ export function useTableControls(rows, {
     columns = {}, initialSort = null, initialPageSize = 25, search = '', searchFields = null
 } = {}) {
     const [sort, setSort] = useState(initialSort); // { key, dir: 'asc' | 'desc' } | null
-    const [pageSize, setPageSize] = useState(initialPageSize);
+    // The Settings page's "Rows per page" wins over the table's own default when it is set.
+    const [pageSize, setPageSize] = useState(() => preferredPageSize() ?? initialPageSize);
     const [page, setPage] = useState(1);
 
     const source = rows?.length ? rows : EMPTY;

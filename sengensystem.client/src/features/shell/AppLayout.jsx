@@ -7,7 +7,7 @@ import EnrollmentTicker from '../enrollment-stage/EnrollmentTicker';
 import { confirmAction } from './confirm';
 import { iconPaths, searchableItems, visibleGroups, visibleMinor } from './nav';
 import { useNavBadges } from './useNavBadges';
-import { confirmsSignout, showsBadges } from '../settings/prefs';
+import { confirmsSignout, showsBadges, usesShortcuts } from '../settings/prefs';
 import './shell.css';
 import { readItem, writeItem } from './storage';
 import Avatar from './Avatar';
@@ -36,9 +36,34 @@ export function Icon({ name }) {
 function FunctionSearch({ role, badges }) {
     const navigate = useNavigate();
     const boxRef = useRef(null);
+    const inputRef = useRef(null);
     const [q, setQ] = useState('');
+    const [shortcutOn, setShortcutOn] = useState(usesShortcuts);
+
+    useEffect(() => {
+        const onPrefs = () => setShortcutOn(usesShortcuts());
+        window.addEventListener('sengen:prefs', onPrefs);
+        return () => window.removeEventListener('sengen:prefs', onPrefs);
+    }, []);
 
     const items = useMemo(() => searchableItems(role, badges), [role, badges]);
+
+    // Ctrl+K (or Cmd+K), or / when not typing in a box, jumps here. Can be turned off in Settings.
+    useEffect(() => {
+        const onKey = e => {
+            if (!usesShortcuts() || e.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+            const typing = e.target instanceof HTMLElement
+                && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+            const combo = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k';
+            if (combo || (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+                e.preventDefault();
+                inputRef.current?.focus();
+                inputRef.current?.select();
+            }
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, []);
     const matches = q.trim()
         ? items.filter(i => i.label.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6)
         : [];
@@ -64,6 +89,7 @@ function FunctionSearch({ role, badges }) {
                 <path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16M21 21l-4.35-4.35" />
             </svg>
             <input
+                ref={inputRef}
                 type="text"
                 placeholder="Find a function…"
                 aria-label="Find a function"
@@ -71,9 +97,10 @@ function FunctionSearch({ role, badges }) {
                 onChange={e => setQ(e.target.value)}
                 onKeyDown={e => {
                     if (e.key === 'Enter' && matches.length > 0) go(matches[0]);
-                    if (e.key === 'Escape') setQ('');
+                    if (e.key === 'Escape') { setQ(''); e.currentTarget.blur(); }
                 }}
             />
+            {shortcutOn && !q && <kbd className="shell-search-kbd" aria-hidden="true">Ctrl K</kbd>}
             {matches.length > 0 && (
                 <div className="shell-search-results" role="listbox">
                     {matches.map(item => (

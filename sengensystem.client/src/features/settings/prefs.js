@@ -18,10 +18,14 @@ export const defaultPrefs = {
     contrast: 'normal',        // 'normal' | 'high' — stronger borders/text
     transparency: 'on',        // 'on' | 'off' — 'off' makes translucent surfaces opaque
     focusRing: 'default',      // 'default' | 'bold' — keyboard focus outline weight
+    typeface: 'plex',          // 'plex' | 'system' — IBM Plex Sans, or the device's own interface font
+    lineSpacing: 'normal',     // 'normal' | 'relaxed' — taller lines in paragraphs, lists and table cells
+    underlineLinks: false,     // underline links inside pages, not only on hover
 
     // Tables & reading
     tableStripes: 'on',        // 'on' | 'off' — zebra striping on data tables
     stickyHeaders: 'on',       // 'on' | 'off' — keep table headers visible while scrolling
+    rowsPerPage: 'auto',       // 'auto' (each table's own) | '10' | '25' | '50' | '100'
 
     // Motion & behavior
     motion: 'full',            // 'full' | 'reduced'
@@ -31,11 +35,14 @@ export const defaultPrefs = {
     toastDuration: 'normal',   // 'short' | 'normal' | 'long' — toast lifetime
     toastPosition: 'bottom-right', // 'top-right' | 'bottom-right' | 'bottom-left' | 'top-center'
     landing: '/',              // route opened right after sign-in
+    shortcuts: true,           // Ctrl+K or / jumps to "Find a function"
 
     // Notifications
     showBadges: true,          // show unread/pending number badges (bell + sidebar)
     bellRefresh: 'normal',     // 'realtime' | 'normal' | 'relaxed' — bell/badge poll cadence
     markReadOnOpen: true,      // opening a notice marks it read
+    noticeSound: false,        // a short chime when a new notice arrives
+    desktopAlerts: false,      // a system notification for a new notice while the tab is in the background
 
     // Schedule display
     timeFormat: '24h'          // '24h' | '12h'
@@ -54,6 +61,8 @@ export function savePrefs(next) {
     // down mid-change. The choice applies either way; it is just not remembered past this tab.
     writeItem(KEY, JSON.stringify(next));
     applyPrefs(next);
+    // For parts of the page that show a setting rather than read it on use (the search box's hint).
+    window.dispatchEvent(new Event('sengen:prefs'));
 }
 
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
@@ -82,6 +91,9 @@ export function applyPrefs(prefs = getPrefs()) {
     root.dataset.sticky = prefs.stickyHeaders;
     root.dataset.motion = prefs.motion;
     root.dataset.toastPos = prefs.toastPosition;
+    root.dataset.typeface = prefs.typeface;
+    root.dataset.leading = prefs.lineSpacing;
+    root.dataset.links = prefs.underlineLinks ? 'underline' : 'hover';
 }
 
 export function uses12HourTime() {
@@ -134,6 +146,28 @@ export function bellRefreshMs() {
 // Whether opening a notice marks it read (shell/NotificationsBell.jsx).
 export function marksReadOnOpen() {
     return getPrefs().markReadOnOpen !== false;
+}
+
+// The rows a table shows per page when it opens, or null to keep that table's own default
+// (shell/useTableControls.js, shell/useServerTable.js). The page-size menu under a table still
+// changes it for that visit.
+export function preferredPageSize() {
+    const size = Number(getPrefs().rowsPerPage);
+    return [10, 25, 50, 100].includes(size) ? size : null;
+}
+
+// Whether Ctrl+K and / jump to "Find a function" (shell/AppLayout.jsx).
+export function usesShortcuts() {
+    return getPrefs().shortcuts !== false;
+}
+
+// Whether a new notice chimes, and whether it raises a desktop alert (notifications/alerts.js).
+export function playsNoticeSound() {
+    return getPrefs().noticeSound === true;
+}
+
+export function showsDesktopAlerts() {
+    return getPrefs().desktopAlerts === true;
 }
 
 // Download the current preferences as a JSON file (Settings → Data). Through the shared saveBlob,

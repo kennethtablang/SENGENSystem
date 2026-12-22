@@ -5,6 +5,7 @@ import { listNotifications, markAllRead, markRead } from './api';
 import { iconFor, relativeTime, NOTIFICATIONS_CHANGED, announceNotificationsChanged } from './meta';
 import { subscribeToReports } from '../reports/live';
 import { bellRefreshMs, showsBadges, marksReadOnOpen } from '../settings/prefs';
+import { announceNewNotice } from './alerts';
 import './notifications.css';
 
 /* Top-bar bell: unread badge + a dropdown of the latest notices. */
@@ -14,16 +15,24 @@ function NotificationsBell() {
     const [open, setOpen] = useState(false);
     const [unreadCount, setUnreadCount] = useState(0);
     const [items, setItems] = useState([]);
+    // Notices already seen by this bell, so only one that arrives later chimes or raises an alert
+    // (null until the first load, which only records what is already there).
+    const seenIds = useRef(null);
 
     const load = useCallback(async () => {
         try {
             const data = await listNotifications({ take: 8 });
             setUnreadCount(data.unreadCount);
             setItems(data.notifications);
+            const fresh = seenIds.current
+                ? data.notifications.filter(n => !n.isRead && !seenIds.current.has(n.id))
+                : [];
+            seenIds.current = new Set([...(seenIds.current ?? []), ...data.notifications.map(n => n.id)]);
+            if (fresh.length > 0) announceNewNotice(fresh[0], n => navigate(n.linkTo || '/notifications'));
         } catch {
             // Bell refreshes are silent best-effort; the page surfaces real errors.
         }
-    }, []);
+    }, [navigate]);
 
     // Initial load + gentle polling + refresh whenever another view marks notices read.
     // A SignalR push ("notifications" area) refreshes the badge the moment a notice is

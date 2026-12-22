@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { preferredPageSize } from '../settings/prefs';
 
 /* Server-side filtering, sorting, and pagination for the work queues — the sibling of
    useTableControls, with the same surface so <Pagination {...t} /> and <SortHeader> are unchanged.
@@ -34,7 +35,8 @@ export function useServerTable({
     rows, total, initialSort = null, initialPageSize = 25, search = ''
 } = {}) {
     const [sort, setSort] = useState(initialSort); // { key, dir: 'asc' | 'desc' } | null
-    const [pageSize, setPageSize] = useState(initialPageSize);
+    // The Settings page's "Rows per page" wins over the table's own default when it is set.
+    const [pageSize, setPageSize] = useState(() => preferredPageSize() ?? initialPageSize);
     const [page, setPage] = useState(1);
 
     /* Narrowing the list, reordering it, or reflowing the pages all invalidate the current page

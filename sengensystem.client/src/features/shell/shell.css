@@ -369,6 +369,30 @@
   box-shadow: 0 0 0 4px var(--sti-blue-dim);
 }
 
+/* The shortcut hint (Settings → Behavior → Keyboard shortcuts); it fades while the box is in use. */
+.shell-search-kbd {
+  position: absolute;
+  right: 0.55rem;
+  pointer-events: none;
+  font: 600 0.66rem/1 var(--mono);
+  color: var(--text-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.2rem 0.4rem;
+  transition: opacity 0.15s ease;
+}
+
+.shell-search input:focus ~ .shell-search-kbd {
+  opacity: 0;
+}
+
+@media (max-width: 900px) {
+  .shell-search-kbd {
+    display: none;
+  }
+}
+
 .shell-search-results {
   position: absolute;
   top: calc(100% + 6px);

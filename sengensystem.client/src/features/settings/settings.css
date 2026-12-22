@@ -157,6 +157,13 @@
   margin-top: 1rem;
 }
 
+.setting-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex: none;
+}
+
 .setting-row + .setting-row {
   margin-top: 0;
 }

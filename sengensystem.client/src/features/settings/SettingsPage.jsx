@@ -4,6 +4,7 @@ import { Icon } from '../shell/AppLayout';
 import { searchableItems } from '../shell/nav';
 import { defaultPrefs, getPrefs, savePrefs, exportPrefs } from './prefs';
 import { notifySuccess } from '../shell/notify';
+import { askForDesktopAlerts, desktopAlertPermission, playChime } from '../notifications/alerts';
 import './settings.css';
 import { readItem, writeItem } from '../shell/storage';
 
@@ -56,6 +57,7 @@ function SettingRow({ title, desc, children }) {
 
 const TABS = [
     { id: 'appearance', label: 'Appearance', icon: 'sliders' },
+    { id: 'tables', label: 'Tables', icon: 'listcheck' },
     { id: 'behavior', label: 'Behavior', icon: 'bolt' },
     { id: 'notifications', label: 'Notifications', icon: 'bell' },
     { id: 'schedule', label: 'Schedule', icon: 'calendar' },
@@ -92,6 +94,24 @@ function SettingsPage() {
         window.dispatchEvent(new Event('sengen:sidebar'));
         setSidebarCollapsed(collapsed);
         flashSaved();
+    };
+
+    // Desktop alerts need the browser's permission, asked for the first time they are turned on.
+    const [alertPermission, setAlertPermission] = useState(desktopAlertPermission);
+    const toggleDesktopAlerts = async () => {
+        if (prefs.desktopAlerts) { set({ desktopAlerts: false }); return; }
+        const result = await askForDesktopAlerts();
+        setAlertPermission(result);
+        if (result === 'granted') set({ desktopAlerts: true });
+    };
+    const alertNote = {
+        denied: ' This browser has blocked alerts from SEN-GEN; allow them in the browser\'s site settings first.',
+        unsupported: ' This browser does not offer desktop alerts.'
+    }[alertPermission] ?? '';
+
+    const toggleNoticeSound = () => {
+        if (!prefs.noticeSound) playChime(); // a sample, so the person hears what they turned on
+        set({ noticeSound: !prefs.noticeSound });
     };
 
     const reset = () => {
@@ -250,6 +270,83 @@ function SettingsPage() {
                             </SettingRow>
 
                             <SettingRow
+                                title="Typeface"
+                                desc="IBM Plex Sans is the SEN-GEN typeface. System uses your device's own interface font, which some screens show more sharply."
+                            >
+                                <Segmented
+                                    ariaLabel="Typeface"
+                                    value={prefs.typeface}
+                                    onChange={typeface => set({ typeface })}
+                                    options={[
+                                        { value: 'plex', label: 'IBM Plex Sans', hint: 'Default' },
+                                        { value: 'system', label: 'System font' }
+                                    ]}
+                                />
+                            </SettingRow>
+
+                            <SettingRow
+                                title="Line spacing"
+                                desc="Relaxed adds room between lines in paragraphs, lists, and table cells, for easier reading of long notices and records."
+                            >
+                                <Segmented
+                                    ariaLabel="Line spacing"
+                                    value={prefs.lineSpacing}
+                                    onChange={lineSpacing => set({ lineSpacing })}
+                                    options={[
+                                        { value: 'normal', label: 'Normal', hint: 'Default' },
+                                        { value: 'relaxed', label: 'Relaxed' }
+                                    ]}
+                                />
+                            </SettingRow>
+
+                            <SettingRow
+                                title="Underline links"
+                                desc="Underlines every link inside a page, not only when you point at it, so links stand out from plain text."
+                            >
+                                <Toggle
+                                    label="Underline links"
+                                    checked={prefs.underlineLinks}
+                                    onChange={() => set({ underlineLinks: !prefs.underlineLinks })}
+                                />
+                            </SettingRow>
+
+                            <SettingRow
+                                title="Bold focus outline"
+                                desc="A heavier keyboard-focus ring, useful when navigating forms and tables entirely by keyboard."
+                            >
+                                <Toggle
+                                    label="Bold focus outline"
+                                    checked={prefs.focusRing === 'bold'}
+                                    onChange={() => set({ focusRing: prefs.focusRing === 'bold' ? 'default' : 'bold' })}
+                                />
+                            </SettingRow>
+                        </section>
+                    )}
+
+                    {tab === 'tables' && (
+                        <section className="card settings-card">
+                            <h3>Tables</h3>
+                            <p className="settings-card-sub">How the lists of students, sections, requests, and records are shown.</p>
+
+                            <SettingRow
+                                title="Rows per page"
+                                desc="How many rows a table shows when it opens. Auto keeps each table's own number. The menu under a table still changes it for that visit."
+                            >
+                                <Segmented
+                                    ariaLabel="Rows per page"
+                                    value={prefs.rowsPerPage}
+                                    onChange={rowsPerPage => set({ rowsPerPage })}
+                                    options={[
+                                        { value: 'auto', label: 'Auto', hint: 'Default' },
+                                        { value: '10', label: '10' },
+                                        { value: '25', label: '25' },
+                                        { value: '50', label: '50' },
+                                        { value: '100', label: '100' }
+                                    ]}
+                                />
+                            </SettingRow>
+
+                            <SettingRow
                                 title="Striped table rows"
                                 desc="Tints every other row on data tables — easier to track a student or section across wide columns."
                             >
@@ -268,17 +365,6 @@ function SettingsPage() {
                                     label="Sticky table headers"
                                     checked={prefs.stickyHeaders === 'on'}
                                     onChange={() => set({ stickyHeaders: prefs.stickyHeaders === 'on' ? 'off' : 'on' })}
-                                />
-                            </SettingRow>
-
-                            <SettingRow
-                                title="Bold focus outline"
-                                desc="A heavier keyboard-focus ring, useful when navigating forms and tables entirely by keyboard."
-                            >
-                                <Toggle
-                                    label="Bold focus outline"
-                                    checked={prefs.focusRing === 'bold'}
-                                    onChange={() => set({ focusRing: prefs.focusRing === 'bold' ? 'default' : 'bold' })}
                                 />
                             </SettingRow>
                         </section>
@@ -367,6 +453,17 @@ function SettingsPage() {
                             </SettingRow>
 
                             <SettingRow
+                                title="Keyboard shortcuts"
+                                desc="Press Ctrl+K, or / when you are not typing in a box, to jump to “Find a function” at the top of every page."
+                            >
+                                <Toggle
+                                    label="Keyboard shortcuts"
+                                    checked={prefs.shortcuts}
+                                    onChange={() => set({ shortcuts: !prefs.shortcuts })}
+                                />
+                            </SettingRow>
+
+                            <SettingRow
                                 title="Start page after sign-in"
                                 desc="The page SEN-GEN opens right after you sign in on this device."
                             >
@@ -423,6 +520,35 @@ function SettingsPage() {
                                     label="Mark read on open"
                                     checked={prefs.markReadOnOpen}
                                     onChange={() => set({ markReadOnOpen: !prefs.markReadOnOpen })}
+                                />
+                            </SettingRow>
+
+                            <SettingRow
+                                title="Sound for new notices"
+                                desc="A short, soft chime when a new notice arrives while SEN-GEN is open. Turning it on plays a sample."
+                            >
+                                <div className="setting-controls">
+                                    {prefs.noticeSound && (
+                                        <button type="button" className="btn btn-ghost btn-sm" onClick={playChime}>
+                                            Play sample
+                                        </button>
+                                    )}
+                                    <Toggle
+                                        label="Sound for new notices"
+                                        checked={prefs.noticeSound}
+                                        onChange={toggleNoticeSound}
+                                    />
+                                </div>
+                            </SettingRow>
+
+                            <SettingRow
+                                title="Desktop alerts"
+                                desc={`Shows a notice as an alert on your computer or phone when SEN-GEN is open in a tab you are not looking at. Your browser asks for permission the first time.${alertNote}`}
+                            >
+                                <Toggle
+                                    label="Desktop alerts"
+                                    checked={prefs.desktopAlerts && alertPermission === 'granted'}
+                                    onChange={toggleDesktopAlerts}
                                 />
                             </SettingRow>
                         </section>
