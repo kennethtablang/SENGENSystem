@@ -1,76 +1,184 @@
 /* Page-level layout lives in each feature's stylesheet. */
 
 /* ============================================================
-   react-toastify → SEN-GEN design tokens.
-   One card language for every toast: surface card, coloured
-   accent rail + matching icon per intent, thin progress bar.
+   Pop-up notices (react-toastify) in the SEN-GEN card language:
+   a surface card like the rest of the system, an icon in a tinted
+   circle as in the bell's list, a title and the message, a thin
+   countdown bar in the intent colour, and SEN-GEN's own glide in
+   and fade out instead of the library's bounce.
    ============================================================ */
 
+/* The library adds its own styles to the page after the app's, so its colours are set through its
+   own variables, here bound to the SEN-GEN tokens (light and dark alike), and the card rules below
+   are scoped under the container to outweigh its theme classes. */
+:root {
+  --toastify-color-light: var(--surface);
+  --toastify-color-dark: var(--surface);
+  --toastify-text-color-light: var(--text-1);
+  --toastify-text-color-dark: var(--text-1);
+  --toastify-color-progress-light: var(--sti-blue);
+  --toastify-color-progress-dark: var(--sti-blue);
+  --toastify-color-progress-info: var(--sti-blue);
+  --toastify-color-progress-success: var(--up);
+  --toastify-color-progress-error: var(--down);
+  --toastify-color-progress-warning: var(--sti-yellow);
+  --toastify-font-family: var(--sans);
+}
+
 .Toastify__toast-container {
-  width: 22.5rem;
+  width: 23.5rem;
   max-width: calc(100vw - 2rem);
 }
 
-.Toastify__toast {
+.Toastify__toast-container .Toastify__toast {
   font-family: var(--sans);
   background: var(--surface);
   color: var(--text-1);
   border: 1px solid var(--line);
-  border-left: 4px solid var(--sti-blue);
   border-radius: var(--radius);
   box-shadow: var(--shadow-lg);
-  padding: 0.8rem 0.9rem;
+  padding: 0.85rem 0.85rem 0.95rem;
   min-height: 0;
+  overflow: hidden;
+  cursor: default;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.Toastify__toast-container .Toastify__toast:hover {
+  border-color: var(--line-strong);
+}
+
+/* A new notice opens when clicked, so it says so. */
+.Toastify__toast-container .Toastify__toast--notice {
+  cursor: pointer;
 }
 
 .Toastify__toast-body {
-  font: 500 0.86rem/1.45 var(--sans);
-  color: var(--text-1);
   padding: 0;
+  margin: 0;
   align-items: flex-start;
 }
 
-.Toastify__toast-icon {
-  width: 20px;
-  margin-inline-end: 0.7rem;
+.sg-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-width: 0;
 }
 
-/* Intent accents: success = growth green, error = alert rose, info = STI blue. */
-.Toastify__toast--success { border-left-color: var(--up); }
-.Toastify__toast--error   { border-left-color: var(--down); }
-.Toastify__toast--info    { border-left-color: var(--sti-blue); }
-.Toastify__toast--warning { border-left-color: var(--sti-yellow); }
+.sg-toast-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--sti-blue-dim);
+  color: var(--sti-blue);
+}
 
-.Toastify__toast--success .Toastify__toast-icon svg { fill: var(--up); }
-.Toastify__toast--error   .Toastify__toast-icon svg { fill: var(--down); }
-.Toastify__toast--info    .Toastify__toast-icon svg { fill: var(--sti-blue); }
-.Toastify__toast--warning .Toastify__toast-icon svg { fill: var(--sti-yellow-hover); }
+.sg-toast--success .sg-toast-icon { background: var(--up-dim); color: var(--up); }
+.sg-toast--error .sg-toast-icon { background: var(--down-dim); color: var(--down); }
+.sg-toast--warning .sg-toast-icon { background: var(--sti-yellow-dim); color: var(--sti-yellow-hover); }
+
+.sg-toast-text {
+  min-width: 0;
+  padding-top: 0.1rem;
+}
+
+.sg-toast-text strong {
+  display: block;
+  font: 600 0.88rem/1.3 var(--sans);
+  color: var(--text-1);
+}
+
+.sg-toast-text p {
+  margin: 0.15rem 0 0;
+  font: 400 0.83rem/1.45 var(--sans);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.sg-toast-action {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font: 600 0.78rem/1 var(--sans);
+  color: var(--sti-blue);
+}
 
 .Toastify__progress-bar {
   height: 3px;
   opacity: 1;
 }
 
-.Toastify__progress-bar--success { background: var(--up); }
-.Toastify__progress-bar--error   { background: var(--down); }
-.Toastify__progress-bar--info    { background: var(--sti-blue); }
-.Toastify__progress-bar--warning { background: var(--sti-yellow); }
+.Toastify__toast-container .Toastify__progress-bar--success { background: var(--up); }
+.Toastify__toast-container .Toastify__progress-bar--error   { background: var(--down); }
+.Toastify__toast-container .Toastify__progress-bar--info,
+.Toastify__toast-container .Toastify__progress-bar--default { background: var(--sti-blue); }
+.Toastify__toast-container .Toastify__progress-bar--warning { background: var(--sti-yellow); }
+
+/* Settings → Behavior → Countdown bar off. The library marks the bar hidden but draws it anyway. */
+.Toastify__progress-bar--wrp[data-hidden='true'] {
+  display: none;
+}
 
 /* The track behind the bar stays on-surface, not the library grey. */
-.Toastify__progress-bar--bg {
+.Toastify__toast-container .Toastify__progress-bar--bg {
   background: var(--bg-wash);
   opacity: 1;
 }
 
-.Toastify__close-button {
+.Toastify__toast-container .Toastify__close-button {
   color: var(--text-3);
-  opacity: 0.9;
+  opacity: 1;
   align-self: flex-start;
-  transition: color 0.15s ease;
+  border-radius: 50%;
+  padding: 0.15rem;
+  transition: color 0.15s ease, background-color 0.15s ease;
 }
 
-.Toastify__close-button:hover {
+.Toastify__toast-container .Toastify__close-button:hover {
   color: var(--sti-blue);
+  background: var(--bg-wash);
+}
+
+/* Entrance and exit (shell/notify.js): in from the side the pop-up sits on, out with a fade. */
+.Toastify__toast.sg-toast-in--top-right,
+.Toastify__toast.sg-toast-in--bottom-right { animation: sg-toast-in-right 0.32s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+.Toastify__toast.sg-toast-in--top-left,
+.Toastify__toast.sg-toast-in--bottom-left { animation: sg-toast-in-left 0.32s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+.Toastify__toast.sg-toast-in--top-center { animation: sg-toast-in-top 0.32s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+.Toastify__toast.sg-toast-in--bottom-center { animation: sg-toast-in-bottom 0.32s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+.Toastify__toast[class*='sg-toast-out--'] { animation: sg-toast-out 0.2s cubic-bezier(0.4, 0, 1, 1) both; }
+
+@keyframes sg-toast-in-right {
+  from { opacity: 0; transform: translateX(28px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes sg-toast-in-left {
+  from { opacity: 0; transform: translateX(-28px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes sg-toast-in-top {
+  from { opacity: 0; transform: translateY(-18px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes sg-toast-in-bottom {
+  from { opacity: 0; transform: translateY(18px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes sg-toast-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(0.96); }
 }
 
 /* Fallback while a lazily-loaded page chunk arrives (route-level code splitting, App.jsx). */

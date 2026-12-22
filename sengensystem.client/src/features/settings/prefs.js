@@ -36,6 +36,7 @@ export const defaultPrefs = {
     confirmHeavy: true,        // ask before heavy actions (generate schedule, bulk reminders)
     toastDuration: 'normal',   // 'short' | 'normal' | 'long' — toast lifetime
     toastPosition: 'bottom-right', // 'top-right' | 'bottom-right' | 'bottom-left' | 'top-center'
+    toastProgress: true,       // the thin countdown bar along the bottom of a pop-up
     landing: '/',              // route opened right after sign-in
     shortcuts: true,           // Ctrl+K or / jumps to "Find a function"
 
@@ -43,6 +44,7 @@ export const defaultPrefs = {
     showBadges: true,          // show unread/pending number badges (bell + sidebar)
     bellRefresh: 'normal',     // 'realtime' | 'normal' | 'relaxed' — bell/badge poll cadence
     markReadOnOpen: true,      // opening a notice marks it read
+    noticePopups: true,        // a pop-up with a new notice's title and text while SEN-GEN is on screen
     noticeSound: false,        // a short chime when a new notice arrives
     desktopAlerts: false,      // a system notification for a new notice while the tab is in the background
 
@@ -116,6 +118,16 @@ export function toastAutoClose() {
 // Where toasts appear (used by shell/notify.js).
 export function toastPosition() {
     return getPrefs().toastPosition || 'bottom-right';
+}
+
+// Whether pop-ups show their countdown bar (used by shell/notify.js).
+export function showsToastProgress() {
+    return getPrefs().toastProgress !== false;
+}
+
+// Whether a new notice also shows as a pop-up while SEN-GEN is on screen (notifications/alerts.js).
+export function showsNoticePopups() {
+    return getPrefs().noticePopups !== false;
 }
 
 // Whether destructive actions should ask for confirmation first (shell/confirm.jsx).

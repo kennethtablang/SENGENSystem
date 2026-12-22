@@ -3,7 +3,7 @@ import { useAuth } from '../auth/useAuth';
 import { Icon } from '../shell/AppLayout';
 import { searchableItems } from '../shell/nav';
 import { defaultPrefs, getPrefs, savePrefs, exportPrefs } from './prefs';
-import { notifySuccess } from '../shell/notify';
+import { notifyNotice, notifySuccess } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 import { askForDesktopAlerts, desktopAlertPermission, playChime } from '../notifications/alerts';
 import './settings.css';
@@ -487,6 +487,17 @@ function SettingsPage() {
                             </SettingRow>
 
                             <SettingRow
+                                title="Countdown bar"
+                                desc="The thin bar along the bottom of a pop-up that shows how long it stays. Pointing at a pop-up pauses it either way."
+                            >
+                                <Toggle
+                                    label="Countdown bar"
+                                    checked={prefs.toastProgress}
+                                    onChange={() => set({ toastProgress: !prefs.toastProgress })}
+                                />
+                            </SettingRow>
+
+                            <SettingRow
                                 title="Notification duration"
                                 desc="How long the small pop-up notifications stay on screen after a save, delete, or error."
                             >
@@ -571,6 +582,29 @@ function SettingsPage() {
                                     checked={prefs.markReadOnOpen}
                                     onChange={() => set({ markReadOnOpen: !prefs.markReadOnOpen })}
                                 />
+                            </SettingRow>
+
+                            <SettingRow
+                                title="Pop-up for new notices"
+                                desc="When a notice arrives while SEN-GEN is on screen, it also appears as a pop-up with its title and text. Click it to open the notice."
+                            >
+                                <div className="setting-controls">
+                                    <button
+                                        type="button"
+                                        className="btn btn-ghost btn-sm"
+                                        onClick={() => notifyNotice(
+                                            { id: `sample-${Date.now()}`, title: 'Sample notice', body: 'New notices look like this while SEN-GEN is open.' },
+                                            () => { }
+                                        )}
+                                    >
+                                        Preview
+                                    </button>
+                                    <Toggle
+                                        label="Pop-up for new notices"
+                                        checked={prefs.noticePopups}
+                                        onChange={() => set({ noticePopups: !prefs.noticePopups })}
+                                    />
+                                </div>
                             </SettingRow>
 
                             <SettingRow

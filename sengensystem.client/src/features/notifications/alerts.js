@@ -1,4 +1,5 @@
-import { playsNoticeSound, showsDesktopAlerts } from '../settings/prefs';
+import { playsNoticeSound, showsDesktopAlerts, showsNoticePopups } from '../settings/prefs';
+import { notifyNotice } from '../shell/notify';
 
 /* What a new notice does besides the bell's number, as chosen on the Settings page: a pop-up while
    SEN-GEN is on screen (on unless turned off), a short chime, and a desktop alert while SEN-GEN is
@@ -50,8 +51,11 @@ export async function askForDesktopAlerts() {
 /* Called by the bell for a notice that arrived since it last looked. `open` takes the person to it. */
 export function announceNewNotice(notice, open) {
     if (playsNoticeSound()) playChime();
-    // In a background tab, the device's own alert if allowed.
-    if (!document.hidden) return;
+    // On screen, a SEN-GEN pop-up; in a background tab, the device's own alert if allowed.
+    if (!document.hidden) {
+        if (showsNoticePopups()) notifyNotice(notice, open);
+        return;
+    }
     if (!showsDesktopAlerts() || desktopAlertPermission() !== 'granted') return;
     try {
         const alert = new window.Notification(notice.title || 'New notice', {

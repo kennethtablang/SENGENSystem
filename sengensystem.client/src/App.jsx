@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
+import { toastTransition } from './features/shell/notify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useAuth } from './features/auth/useAuth';
 import LoginPage from './features/auth/LoginPage';
@@ -150,7 +151,7 @@ function RedirectIfAuthed({ children }) {
 function App() {
     return (
         <>
-        <ToastContainer theme="light" newestOnTop pauseOnFocusLoss={false} />
+        <ToastContainer theme="light" newestOnTop pauseOnFocusLoss={false} transition={toastTransition} icon={false} />
         {/* Terms and privacy agreement, asked once per browser on any page (features/legal). */}
         <ConsentNotice />
         <Suspense fallback={<p className="route-loading" role="status">Loading…</p>}>

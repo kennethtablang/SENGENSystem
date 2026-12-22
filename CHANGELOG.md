@@ -46,6 +46,7 @@ The student Android app has its own number, because it is released separately (`
 - Pages open faster. The landing and sign-in pages download about a fifth less code, the SEN-GEN logo is a fifth of its old size with no visible change, the browser tab icon is 6 kB instead of 152 kB, and React is kept in a separate file the browser reuses after an update.
 - More settings on the Settings page: typeface (IBM Plex Sans or the device's own font), line spacing, underlined links, rows per page for every table (on a new Tables tab, with the striped-rows and sticky-headers settings), a Ctrl+K or / shortcut to "Find a function", a soft chime for new notices, and desktop alerts for new notices while SEN-GEN is in a background tab.
 - Dialogs now have a closing animation as well as an opening one, everywhere in the system. Settings → Behavior chooses the style (Pop, Slide, Fade or None) and the speed, with a Preview button.
+- Pop-up notices have the SEN-GEN look in light and dark: the icon in a tinted circle as in the bell's list, a title and the message, the system's colours, and a glide in and fade out instead of the bounce. A new notice that arrives while SEN-GEN is open also shows as a pop-up that opens it when clicked (Settings → Notifications, on by default, with a Preview). The countdown bar can be turned off.
 
 ### Fixes
 
