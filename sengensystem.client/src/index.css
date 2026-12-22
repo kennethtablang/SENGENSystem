@@ -709,6 +709,50 @@ input[type='file']::file-selector-button {
   to { opacity: 1; }
 }
 
+@keyframes overlay-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* Dialogs open and close the same way everywhere (Settings → Behavior → Dialog animation and
+   Dialog speed). Pop grows in from just below, Slide rises from further down, Fade only fades.
+   Closing plays on a still copy of the dialog (shell/dialogExit.js). Each ends at "transform:
+   none", so nothing inside an open dialog is placed against a moved box. */
+:root {
+  --dialog-in: 0.26s;
+  --dialog-out: 0.18s;
+}
+
+:root[data-dialog-speed='fast'] {
+  --dialog-in: 0.15s;
+  --dialog-out: 0.11s;
+}
+
+:root[data-dialog-speed='slow'] {
+  --dialog-in: 0.42s;
+  --dialog-out: 0.3s;
+}
+
+@keyframes dialog-pop-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.95); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes dialog-pop-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(6px) scale(0.96); }
+}
+
+@keyframes dialog-slide-in {
+  from { opacity: 0; transform: translateY(48px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes dialog-slide-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(36px); }
+}
+
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -719,7 +763,7 @@ input[type='file']::file-selector-button {
   padding: 1.25rem;
   background: rgba(0, 34, 112, 0.45);
   backdrop-filter: blur(3px);
-  animation: overlay-in 0.2s ease both;
+  animation: overlay-in var(--dialog-in) ease both;
 }
 
 .modal {
@@ -731,7 +775,38 @@ input[type='file']::file-selector-button {
   background: var(--surface);
   border-radius: 18px;
   box-shadow: var(--shadow-lg);
-  animation: rise 0.3s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+  animation: dialog-pop-in var(--dialog-in) cubic-bezier(0.22, 0.9, 0.3, 1) both;
+}
+
+:root[data-dialog-anim='slide'] .modal {
+  animation-name: dialog-slide-in;
+}
+
+:root[data-dialog-anim='fade'] .modal {
+  animation-name: overlay-in;
+}
+
+/* The closing copy: it takes no clicks, so the page under it is usable at once. */
+.modal-overlay.is-closing {
+  pointer-events: none;
+  animation: overlay-out var(--dialog-out) ease both;
+}
+
+.modal-overlay.is-closing .modal {
+  animation: dialog-pop-out var(--dialog-out) cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+:root[data-dialog-anim='slide'] .modal-overlay.is-closing .modal {
+  animation-name: dialog-slide-out;
+}
+
+:root[data-dialog-anim='fade'] .modal-overlay.is-closing .modal {
+  animation-name: overlay-out;
+}
+
+:root[data-dialog-anim='none'] .modal-overlay,
+:root[data-dialog-anim='none'] .modal {
+  animation: none;
 }
 
 .modal-head {

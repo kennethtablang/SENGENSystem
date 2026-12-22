@@ -45,6 +45,7 @@ The student Android app has its own number, because it is released separately (`
 - A registration on Registration (SIS) opens in a dialog in the middle of the screen instead of a panel sliding in from the side. It stays in place while the list behind it is still, and it asks before closing with a checklist change not saved.
 - Pages open faster. The landing and sign-in pages download about a fifth less code, the SEN-GEN logo is a fifth of its old size with no visible change, the browser tab icon is 6 kB instead of 152 kB, and React is kept in a separate file the browser reuses after an update.
 - More settings on the Settings page: typeface (IBM Plex Sans or the device's own font), line spacing, underlined links, rows per page for every table (on a new Tables tab, with the striped-rows and sticky-headers settings), a Ctrl+K or / shortcut to "Find a function", a soft chime for new notices, and desktop alerts for new notices while SEN-GEN is in a background tab.
+- Dialogs now have a closing animation as well as an opening one, everywhere in the system. Settings → Behavior chooses the style (Pop, Slide, Fade or None) and the speed, with a Preview button.
 
 ### Fixes
 

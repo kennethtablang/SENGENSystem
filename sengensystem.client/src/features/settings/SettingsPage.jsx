@@ -4,6 +4,7 @@ import { Icon } from '../shell/AppLayout';
 import { searchableItems } from '../shell/nav';
 import { defaultPrefs, getPrefs, savePrefs, exportPrefs } from './prefs';
 import { notifySuccess } from '../shell/notify';
+import { confirmAction } from '../shell/confirm';
 import { askForDesktopAlerts, desktopAlertPermission, playChime } from '../notifications/alerts';
 import './settings.css';
 import { readItem, writeItem } from '../shell/storage';
@@ -384,6 +385,55 @@ function SettingsPage() {
                                     checked={prefs.motion === 'reduced'}
                                     onChange={() => set({ motion: prefs.motion === 'reduced' ? 'full' : 'reduced' })}
                                 />
+                            </SettingRow>
+
+                            <SettingRow
+                                title="Dialog animation"
+                                desc={prefs.motion === 'reduced'
+                                    ? 'How dialogs and confirmation boxes open and close. Reduce animations is on, so they appear and disappear without movement.'
+                                    : 'How dialogs and confirmation boxes open and close. Pop grows in gently, Slide rises from below, Fade only fades, None shows them at once.'}
+                            >
+                                <Segmented
+                                    ariaLabel="Dialog animation"
+                                    value={prefs.dialogAnimation}
+                                    onChange={dialogAnimation => set({ dialogAnimation })}
+                                    options={[
+                                        { value: 'pop', label: 'Pop', hint: 'Default' },
+                                        { value: 'slide', label: 'Slide' },
+                                        { value: 'fade', label: 'Fade' },
+                                        { value: 'none', label: 'None' }
+                                    ]}
+                                />
+                            </SettingRow>
+
+                            <SettingRow
+                                title="Dialog speed"
+                                desc="How quickly dialogs open and close. Press Preview to see your choice."
+                            >
+                                <div className="setting-controls">
+                                    <button
+                                        type="button"
+                                        className="btn btn-ghost btn-sm"
+                                        onClick={() => confirmAction({
+                                            title: 'Dialog preview',
+                                            message: 'This is how dialogs open and close with your settings. Close it to see the closing animation.',
+                                            confirmLabel: 'Close',
+                                            cancelLabel: 'Cancel'
+                                        })}
+                                    >
+                                        Preview
+                                    </button>
+                                    <Segmented
+                                        ariaLabel="Dialog speed"
+                                        value={prefs.dialogSpeed}
+                                        onChange={dialogSpeed => set({ dialogSpeed })}
+                                        options={[
+                                            { value: 'fast', label: 'Fast' },
+                                            { value: 'normal', label: 'Normal', hint: 'Default' },
+                                            { value: 'slow', label: 'Slow' }
+                                        ]}
+                                    />
+                                </div>
                             </SettingRow>
 
                             <SettingRow

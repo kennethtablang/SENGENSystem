@@ -29,6 +29,8 @@ export const defaultPrefs = {
 
     // Motion & behavior
     motion: 'full',            // 'full' | 'reduced'
+    dialogAnimation: 'pop',    // 'pop' | 'slide' | 'fade' | 'none' — how dialogs open and close
+    dialogSpeed: 'normal',     // 'fast' | 'normal' | 'slow'
     confirmDelete: true,       // ask before destructive actions
     confirmSignout: true,      // ask before signing out
     confirmHeavy: true,        // ask before heavy actions (generate schedule, bulk reminders)
@@ -90,6 +92,8 @@ export function applyPrefs(prefs = getPrefs()) {
     root.dataset.stripes = prefs.tableStripes;
     root.dataset.sticky = prefs.stickyHeaders;
     root.dataset.motion = prefs.motion;
+    root.dataset.dialogAnim = prefs.dialogAnimation;
+    root.dataset.dialogSpeed = prefs.dialogSpeed;
     root.dataset.toastPos = prefs.toastPosition;
     root.dataset.typeface = prefs.typeface;
     root.dataset.leading = prefs.lineSpacing;
