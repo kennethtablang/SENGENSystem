@@ -9,8 +9,9 @@ export const DETAIL_KEYS = [
     'guardianRelationship', 'guardianName', 'guardianMobile', 'referredBy'
 ];
 
-export function pickDetails(record, withEmail = false) {
-    const keys = withEmail ? [...DETAIL_KEYS, 'email'] : DETAIL_KEYS;
+/* withRegistrarFields: the email, program and student type, which only the Registrar changes. */
+export function pickDetails(record, withRegistrarFields = false) {
+    const keys = withRegistrarFields ? [...DETAIL_KEYS, 'email', 'program', 'studentType'] : DETAIL_KEYS;
     return Object.fromEntries(keys.map(k => [k, record?.[k] ?? '']));
 }
 

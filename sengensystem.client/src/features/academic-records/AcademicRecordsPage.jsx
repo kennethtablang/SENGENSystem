@@ -5,6 +5,7 @@ import {
     importAcademicRecords, downloadAcademicRecordTemplate
 } from './api';
 import CloseTermPanel from './CloseTermPanel';
+import { useAuth } from '../auth/useAuth';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 import { formatPHT } from '../registration/options';
@@ -63,6 +64,10 @@ function draftFor(sheet, semesterId) {
 }
 
 export default function AcademicRecordsPage() {
+    // The Registrar keeps the record (FR-ENL-15); the Academic Head can read it (AH-14). The server
+    // refuses their saves too; this only keeps the page from offering what it would refuse.
+    const { user } = useAuth();
+    const canRecord = user?.role !== 'AcademicHead';
     const [rows, setRows] = useState([]);
     const [total, setTotal] = useState(0);
     const [counts, setCounts] = useState({ recordedCount: 0, notRecordedCount: 0 });
@@ -114,7 +119,7 @@ export default function AcademicRecordsPage() {
                 <div>
                     <h2>Academic records</h2>
                     <p className="reg-sub">
-                        Record how each subject a student sat for ended — passed, failed, or dropped. This is
+                        {canRecord ? 'Record' : 'See'} how each subject a student sat for ended — passed, failed, or dropped. This is
                         what prerequisites are checked against, what brings a failed subject back into a
                         student’s enlistment list, and what advances their year level. Verdicts only; grades
                         stay with the student-records system.
@@ -143,8 +148,17 @@ export default function AcademicRecordsPage() {
                 </div>
             )}
 
-            <CloseTermPanel onClosed={refreshQueue} />
-            <ImportPanel onImported={refreshQueue} />
+            {canRecord ? (
+                <>
+                    <CloseTermPanel onClosed={refreshQueue} />
+                    <ImportPanel onImported={refreshQueue} />
+                </>
+            ) : (
+                <div className="arec-note">
+                    The Registrar keeps these records. You can open each student's sheet, but only the
+                    Registrar can record or import results.
+                </div>
+            )}
 
             {/* The gate falls open for a student with nothing on file, so an empty backlog is not a
                 cosmetic detail — it is the difference between the prerequisite rule applying and
@@ -198,11 +212,11 @@ export default function AcademicRecordsPage() {
                                     <td>{row.earnedUnits}u</td>
                                     <td className="reg-actions">
                                         <button
-                                            className={row.recordCount === 0 ? 'btn btn-primary btn-sm' : 'btn btn-sm'}
+                                            className={row.recordCount === 0 && canRecord ? 'btn btn-primary btn-sm' : 'btn btn-sm'}
                                             type="button"
                                             onClick={() => setOpenId(row.registrationId)}
                                         >
-                                            {row.recordCount === 0 ? 'Record' : 'Open'}
+                                            {!canRecord ? 'View' : row.recordCount === 0 ? 'Record' : 'Open'}
                                         </button>
                                     </td>
                                 </tr>
@@ -221,6 +235,7 @@ export default function AcademicRecordsPage() {
             {openId && (
                 <RecordSheet
                     registrationId={openId}
+                    readOnly={!canRecord}
                     onClose={() => setOpenId(null)}
                     onChanged={refreshQueue}
                 />
@@ -245,7 +260,7 @@ function ImportPanel({ onImported }) {
         try {
             const data = await importAcademicRecords(file);
             setReport(data);
-            notifySuccess(`${data.loaded} added, ${data.updated} updated.`);
+            notifySuccess(`${data.loaded} added, ${data.updated} updated${data.unchanged ? `, ${data.unchanged} already on file` : ''}.`);
             onImported();
         } catch (err) {
             notifyError(err.message);
@@ -294,6 +309,7 @@ function ImportPanel({ onImported }) {
                             <p>
                                 <strong>{report.loaded}</strong> added ·{' '}
                                 <strong>{report.updated}</strong> updated ·{' '}
+                                {report.unchanged > 0 && <><strong>{report.unchanged}</strong> already on file ·{' '}</>}
                                 <strong>{report.failed}</strong> failed of {report.totalRows} rows.
                             </p>
                             {report.failed > 0 && (
@@ -319,7 +335,7 @@ function ImportPanel({ onImported }) {
 
 /* One student's whole curriculum, in prospectus order, with every attempt on file — and a term
    selector, because a verdict is always a statement about a particular term. */
-function RecordSheet({ registrationId, onClose, onChanged }) {
+function RecordSheet({ registrationId, readOnly, onClose, onChanged }) {
     const [sheet, setSheet] = useState(null);
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
@@ -490,7 +506,7 @@ function RecordSheet({ registrationId, onClose, onChanged }) {
                                     )}
 
                                     <label className="arec-term">
-                                        <span>Recording for</span>
+                                        <span>{readOnly ? 'Term' : 'Recording for'}</span>
                                         <select
                                             value={semesterId}
                                             disabled={busy}
@@ -502,11 +518,11 @@ function RecordSheet({ registrationId, onClose, onChanged }) {
                                                 </option>
                                             ))}
                                         </select>
-                                        <small>
+                                        {!readOnly && <small>
                                             A verdict is always about one term. Pick the term the subject was taken
                                             in; a subject retaken later gets a second row rather than replacing the
                                             first.
-                                        </small>
+                                        </small>}
                                     </label>
 
                                     {grouped.map(block => (
@@ -516,16 +532,18 @@ function RecordSheet({ registrationId, onClose, onChanged }) {
                                                 <span className="eval-block-units">
                                                     {block.subjects.reduce((sum, s) => sum + s.units, 0)}u
                                                 </span>
-                                                <span className="eval-block-actions">
-                                                    <button
-                                                        type="button" className="btn btn-sm btn-ghost" disabled={busy}
-                                                        onClick={() => setBlock(block.subjects, 'Passed')}
-                                                    >All passed</button>
-                                                    <button
-                                                        type="button" className="btn btn-sm btn-ghost" disabled={busy}
-                                                        onClick={() => setBlock(block.subjects, 'None')}
-                                                    >Clear</button>
-                                                </span>
+                                                {!readOnly && (
+                                                    <span className="eval-block-actions">
+                                                        <button
+                                                            type="button" className="btn btn-sm btn-ghost" disabled={busy}
+                                                            onClick={() => setBlock(block.subjects, 'Passed')}
+                                                        >All passed</button>
+                                                        <button
+                                                            type="button" className="btn btn-sm btn-ghost" disabled={busy}
+                                                            onClick={() => setBlock(block.subjects, 'None')}
+                                                        >Clear</button>
+                                                    </span>
+                                                )}
                                             </h4>
                                             <ul className="eval-list">
                                                 {block.subjects.map(s => {
@@ -547,7 +565,7 @@ function RecordSheet({ registrationId, onClose, onChanged }) {
                                                             <div className="eval-item-decide">
                                                                 <select
                                                                     value={chosen}
-                                                                    disabled={busy}
+                                                                    disabled={busy || readOnly}
                                                                     aria-label={`Verdict for ${s.code} in ${termName}`}
                                                                     onChange={e => setVerdict(s.subjectId, e.target.value)}
                                                                 >
@@ -585,7 +603,7 @@ function RecordSheet({ registrationId, onClose, onChanged }) {
                 <footer className="modal-foot">
                     <span className="setup-foot-spacer" />
                     <button type="button" className="btn btn-ghost" onClick={guard.close} disabled={busy}>Close</button>
-                    {sheet && sheet.subjects.length > 0 && (
+                    {sheet && sheet.subjects.length > 0 && !readOnly && (
                         <button
                             type="button" className="btn btn-primary"
                             onClick={save}

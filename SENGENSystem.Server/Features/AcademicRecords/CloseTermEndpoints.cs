@@ -67,6 +67,7 @@ namespace SENGENSystem.Server.Features.AcademicRecords
         private static async Task<IResult> CloseAsync(
             CloseTermRequest request, ClaimsPrincipal principal, AppDbContext db, AuditLog audit, CancellationToken ct)
         {
+            if (AcademicRecordEndpoints.RegistrarOnly(principal) is { } refused) return refused;
             if (!(await db.GetSettingsAsync(ct)).CloseTermEnabled)
             {
                 return Results.Conflict(new { message = "Closing a term is turned off in System parameters. Record the results by hand or by Excel import." });

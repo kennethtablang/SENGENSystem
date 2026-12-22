@@ -85,9 +85,10 @@ namespace SENGENSystem.Server.Features.AcademicRecords
 
         public static IEndpointRouteBuilder MapAcademicRecords(this IEndpointRouteBuilder app)
         {
-            // The Registrar owns the academic record. The Academic Head is here because the sheet is
-            // read against their curriculum, and because they are who answers when a prerequisite
-            // refuses a seat. The two admin roles arrive through the claims transformation.
+            // The Registrar owns the academic record (FR-ENL-15, REG-13). The Academic Head may read
+            // it (AH-14), because the sheet is read against their curriculum and they are who answers
+            // when a prerequisite refuses a seat, but saving, importing and closing a term are refused
+            // to them by RegistrarOnly. The two admin roles arrive through the claims transformation.
             var group = app.MapGroup("/api/academic-records")
                 .RequireAuthorization(policy => policy.RequireRole(
                     nameof(UserRole.Registrar), nameof(UserRole.AcademicHead),
@@ -217,6 +218,18 @@ namespace SENGENSystem.Server.Features.AcademicRecords
 
         // PUT /api/academic-records/{registrationId} — record verdicts for one term. Saving is
         // per-term because that is how the paper record arrives: a class list for one semester.
+        /// <summary>
+        /// Null for the Registrar (and the admins, and a role given the page, who act as the Registrar);
+        /// a 403 for the Academic Head, who can read the record but not change it.
+        /// </summary>
+        internal static IResult? RegistrarOnly(ClaimsPrincipal principal) =>
+            principal.IsInRole(nameof(UserRole.Registrar))
+                ? null
+                : Results.Json(new
+                {
+                    message = "Academic records are kept by the Registrar. You can view them, but not change them."
+                }, statusCode: StatusCodes.Status403Forbidden);
+
         private static async Task<IResult> SaveAsync(
             Guid registrationId,
             SaveAcademicRecordRequest request,
@@ -225,6 +238,7 @@ namespace SENGENSystem.Server.Features.AcademicRecords
             AuditLog audit,
             CancellationToken ct)
         {
+            if (RegistrarOnly(principal) is { } refused) return refused;
             var registration = await db.StudentRegistrations.AsNoTracking()
                 .FirstOrDefaultAsync(r => r.Id == registrationId, ct);
             if (registration is null)
@@ -329,6 +343,7 @@ namespace SENGENSystem.Server.Features.AcademicRecords
             AuditLog audit,
             CancellationToken ct)
         {
+            if (RegistrarOnly(principal) is { } refused) return refused;
             if (file is null || file.Length == 0)
             {
                 return Results.BadRequest(new { message = "Attach an .xlsx file to import." });
@@ -370,7 +385,7 @@ namespace SENGENSystem.Server.Features.AcademicRecords
             {
                 audit.Record(AuditAction.AcademicRecordImported,
                     $"Imported academic records from \"{file.FileName}\" — {report.Loaded} added, " +
-                    $"{report.Updated} updated, {report.Failed} row(s) failed validation.",
+                    $"{report.Updated} updated, {report.Unchanged} unchanged, {report.Failed} row(s) failed validation.",
                     "StudentSubjectRecord", string.Empty);
                 await db.SaveChangesAsync(ct);
             }
@@ -380,6 +395,7 @@ namespace SENGENSystem.Server.Features.AcademicRecords
                 report.TotalRows,
                 report.Loaded,
                 report.Updated,
+                report.Unchanged,
                 report.Failed,
                 rows = report.Rows
             });

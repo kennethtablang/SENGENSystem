@@ -19,7 +19,7 @@ namespace SENGENSystem.Server.Features.AcademicRecords
         int Row, string StudentNumber, string SubjectCode, string Outcome, IReadOnlyList<string> Errors);
 
     public record AcademicRecordImportReport(
-        int TotalRows, int Loaded, int Updated, int Failed, IReadOnlyList<AcademicRecordImportRow> Rows);
+        int TotalRows, int Loaded, int Updated, int Failed, IReadOnlyList<AcademicRecordImportRow> Rows, int Unchanged = 0);
 
     internal static class XlsxAcademicRecordImporter
     {
@@ -27,6 +27,8 @@ namespace SENGENSystem.Server.Features.AcademicRecords
 
         public const string OutcomeLoaded = "Added";
         public const string OutcomeUpdated = "Updated";
+        // The row matches what is on file: a re-imported file says so rather than calling it an update.
+        public const string OutcomeUnchanged = "Unchanged";
         public const string OutcomeFailed = "Failed";
 
         public static readonly string[] Columns =
@@ -109,6 +111,7 @@ namespace SENGENSystem.Server.Features.AcademicRecords
             var results = new List<AcademicRecordImportRow>();
             var loaded = 0;
             var updated = 0;
+            var unchanged = 0;
 
             // Rows written in this pass, so a file that lists the same subject twice reports the
             // duplicate instead of throwing on save.
@@ -202,7 +205,14 @@ namespace SENGENSystem.Server.Features.AcademicRecords
                 }
 
                 var remarks = Cell("remarks");
-                if (existing.TryGetValue(key, out var record))
+                if (existing.TryGetValue(key, out var record)
+                    && record.Verdict == verdict && (record.Remarks ?? "") == remarks)
+                {
+                    unchanged++;
+                    results.Add(new AcademicRecordImportRow(
+                        rowNumber, studentNumber, subjectCode, OutcomeUnchanged, []));
+                }
+                else if (record is not null)
                 {
                     record.Verdict = verdict;
                     record.Remarks = remarks.Length == 0 ? null : remarks;
@@ -229,7 +239,7 @@ namespace SENGENSystem.Server.Features.AcademicRecords
             }
 
             return new AcademicRecordImportReport(
-                results.Count, loaded, updated, results.Count(r => r.Outcome == OutcomeFailed), results);
+                results.Count, loaded, updated, results.Count(r => r.Outcome == OutcomeFailed), results, unchanged);
         }
 
         /// <summary>

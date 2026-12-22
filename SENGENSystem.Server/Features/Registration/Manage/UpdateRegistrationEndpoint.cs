@@ -17,10 +17,13 @@ namespace SENGENSystem.Server.Features.Registration.Manage
     public record DocumentUpdate(string RequirementCode, string Status);
 
     // The SIS details (SisDetailsInput), plus what only staff may change: the email on the record,
-    // the registration status, and the document checklist.
+    // the program and student type (REG-01, the Registrar's), the registration status, and the
+    // document checklist.
     public record UpdateRegistrationRequest : SisDetailsInput
     {
         public string? Email { get; init; }
+        public string? Program { get; init; }
+        public string? StudentType { get; init; }
         public string? Status { get; init; }
         public IReadOnlyList<DocumentUpdate>? Documents { get; init; }
     }
@@ -97,8 +100,46 @@ namespace SENGENSystem.Server.Features.Registration.Manage
                 }, statusCode: StatusCodes.Status403Forbidden);
             }
 
+            // REG-01: the Registrar corrects the program and the student type, which decide the
+            // checklist, the curriculum and whether a credit evaluation is needed.
+            if ((request.Program is not null || request.StudentType is not null) && !principal.IsInRole(nameof(UserRole.Registrar)))
+            {
+                return Results.Json(new
+                {
+                    message = "Only the Registrar can change the program or the student type."
+                }, statusCode: StatusCodes.Status403Forbidden);
+            }
+
             var errors = new Dictionary<string, string[]>();
             SisDetails.Validate(db, request, errors);
+
+            ProgramTrack? newProgram = null;
+            if (request.Program is not null)
+            {
+                if (Enum.TryParse<ProgramTrack>(request.Program, ignoreCase: true, out var program) && Enum.IsDefined(program)
+                    && !int.TryParse(request.Program, out _))
+                {
+                    newProgram = program == registration.Program ? null : program;
+                }
+                else
+                {
+                    errors["program"] = ["Please choose a program."];
+                }
+            }
+
+            StudentType? newType = null;
+            if (request.StudentType is not null)
+            {
+                if (Enum.TryParse<StudentType>(request.StudentType, ignoreCase: true, out var type) && Enum.IsDefined(type)
+                    && !int.TryParse(request.StudentType, out _))
+                {
+                    newType = type == registration.StudentType ? null : type;
+                }
+                else
+                {
+                    errors["studentType"] = ["Please choose a student type."];
+                }
+            }
 
             if (request.Email is not null && (string.IsNullOrWhiteSpace(request.Email) || !MailAddress.TryCreate(request.Email.Trim(), out _)))
             {
@@ -161,12 +202,21 @@ namespace SENGENSystem.Server.Features.Registration.Manage
                 return Results.ValidationProblem(errors);
             }
 
+            // A program or type change is refused, with the reason, where it would leave the record
+            // pointing two ways; an unfinished credit evaluation against the old curriculum is cleared.
+            var admission = await AdmissionChange.CheckAsync(db, registration, newProgram, newType, cancellationToken);
+            if (admission.Refusal is { } refusal)
+            {
+                return Results.Conflict(new { message = refusal });
+            }
+
             // ---- Apply corrections ----
             // The SIS is stored ALL-CAPS (see RegisterStudent). A correction used to write names in
             // Proper Case and the email in lower case, so a corrected record silently fell out of
             // the "one SIS per email" check (which compares capitals) and out of the likely-duplicate
             // match. Corrections now keep the convention the record was created under.
             var changes = SisDetails.Apply(registration, request);
+            changes.AddRange(await AdmissionChange.ApplyAsync(db, registration, newProgram, newType, admission, cancellationToken));
             if (!string.IsNullOrWhiteSpace(request.Email))
             {
                 var nextEmail = request.Email.Trim().ToUpperInvariant();

@@ -194,6 +194,10 @@ namespace SENGENSystem.Server.Features.AcademicSetup.ClassSections
             else if (semester is null) errors["semesterId"] = ["The selected semester no longer exists."];
 
             if (string.IsNullOrWhiteSpace(programCode)) errors["programCode"] = ["Please choose a course."];
+            // The courses the page offers: those with a curriculum. A block for any other code has no
+            // subjects to take, so it would never show in Faculty load or on the board.
+            else if (!await db.Curricula.AnyAsync(c => c.ProgramCode == programCode, ct))
+                errors["programCode"] = [$"There is no curriculum for {programCode}. Add it under Subjects & curriculum first."];
             // 1–3, matching Subject.YearLevel. Pinning this to 3 made the two-year courses
             // (HRS and ITP) impossible to run: every cohort in them is Year 1 or Year 2.
             if (yearLevel is < 1 or > 3) errors["yearLevel"] = ["Year level must be between 1 and 3."];

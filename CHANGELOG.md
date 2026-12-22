@@ -29,6 +29,8 @@ The student Android app has its own number, because it is released separately (`
 
 - OJT monitoring and Clearance status can be sorted by any column and are shown in pages.
 - Rows that open a record can be reached with the Tab key and opened with Enter.
+- The Registrar can correct a student's program and student type under Edit details.
+- Importing results again says which rows were already on file instead of calling them updated.
 
 ### Fixes
 
@@ -38,9 +40,13 @@ The student Android app has its own number, because it is released separately (`
 - Escape closes only the box on top, not the form under it.
 - After you sign out, the browser's Back button no longer shows your dashboard to the next person at the computer.
 - My schedule marks a class that was moved after the schedule was published, as the certificate of registration already did.
+- The Academic Head sees academic records read-only. Recording, importing and closing a term stay with the Registrar.
+- A class section can no longer be made for a course that has no curriculum.
 - Classes after 6 pm now show on My schedule and on the schedule board. They were left off the calendar.
 - A completed transferee evaluation can only be changed after it is reopened.
 - Two requirements in use can no longer have the same name, which made a checklist list a paper twice.
+- The server no longer fails to start when an old semester without a school year has the same term as one in the active year.
+
 
 ## 2.0.0 - 2026-12-20
 

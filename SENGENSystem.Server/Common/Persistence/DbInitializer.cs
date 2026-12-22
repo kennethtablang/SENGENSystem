@@ -629,11 +629,17 @@ namespace SENGENSystem.Server.Common.Persistence
                     db.SchoolYears.Add(schoolYear);
                 }
 
+                // A year holds one semester of each term (unique index). A year-less semester whose term
+                // the year already has stays as it is: attaching it would stop the app from starting.
+                var taken = (await db.Semesters.Where(s => s.SchoolYearId == schoolYear.Id).Select(s => s.Term).ToListAsync()).ToHashSet();
                 foreach (var semester in await db.Semesters.Where(s => s.SchoolYearId == null).ToListAsync())
                 {
-                    semester.SchoolYearId = schoolYear.Id;
+                    if (taken.Add(semester.Term))
+                    {
+                        semester.SchoolYearId = schoolYear.Id;
+                        changed = true;
+                    }
                 }
-                changed = true;
             }
 
             if (await db.Rooms.AnyAsync(r => r.BuildingId == null))

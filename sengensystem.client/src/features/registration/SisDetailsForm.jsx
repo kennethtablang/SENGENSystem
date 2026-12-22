@@ -2,20 +2,20 @@ import { useState } from 'react';
 import AddressPicker from './AddressPicker';
 import {
     civilStatusOptions, genderOptions, lastSchoolLevelOptions, yearGradeOptions, termOptions,
-    guardianRelationshipOptions
+    guardianRelationshipOptions, programOptions, studentTypeOptions
 } from './options';
 
 /* The editable details of a Student Information Sheet, laid out in the same sections as the
    public form. Used by the student on My SIS and by the Registrar or Admission Officer on the
    registration drawer; the server applies one rule set to both (SisDetails.cs).
 
-   Not here: program and student type (admission decisions), and the email, which only staff can
-   change (pass showEmail). */
+   The email, program and student type are the Registrar's to change (FR-SIS-17, REG-01): they are
+   shown only with showEmail. */
 
 const REQUIRED = new Set([
     'lastName', 'firstName', 'dateOfBirth', 'birthplace', 'citizenship', 'civilStatus', 'gender',
     'mobileNumber', 'lastSchoolLevel', 'schoolName', 'yearGradeLastAttended', 'lastTerm',
-    'guardianRelationship', 'guardianName', 'guardianMobile', 'email'
+    'guardianRelationship', 'guardianName', 'guardianMobile', 'email', 'program', 'studentType'
 ]);
 
 export default function SisDetailsForm({ form, setForm, err, idPrefix = 'sis', showEmail = false }) {
@@ -57,6 +57,20 @@ export default function SisDetailsForm({ form, setForm, err, idPrefix = 'sis', s
 
     return (
         <>
+            {showEmail && (
+                <>
+                    <h4 className="reg-detail-title">Admission</h4>
+                    <div className="myreg-grid">
+                        {select('program', 'Program', programOptions)}
+                        {select('studentType', 'Student type', studentTypeOptions)}
+                    </div>
+                    <p className="reg-when reg-wrap">
+                        A new program or type adds the papers it asks for to the checklist, and the student's
+                        subjects follow the new program. A program cannot change while the student has
+                        classes requested or enlisted; an unfinished credit evaluation is cleared.
+                    </p>
+                </>
+            )}
             <h4 className="reg-detail-title">Personal information</h4>
             <div className="myreg-grid">
                 {text('lastName', 'Last name')}
