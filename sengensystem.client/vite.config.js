@@ -40,6 +40,22 @@ const target = env.ASPNETCORE_HTTPS_PORT ? `https://localhost:${env.ASPNETCORE_H
 // https://vitejs.dev/config/
 export default defineConfig({
     plugins: [plugin()],
+    build: {
+        rolldownOptions: {
+            output: {
+                // React and the router change only when they are upgraded, so they are kept in their
+                // own file: after an ordinary update the browser still has them and fetches only the
+                // app's own code again.
+                codeSplitting: {
+                    groups: [{
+                        name: 'react',
+                        test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/,
+                        priority: 10
+                    }]
+                }
+            }
+        }
+    },
     resolve: {
         alias: {
             '@': fileURLToPath(new URL('./src', import.meta.url))

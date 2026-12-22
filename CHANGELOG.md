@@ -43,6 +43,7 @@ The student Android app has its own number, because it is released separately (`
 - Revoke on Pre-authorization asks first, and says what the student loses.
 - Confirming a registration emails the student that their SIS is confirmed.
 - A registration on Registration (SIS) opens in a dialog in the middle of the screen instead of a panel sliding in from the side. It stays in place while the list behind it is still, and it asks before closing with a checklist change not saved.
+- Pages open faster. The landing and sign-in pages download about a fifth less code, the SEN-GEN logo is a fifth of its old size with no visible change, the browser tab icon is 6 kB instead of 152 kB, and React is kept in a separate file the browser reuses after an update.
 
 ### Fixes
 

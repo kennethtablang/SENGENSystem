@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import logo from '../../assets/SENGENlogo.png';
+import logo from '../../assets/SENGENlogo.webp';
 import { LegalLinks } from '../legal/ConsentNotice';
 import Wordmark from '../shell/Wordmark';
 import './auth.css';

@@ -1,4 +1,4 @@
-import logo from '../../assets/SENGENlogo.png';
+import logo from '../../assets/SENGENlogo.webp';
 
 /* The SEN-GEN wordmark: logo, name, campus. Used by the auth pages, the app sidebar, the survey
    page, and the public footer. `light` is for solid STI-blue surfaces (white text, gold dot);

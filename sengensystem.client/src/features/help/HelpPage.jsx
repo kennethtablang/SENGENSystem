@@ -1,6 +1,6 @@
 import { Icon } from '../shell/AppLayout';
 import { version } from '../../../package.json';
-import logo from '../../assets/SENGENlogo.png';
+import logo from '../../assets/SENGENlogo.webp';
 import { LegalLinks } from '../legal/ConsentNotice';
 import { useAuth } from '../auth/useAuth';
 import { releases } from './changelog';

@@ -1,4 +1,3 @@
-import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import { getToken } from '../auth/api';
 
 /* Live channel: the server pushes "reportsChanged" with the area that changed, and subscribers refetch
@@ -12,6 +11,10 @@ const RETRY_MS = 30000;
 
 const subscribers = new Set();
 let connection = null;
+// The SignalR library is fetched the first time a page listens, so the landing and sign-in pages
+// never download it. LOADING holds the connection's place meanwhile, so it is fetched only once.
+let signalr = null;
+const LOADING = { stop: () => Promise.resolve() };
 let retry = null;
 let state = 'offline';
 
@@ -24,10 +27,23 @@ function connect() {
     clearTimeout(retry);
     if (connection || subscribers.size === 0 || !getToken()) return;
 
-    const mine = new HubConnectionBuilder()
+    if (!signalr) {
+        connection = LOADING;
+        import('@microsoft/signalr').then(lib => {
+            signalr = lib;
+            if (connection === LOADING) { connection = null; connect(); }
+        }).catch(() => {
+            if (connection !== LOADING) return;
+            connection = null;
+            retry = setTimeout(connect, RETRY_MS);
+        });
+        return;
+    }
+
+    const mine = new signalr.HubConnectionBuilder()
         .withUrl('/hubs/reports', { accessTokenFactory: () => getToken() })
         .withAutomaticReconnect()
-        .configureLogging(LogLevel.None)
+        .configureLogging(signalr.LogLevel.None)
         .build();
     connection = mine;
 
@@ -71,7 +87,7 @@ export function subscribeToReports(onChange, onStateChange, { areas = null, gapM
     const subscriber = { changed, onStateChange };
     subscribers.add(subscriber);
     document.addEventListener('visibilitychange', onVisible);
-    if (connection) onStateChange?.(state);
+    if (connection && connection !== LOADING) onStateChange?.(state);
     else connect();
 
     return () => {
