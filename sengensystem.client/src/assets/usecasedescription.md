@@ -33,7 +33,7 @@ The active term moves through five stages (FR-CYC):
 | # | Step | Use cases |
 |---|---|---|
 | 0 | **Term preparation** (before students arrive) | SA-01–SA-04, AH-01–AH-04, AH-12, ADM-01 |
-| 1 | **Registration**: new students file the SIS, returning students activate | GST-01, GST-02, ALL-01, REG-01, REG-02, ADM-04, ADM-05 |
+| 1 | **Registration**: new students file the SIS, returning students activate, a student shifts course | GST-01, GST-02, ALL-01, REG-01, REG-02, REG-15, ADM-04, ADM-05 |
 | 2 | **Document submission** and admission checks | STU-03, STU-04, ADM-02, ADM-03, REG-03, REG-04 |
 | 3 | **Scheduling**: build, finalize and publish the timetable | AH-05–AH-08, REG-05 |
 | 4 | **Pre-authorization**: clear students for online enlistment | ADM-06 |
@@ -441,6 +441,21 @@ Same as **ADM-06**. The Registrar holds the same function.
 **Main flow:** 1. Staff open `/term-activation-control` and see pending requests and when the switch was last changed. 2. Staff open or close the window.
 **Postconditions:** GST-02 is accepted or refused accordingly. Audited. Pending requests stay workable.
 
+### REG-15 — Shift a student to another course
+**Actor:** Registrar · **Related:** FR-SIS-22, FR-EVAL, REG-04
+**Precondition:** The SIS is confirmed. The shifting form is approved (on paper, outside SEN-GEN).
+**Main flow:**
+1. Registrar opens the student's registration and chooses **Shift course**.
+2. Chooses the new course and the term it starts in, and gives the reason.
+3. System shows which subjects of the new curriculum carry over: those the student passed (the same subject, or the same code, as shared GE and NSTP subjects have) or was credited for from a previous school.
+4. Registrar confirms. System moves the student, credits those subjects on a credit evaluation against the new curriculum, adds the papers the new course asks for, and notifies the student and the offices.
+5. Registrar completes the evaluation (REG-04), deciding the rest of the subjects. The year level follows from the credited units.
+**Alternative / exception flows:**
+- 3a. The student has a class requested or enlisted this term: the shift waits until it is cancelled or dropped.
+- 3b. The new course has no curriculum: refused until the Academic Head adds one.
+- 3c. A program entered by mistake, for a student with no results yet, is corrected under Edit details instead (REG-01).
+**Postconditions:** The student is irregular and cannot enlist until the evaluation is complete. Their results in the old course stay on file; the shift is kept in their history and audited.
+
 ---
 
 ## 8. Academic Head
@@ -671,6 +686,7 @@ The Super Admin holds every School Admin use case, plus the following.
 | REG-12 | Produce reports | Registrar |
 | REG-13 | Record academic verdicts | Registrar |
 | REG-14 | Open or close term activation | Registrar |
+| REG-15 | Shift a student to another course | Registrar |
 | AH-01 | Maintain curricula and subjects | Academic Head |
 | AH-02 | Maintain class sections | Academic Head |
 | AH-03 | Allocate faculty load | Academic Head |

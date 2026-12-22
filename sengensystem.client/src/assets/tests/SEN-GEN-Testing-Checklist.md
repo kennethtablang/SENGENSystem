@@ -39,12 +39,18 @@ Keep the passwords out of this file.
 
 ### Before you start
 
-- [ ] A school year and its two semesters exist, and one semester is **active**.
-- [ ] Buildings and rooms exist, including a computer lab.
-- [ ] Each program has a curriculum with subjects for year 1 and year 2, and at least one prerequisite.
+- [x] A school year and its two semesters exist, and one semester is **active**. _(Claude, Dec 22)_
+  - Dec 22: AY 2026-2027 with two semesters, the First Semester active.
+- [x] Buildings and rooms exist, including a computer lab. _(Claude, Dec 22)_
+  - Dec 22: 8 rooms, among them a computer laboratory and a kitchen laboratory.
+- [x] Each program has a curriculum with subjects for year 1 and year 2, and at least one prerequisite. _(Claude, Dec 22)_
+  - Dec 22: HRA, HRS and ITP each have year 1 and year 2 subjects; 39 prerequisites.
 - [ ] Class sections (blocks) exist for the active term, for example ITP 1-A and ITP 1-B.
-- [ ] Faculty members exist and have a load for the active term.
+  - Partly checked by Claude, Dec 22: this term has blocks for BSCS (3) and BSIT (2) only; ITP classes exist without an ITP block.
+- [x] Faculty members exist and have a load for the active term. _(Claude, Dec 22)_
+  - Dec 22: 6 teachers with 26 loads.
 - [ ] The Email outbox page opens. Note whether real email is sent; if not, check the outbox instead of an inbox.
+  - Partly checked by Claude, Dec 22: the page opens; this copy has no mail server, so the checks read the outbox.
 
 ---
 
@@ -55,10 +61,10 @@ Keep the passwords out of this file.
 - [x] Sign in with a wrong password → "invalid email or password", without saying which part is wrong. _(Claude, Dec 21)_
 - [x] Sign in to a deactivated account → refused. _(Claude, Dec 21)_
 - [x] Enter the wrong password 5 times on one account → the account is locked for 15 minutes, even with the right password; the message says so. _(Claude, Dec 21)_
-- [ ] More than 20 sign-in attempts in a minute from one computer → you are told to wait.
-  - Partly checked by Claude, Dec 21: the server refuses with "429 too many requests"; the wording on the page was not seen.
-- [ ] With two-factor sign-in on: a code is emailed; a wrong code is refused; a new code can be asked for.
-  - Partly checked by Claude, Dec 21: a wrong code is refused ("4 attempts left"), a new code can be asked for, and the right code signs in. (No mail server on the copy, so the email itself was not seen.)
+- [x] More than 20 sign-in attempts in a minute from one computer → you are told to wait. _(Claude, Dec 22)_
+  - Dec 22: the 21st attempt is refused (429) and the sign-in page says "Too many attempts. Wait a moment and try again.", even for the right password.
+- [x] With two-factor sign-in on: a code is emailed; a wrong code is refused; a new code can be asked for. _(Claude, Dec 22)_
+  - Fixed by Claude, Dec 22: when mail could not be sent, the page still said the code was emailed, and turning two-step on said a code was sent. Now it says it could not be emailed and to try again. The emailed code, a wrong code and a new code are checked by server tests.
 - [x] Sign in with a temporary password → you must change it before any other page opens. _(Claude, Dec 21)_
 - [x] Audit trail shows the successful and the failed sign-in. _(Claude, Dec 21)_
 
@@ -72,41 +78,39 @@ Keep the passwords out of this file.
 ### ALL-03 Manage own profile
 - [x] Change your name → saved, shown in the top bar. _(Claude, Dec 21)_
 - [x] Change your password (current + new) → the old one no longer works. _(Claude, Dec 21)_
-- [ ] Ask for an email change → a link goes to the **new** address; the email changes only after it is opened.
-  - Partly checked by Claude, Dec 21: the email changes only after the link is opened, and you then sign in with the new one. (No mail server on the copy, so the email itself was not seen.)
+- [x] Ask for an email change → a link goes to the **new** address; the email changes only after it is opened. _(Claude, Dec 22)_
+  - Fixed by Claude, Dec 22: the page said the link was sent even when mail failed. The link and the change only after it is opened are checked by a server test.
 - [x] Ask for an email already used by another account → refused. _(Claude, Dec 21)_
 - [x] Turn two-factor sign-in on and off. _(Claude, Dec 21)_
 - [x] As a student: the **Student record** card shows the official number, program and year level, and cannot be edited. _(Claude, Dec 21)_
 - [x] Sign in on a second browser, then change your password in the first → the second browser is signed out ("Your password was changed"). _(Claude, Dec 21)_
 
 ### ALL-04 Notifications
-- [ ] The bell shows a number when something new arrives (wait up to a minute).
-  - Partly checked by Claude, Dec 21: the count of unread notices is right; the bell refreshing on its own was not watched.
-- [ ] Open a notice → its link opens the right page.
+- [x] The bell shows a number when something new arrives (wait up to a minute). _(Claude, Dec 22)_
+  - Dec 22: 0 → 1 without a reload.
+- [x] Open a notice → its link opens the right page. _(Claude, Dec 22)_
 - [x] Mark one, then all, as read → the number goes to zero. _(Claude, Dec 21)_
 
 ### ALL-05 Dashboard and enrollment stage
-- [ ] Each role sees its own dashboard: staff figures, a student's steps, a faculty member's week.
-- [ ] The enrollment stage at the top is the same for every role.
-- [ ] Staff: **Your work today** lists each queue that has work, with a count and a link.
-  - Partly checked by Claude, Dec 21: the Registrar's counts match the lists they open (8 registrations, 1 transferee, 2 ready to clear); the panel itself was not seen.
-- [ ] Open each link → the page opens already filtered, and the number of rows matches the count.
-  - Partly checked by Claude, Dec 21: registrations, transferees and students ready to clear match their lists; the other queues and the filtered pages were not opened.
+- [x] Each role sees its own dashboard: staff figures, a student's steps, a faculty member's week. _(Claude, Dec 22)_
+- [x] The enrollment stage at the top is the same for every role. _(Claude, Dec 22)_
+- [x] Staff: **Your work today** lists each queue that has work, with a count and a link. _(Claude, Dec 22)_
+- [x] Open each link → the page opens already filtered, and the number of rows matches the count. _(Claude, Dec 22)_
+  - Fixed by Claude, Dec 22: "transferees to evaluate" opened every evaluation (5 rows for a count of 2); it now opens the new *Not completed* view.
 - [x] A role with nothing waiting sees no empty list. _(Claude, Dec 21)_
 
 ### ALL-06 Settings and help
-- [ ] Switch light / dark theme → every card, table, dialog and form follows; nothing stays bright white in dark theme.
-  - Partly checked by Claude, Dec 21: no bright cards on any page; dialogs and forms opened from a page were not checked.
-- [ ] Change density, motion, 12/24-hour time and table stripes → each takes effect at once and stays after a reload.
-  - Partly checked by Claude, Dec 21: Dark theme takes effect at once and stays after a reload; the other settings were not tried.
+- [x] Switch light / dark theme → every card, table, dialog and form follows; nothing stays bright white in dark theme. _(Claude, Dec 22)_
+  - Dec 22: the registration drawer, Edit details fields, and the Shift course dialog and its select are dark too.
+- [x] Change density, motion, 12/24-hour time and table stripes → each takes effect at once and stays after a reload. _(Claude, Dec 22)_
 - [ ] Help & about: the steps, the roles and the questions match what the system does.
 - [x] Help & about → What's new lists this version's changes. Students see no *Staff* section. _(Claude, Dec 21)_
 
 ### ALL-07 Evaluation survey
-- [ ] Open the survey link from the email without signing in → the survey opens.
-  - Partly checked by Claude, Dec 21: the link opens signed out, all 11 items must be answered, and the answers are thanked and counted. (No mail server on the copy, so the email itself was not seen.)
-- [ ] Switch English / Filipino, rate every item, add a comment, submit → thanked.
-  - Partly checked by Claude, Dec 21: rating every item and submitting is thanked; switching language was not tried.
+- [x] Open the survey link from the email without signing in → the survey opens. _(Claude, Dec 22)_
+  - Dec 22: the emailed link opens the survey signed out; opening it again after answering shows the thank-you page, not the survey.
+- [x] Switch English / Filipino, rate every item, add a comment, submit → thanked. _(Claude, Dec 22)_
+  - Dec 22: all 11 items show English and Filipino together; rated, commented and thanked ("Thank you! · Salamat!").
 - [x] Open the same link again → "already answered". _(Claude, Dec 21)_
 
 ### ALL-08 Sign out
@@ -118,8 +122,8 @@ Keep the passwords out of this file.
 - [x] Leave a long form (the SIS) with unsaved changes → the browser asks first. _(Claude, Dec 21)_
 - [x] Tables can be sorted by clicking a heading, and show pages of rows. _(Claude, Dec 21)_
 - [x] Rows that open a record can be reached with Tab and opened with Enter. _(Claude, Dec 21)_
-- [ ] On a phone-sized screen (about 390 px wide), no page scrolls sideways and every button can be pressed.
-  - Partly checked by Claude, Dec 21: no page scrolls sideways at 390 px; pressing every button was not checked.
+- [x] On a phone-sized screen (about 390 px wide), no page scrolls sideways and every button can be pressed. _(Claude, Dec 22)_
+  - Dec 22: 14 pages (8 of a student, 6 of the Registrar), 134 buttons, none off screen or covered, no sideways scroll.
 
 ---
 
@@ -127,7 +131,8 @@ Keep the passwords out of this file.
 
 ### Landing page
 - [x] Open the site signed out → the student landing page; Sign in leads to `/login`. _(Claude, Dec 21)_
-- [ ] The sample schedule on the landing page flags an overlap when a class is moved onto another.
+- [x] The sample schedule on the landing page flags an overlap when a class is moved onto another. _(Claude, Dec 22)_
+  - Dec 22: "1 conflict: GE 1 overlaps CC 101 on Wednesday"; Reset clears it.
 
 ### GST-01 Submit the Student Information Sheet (stage: Registration or Document submission)
 - [x] Every text field turns to capital letters as you type. _(Claude, Dec 21)_
@@ -135,7 +140,7 @@ Keep the passwords out of this file.
 - [x] Submit without opening, reading and accepting the terms → refused, with "You must read and accept the terms and conditions to register." (Submit is not disabled; it says why.) _(Claude, Dec 21)_
 - [x] Submit with required fields empty, a bad email and a bad date → each field says what is wrong; nothing is saved. _(Claude, Dec 21)_
 - [ ] Submit a complete form → a registration number is shown; an email has the login and a temporary password.
-  - Partly checked by Claude, Dec 21: the number is given and a login is made that must change its password. (No mail server on the copy, so the email itself was not seen.)
+  - Partly checked by Claude, Dec 22: Fixed by Claude, Dec 22: the page said "A confirmation email is on its way" even when no email went, and the login email was never reported. Now it says when an email could not be sent and, if the sign-in details did not go, to ask the Admission Office. Checked by a server test; the form itself was not submitted on the page.
 - [x] Submit again with the same email → "This email is already registered to the system." _(Claude, Dec 21)_
 - [x] Submit a second form with the same name and birth date (student D) → saved. (The Registrar's page no longer tags it as a possible duplicate: FR-SIS-14 was withdrawn.) _(Claude, Dec 21)_
 - [x] Set the stage to Preparation or Enrollment closed and open the form → it refuses and says why. _(Claude, Dec 21)_
@@ -152,35 +157,35 @@ Keep the passwords out of this file.
 ## 3. Student, before enlistment
 
 ### STU-01 Change the temporary password
-- [ ] First sign-in with the emailed password → the change-password page; nothing else opens until it is done.
-  - Partly checked by Claude, Dec 21: signing in with the temporary password opens nothing else until it is changed (the server refuses other pages).
+- [x] First sign-in with the emailed password → the change-password page; nothing else opens until it is done. _(Claude, Dec 22)_
+  - Dec 22: the page shows "Set your password", also when another address is typed, and the server refuses other calls (403) until it is done.
 - [x] Set a new password → the dashboard opens; the temporary password no longer works. _(Claude, Dec 21)_
 
 ### STU-02 Link the account to a student record
-- [ ] On an account not linked yet: Document requirements → claim card → wrong date of birth → refused without saying which fact is wrong.
-  - Partly checked by Claude, Dec 21: a wrong date of birth is refused without saying which fact is wrong. The account email must also match the SIS. An unknown student number is told the number was not found.
+- [x] On an account not linked yet: Document requirements → claim card → wrong date of birth → refused without saying which fact is wrong. _(Claude, Dec 22)_
+  - Dec 22: a wrong date and a wrong email get the same message; nothing is linked.
 - [x] Right number and date of birth → linked. _(Claude, Dec 21)_
 - [x] Try to link a record already linked to another account → refused. _(Claude, Dec 21)_
 
 ### STU-03 View and correct own SIS
-- [ ] My SIS before confirmation: correct the mobile number and the address → saved.
+- [x] My SIS before confirmation: correct the mobile number and the address → saved. _(Claude, Dec 22)_
 - [x] Program, student type and email cannot be changed by the student. _(Claude, Dec 21)_
-- [ ] After the Registrar confirms: the student can still correct the same fields (FR-SIS-13). Only a rejected SIS is locked.
-  - Partly checked by Claude, Dec 21: a confirmed student's change was saved; a rejected SIS was not tried.
+- [x] After the Registrar confirms: the student can still correct the same fields (FR-SIS-13). Only a rejected SIS is locked. _(Claude, Dec 22)_
 
 ### STU-04 Track document requirements
 - [x] The list shows only the papers for the student's program and type, each with its status. _(Claude, Dec 21)_
-- [ ] Papers needed for clearing to enlist are marked.
+- [x] Papers needed for clearing to enlist are marked. _(Claude, Dec 22)_
 - [x] ITP students are not asked for the health papers. _(Claude, Dec 21)_
 
 ### STU-05 Follow the enrollment journey
-- [ ] The dashboard steps match where the student is, and the current step says what is still needed.
-- [ ] A transferee has the extra step "Get your credits evaluated"; a new student does not.
+- [x] The dashboard steps match where the student is, and the current step says what is still needed. _(Claude, Dec 22)_
+- [x] A transferee has the extra step "Get your credits evaluated"; a new student does not. _(Claude, Dec 22)_
 
 ### STU-06 My subjects
-- [ ] My subjects shows the whole curriculum with what is passed, credited and still to take.
-- [ ] Download the prospectus PDF → it opens and matches.
-  - Partly checked by Claude, Dec 21: the PDF downloads; its contents were not compared.
+- [x] My subjects shows this term's subjects: the curriculum, year and term, with back subjects and repeats, without what is passed or credited (STU-06). _(Claude, Dec 22)_
+  - Fixed by Claude, Dec 22: the page had only the two PDF buttons; it now lists this term's subjects with their status.
+- [x] Download the prospectus PDF → it opens and matches. _(Claude, Dec 22)_
+  - Dec 22: it holds the student's year of the curriculum, with units, lecture/lab hours and prerequisites.
 
 ---
 
@@ -188,7 +193,8 @@ Keep the passwords out of this file.
 
 ### ADM-01 Requirements catalog
 - [x] Manage requirements: add a requirement for one program and new students only → only those checklists get it. _(Claude, Dec 21)_
-- [ ] Rename, reorder, mark "required for pre-authorization", allow a certificate of grades.
+- [x] Rename, reorder, mark "required for pre-authorization", allow a certificate of grades. _(Claude, Dec 22)_
+  - Fixed by Claude, Dec 22: there was no way to reorder; ↑ and ↓ buttons now move a requirement one place, and the move is audited.
 - [x] Archive one → it leaves new checklists; old checklists keep their history. _(Claude, Dec 21)_
 - [ ] Import a checklist from .xlsx or .csv → students are matched by Student ID first, then by name; unmatched rows are listed.
   - Partly checked by Claude, Dec 21: matched by registration number; an unknown name is listed and left out; a paper is not lowered unless "allow lowering" is chosen; only the chosen rows are saved. Matching by Student ID or by name alone was not tried.
@@ -197,17 +203,20 @@ Keep the passwords out of this file.
 ### ADM-02 Record document submissions
 - [x] Open a student and set papers to original / photocopy / certificate of grades → saved, and the student sees it. _(Claude, Dec 21)_
 - [x] Choose a status the requirement does not accept → refused. _(Claude, Dec 21)_
-- [ ] **Mark all received** on a student with missing papers → one confirmation, then every missing paper is recorded at once.
-  - Partly checked by Claude, Dec 21: every missing paper is recorded in one action; the confirmation on the page was not seen.
-- [ ] Papers that do not apply to the student are not changed by Mark all received.
-- [ ] The dashboard completion rate goes up.
+- [x] **Mark all received** on a student with missing papers → one confirmation, then every missing paper is recorded at once. _(Claude, Dec 22)_
+  - Dec 22: the dialog names the student and the papers; all six papers were then recorded.
+- [x] Papers that do not apply to the student are not changed by Mark all received. _(Claude, Dec 22)_
+  - Dec 22: a transferee-only paper (Honorable Dismissal) on a new student, and the health papers ITP does not ask for, stayed Not submitted; the rest were recorded.
+- [x] The dashboard completion rate goes up. _(Claude, Dec 22)_
 
 ### ADM-03 Document reminders
-- [ ] Remind one student → an email naming only the papers that student is missing.
+- [x] Remind one student → an email naming only the papers that student is missing. _(Claude, Dec 22)_
+  - Dec 22: one email to that student, naming only Form 138 and Form 137, the papers that apply and are missing.
 - [x] Remind every incomplete student → one email each, in the outbox. _(Claude, Dec 21)_
 
 ### ADM-04 Official student number
-- [ ] Assign a number to one student → shown on their record card.
+- [x] Assign a number to one student → shown on their record card. _(Claude, Dec 22)_
+  - Fixed by Claude, Dec 22: the number was saved but no student page showed it; it now shows as Student ID on Document requirements, My subjects and the dashboard.
 - [x] Assign a number already used by another student → refused. _(Claude, Dec 21)_
 - [x] **Import from Excel**: preview first → nothing changes until you confirm. _(Claude, Dec 21)_
 - [x] Confirm the import → new numbers saved; a student who already has a different number is left as is and listed. _(Claude, Dec 21)_
@@ -215,11 +224,10 @@ Keep the passwords out of this file.
 
 ### ADM-05 Validate a term activation
 - [x] Open Term activations → student C's request with the year level they will enter. _(Claude, Dec 21)_
-- [ ] Approve it → the student is active for the term and gets an email; the year level is updated.
-  - Partly checked by Claude, Dec 21: approved, with the year level updated. (No mail server on the copy, so the email itself was not seen.)
+- [x] Approve it → the student is active for the term and gets an email; the year level is updated. _(Claude, Dec 22)_
+  - Dec 22: Validated, year level 2. This approval sends its email at once, not through the outbox.
 - [x] Approve another with a changed year level → saved, and the change is in the audit trail. _(Claude, Dec 21)_
-- [ ] Reject one with a reason → the student is told.
-  - Partly checked by Claude, Dec 21: rejected with the reason kept. (No mail server on the copy, so the email itself was not seen.)
+- [x] Reject one with a reason → the student is told. _(Claude, Dec 22)_
 - [x] Reject a term activation, then press Cancel in the reason box → not rejected. _(Claude, Dec 21)_
 - [x] **Select several → Approve**: the ones whose declared year level differs are left for you, one by one, with the reason. _(Claude, Dec 21)_
 
@@ -228,27 +236,29 @@ Keep the passwords out of this file.
 - [x] Clear a Ready student → their Subject enlistment opens. _(Claude, Dec 21)_
 - [x] Try a Blocked one → refused, naming the missing paper or the unconfirmed SIS. _(Claude, Dec 21)_
 - [x] **Select all on this page → clear** → only Ready students are cleared; the rest are named with the reason. _(Claude, Dec 21)_
-- [ ] Revoke a clearance → the student cannot enlist again; the audit trail has it.
-  - Partly checked by Claude, Dec 21: the student cannot enlist after the revoke; the audit entry was not looked for.
+- [x] Revoke a clearance → the student cannot enlist again; the audit trail has it. _(Claude, Dec 22)_
+  - Fixed by Claude, Dec 22: Revoke acted at once; it now asks first. After revoking, a request is refused (403 "not yet cleared") and the audit trail has it.
 - [x] With **Clear students for enlistment automatically** on (System parameters): a student is cleared as soon as the SIS is confirmed and the required papers are recorded. _(Claude, Dec 21)_
 - [x] A student whose clearance was revoked is **not** cleared again automatically. _(Claude, Dec 21)_
 - [x] With the switch off: nobody is cleared without a person. _(Claude, Dec 21)_
 
 ### ADM-07 / ADM-08
 - [ ] Transferee evaluation: see REG-04.
-- [ ] Curriculum prospectus: download one program and year → a PDF with the right subjects.
+- [x] Curriculum prospectus: download one program and year → a PDF with the right subjects. _(Claude, Dec 22)_
 
 ---
 
 ## 5. Registrar
 
 ### REG-01 Confirm SIS registrations
-- [ ] Registration (SIS) shows this term's queue; a search finds older terms too.
-  - Partly checked by Claude, Dec 21: the search finds a record; older terms were not tried.
-- [ ] Open a registration, correct the program, student type and email → saved; the checklist follows the new program.
-  - FAIL (Claude, Dec 21): the program and student type cannot be changed by anyone after the SIS is sent. The page shows them read-only and the server ignores them. The email can be changed.
-- [ ] Confirm → the student gets an email.
-  - Partly checked by Claude, Dec 21: confirming works; no mail server, so the email was not seen.
+- [x] Registration (SIS) shows this term's queue; a search finds older terms too. _(Claude, Dec 22)_
+  - Dec 22. A returning student activated for this term keeps last term's SIS, so they are found only by search.
+- [x] Open a registration, correct the program, student type and email → saved; the checklist follows the new program. _(Claude, Dec 22)_
+  - Dec 22: ITP Freshman → HRS Transferee with a new email; the checklist gained Honorable Dismissal and the transcript.
+  - FAIL (Claude, Dec 21): the program and student type could not be changed by anyone after the SIS was sent.
+  - Fixed by Claude, Dec 22 (problem 2), following use case REG-01: the Registrar's **Edit details** now has Program and Student type. The checklist gains the papers the new program or type asks for. A program change is refused while the student has classes requested or enlisted. A completed credit evaluation must be reopened first, and an unfinished one is cleared. Checked by server tests; try it on the page.
+- [x] Confirm → the student gets an email. _(Claude, Dec 22)_
+  - Fixed by Claude, Dec 22: Confirm sent no email; it now sends "SIS Registration Confirmed".
 - [x] Reject student D's duplicate (one click, no reason is asked) → hidden from the queue; "View rejected" shows it, and Restore sends it back for review. _(Claude, Dec 21)_
 - [x] **Select several → Confirm**: records with the same name and birth date as another are skipped and named. _(Claude, Dec 21)_
 
@@ -259,36 +269,36 @@ Keep the passwords out of this file.
 
 ### REG-04 Evaluate a transferee (student B)
 - [x] Open the transferee → the curriculum in terms, every subject undecided. _(Claude, Dec 21)_
-- [ ] Mark some Credited (with the old school's subject and grade) and some To take; **Credit all** and **All to take** work on a block.
-  - Partly checked by Claude, Dec 21: credited with the old subject and grade, and To take, are saved; the Credit all and All to take buttons were not tried.
+- [x] Mark some Credited (with the old school's subject and grade) and some To take; **Credit all** and **All to take** work on a block. _(Claude, Dec 22)_
 - [x] Save → "In progress"; leave and come back → decisions kept. _(Claude, Dec 21)_
 - [x] Complete with a subject undecided → refused, naming it. _(Claude, Dec 21)_
 - [x] Complete → a year level is suggested from the credited units; change it → saved. _(Claude, Dec 21)_
-- [ ] The student is notified and can now enlist. Download the evaluation PDF.
-  - Partly checked by Claude, Dec 21: the student gets a bell notice and can enlist again. SEN-GEN has no evaluation PDF to download; this line asks for something that does not exist.
+- [x] The student is notified and can now enlist. Download the evaluation PDF. _(Claude, Dec 22)_
+  - Dec 22: the PDF lists the credited subjects, the remaining load (47 units) and the year level (2nd year).
 - [x] Reopen → the student cannot enlist until it is completed again. _(Claude, Dec 21)_
 
 ### REG-05 Publish the schedule
 - [x] Before the Academic Head finalizes: publishing is refused. _(Claude, Dec 21)_
 - [x] After: the preview shows the classes, faculty and students to be told; confirm → published, emails in the outbox. _(Claude, Dec 21)_
 - [ ] View the schedule by class, by week and by day, and print each.
+  - Partly checked by Claude, Dec 22: the three views open with the classes (51 by class); printing was not tried.
 
 ### REG-06 Decide seat requests
-- [ ] Enlistment approvals shows this term's requests; filter and sort by student, subject and seats left.
-- [ ] Approve one → the student's schedule shows the class; the seat count goes up by one.
-  - Partly checked by Claude, Dec 21: approved; a section's count is right after approval (2 of 2).
-- [ ] Reject one with a reason, and one without (the reason is optional) → the student is told by email and bell, with the reason when one was given.
-  - Partly checked by Claude, Dec 21: a rejection with no reason is accepted; the student's email and bell were not checked.
+- [x] Enlistment approvals shows this term's requests; filter and sort by student, subject and seats left. _(Claude, Dec 22)_
+  - Dec 22: sorting by student and by seats left works both ways (seats sort by seats left).
+- [x] Approve one → the student's schedule shows the class; the seat count goes up by one. _(Claude, Dec 22)_
+- [x] Reject one with a reason, and one without (the reason is optional) → the student is told by email and bell, with the reason when one was given. _(Claude, Dec 22)_
+  - Dec 22: "Slot Request Update" emails and "Seat request declined" bell notices, with the reason only when one was given.
 - [x] Reject a seat request, then press Back in the reason box → not rejected. _(Claude, Dec 21)_
-- [ ] Approve a student's whole load, a selection, and the whole queue → each request is checked; full sections and overlaps are skipped with the reason.
-  - Partly checked by Claude, Dec 21: a selection across two students: the one that no longer fit was skipped as full, the rest approved; the whole queue was not tried.
+- [x] Approve a student's whole load, a selection, and the whole queue → each request is checked; full sections and overlaps are skipped with the reason. _(Claude, Dec 22)_
+  - Dec 22: a selection of 3 → 1 approved; "ITP-1A-GEDC1001 is full (1 seats)" and "would give the student overlapping classes" listed as skipped.
 - [x] Two staff approve the last seat at the same time → only one gets it. _(Claude, Dec 21)_
 
 ### REG-07 Raise a section's seat cap
 - [x] Raise a full section's cap with a reason → the waiting request can be approved. _(Claude, Dec 21)_
 - [x] Below the seats already taken → refused. _(Claude, Dec 21)_
-- [ ] Above 40, or above the smallest room it meets in → refused for the Academic Head; the Registrar can go past with a reason and it is marked *Override*.
-  - Partly checked by Claude, Dec 21: the Academic Head is refused past 40, and the Registrar is saved with a reason; the room limit and the *Override* mark were not checked.
+- [x] Above 40, or above the smallest room it meets in → refused for the Academic Head; the Registrar can go past with a reason and it is marked *Override*. _(Claude, Dec 22)_
+  - Dec 22: the Academic Head is refused past 40; the Registrar is warned, gives a reason, and the section shows *Override*.
 
 ### REG-08 Release a seat
 - [x] Drop a student's approved seat with a reason → seat returned; the student is told. _(Claude, Dec 21)_
@@ -298,26 +308,29 @@ Keep the passwords out of this file.
 
 ### REG-11 Enrollment status and COR
 - [x] Each student shows Enrolled, Partly enlisted or Not enlisted. _(Claude, Dec 21)_
-- [ ] Download a student's COR → their subjects, sections, schedule and status for this term.
-  - Partly checked by Claude, Dec 21: the PDF downloads for the Registrar and the student, and another student is refused; its contents were not read.
+- [x] Download a student's COR → their subjects, sections, schedule and status for this term. _(Claude, Dec 22)_
 
 ### REG-12 Reports
 - [x] Open each report for the active term: registrations, enlistment, document completion, room use, faculty load. _(Claude, Dec 21)_
 - [x] Export each to .xlsx, and the whole semester bundle → the files open. _(Claude, Dec 21)_
-- [ ] A report open on one computer updates when a seat is approved on another.
+- [x] A report open on one computer updates when a seat is approved on another. _(Claude, Dec 22)_
+  - Dec 22: Enlistment results open as the Registrar; a seat approved elsewhere changed ITP-1A-NSTP1007 from 1 to 2 seats (2.5% → 5%) without a reload.
 
 ### REG-13 Academic records
 - [x] Open student C's sheet → their curriculum; mark subjects Passed / Failed / Dropped and save. _(Claude, Dec 21)_
-- [ ] The Academic Head can open a sheet but not save it (FR-ENL-15: the Registrar maintains the records).
-  - FAIL (Claude, Dec 21): the Academic Head can save a sheet. Waiting for your decision whether that is wanted.
+- [x] The Academic Head can open a sheet but not save it (FR-ENL-15: the Registrar maintains the records). _(Claude, Dec 22)_
+  - Dec 22: the sheet opens with "The Registrar keeps these records"; a save is refused (403).
+  - FAIL (Claude, Dec 21): the Academic Head could save a sheet.
+  - Fixed by Claude, Dec 22 (problem 3), following use cases REG-13 and AH-14 (the Academic Head can view): the Academic Head's sheet is read-only, with no import or close-term card, and the server refuses their saves, imports and term closing. Checked by server tests; try it on the page.
 - [x] Import results from .xlsx → added and updated rows are reported; a bad row does not stop the good ones. _(Claude, Dec 21)_
-- [ ] Import a row for a subject code used by several programs (NSTP, GEDC) → it goes to the student's own subject.
-- [ ] Import the same file again with one verdict changed → that row is updated, not duplicated.
-  - Partly checked by Claude, Dec 21: importing again updates the same rows instead of adding new ones; a changed verdict was not tried.
+- [x] Import a row for a subject code used by several programs (NSTP, GEDC) → it goes to the student's own subject. _(Claude, Dec 22)_
+  - Dec 22: NSTP1007 went to the ITP student's own subject.
+- [x] Import the same file again with one verdict changed → that row is updated, not duplicated. _(Claude, Dec 22)_
+  - Dec 22: the row is reported Updated, still one row.
 
 ### Close the term (FR-ENL-23)
-- [ ] With **Let the Registrar close a term** off → the card is not shown, and the server refuses.
-  - Partly checked by Claude, Dec 21: the server refuses; the card was not looked at.
+- [x] With **Let the Registrar close a term** off → the card is not shown, and the server refuses. _(Claude, Dec 22)_
+  - Dec 22: the card is hidden; the server answers 409 "Closing a term is turned off".
 - [x] Turn it on, open the card while the term is still enlisting → refused: "Move the term to Enrollment closed first." _(Claude, Dec 21)_
 - [x] Set the stage to Enrollment closed → the preview counts what will be recorded as Passed, what is already on file, and OJT left out. _(Claude, Dec 21)_
 - [x] Record → every approved subject with no result is Passed. Results already on file are unchanged. _(Claude, Dec 21)_
@@ -328,6 +341,23 @@ Keep the passwords out of this file.
 ### REG-14 Term-activation window
 - [x] Close the window → GST-02 refuses; pending requests can still be approved. _(Claude, Dec 21)_
 - [x] Open it → GST-02 works again. Both are in the audit trail. _(Claude, Dec 21)_
+
+### REG-15 Shift a student to another course (FR-SIS-22)
+Use a confirmed student with results on file, for example student A after REG-13.
+- [x] Edit details → change their Program → refused: "has results on file … Use Shift course instead". _(Claude, Dec 22)_
+  - Dec 22: by a server test; the message points to Shift course.
+- [x] **Shift course** → pick the new course and the term → the preview lists the subjects that carry over (same subject or same code, such as GE and NSTP), with where each came from. _(Claude, Dec 22)_
+  - Dec 22: the preview lists GEDC1001 and NSTP1007 as carried over, with where they came from, and not STIC1001.
+- [x] A student with a class requested or enlisted this term → the preview says to cancel or drop it first, and Shift course stays disabled. _(Claude, Dec 22)_
+- [x] Shift with a reason → the record shows the new program and "Shifted from …"; the checklist gains the papers of the new course. _(Claude, Dec 22)_
+  - Dec 22: the drawer shows "SHIFTED FROM ITP"; the new papers are checked by a server test.
+- [x] Evaluate transferee lists the student as "Shiftee from …"; the carried-over subjects are already Credited; decide the rest and complete → the year level follows. _(Claude, Dec 22)_
+  - Fixed by Claude, Dec 22: saving the sheet failed (server error) the first time the Registrar added the other subjects; it saves now. Completed: 6 units credited, the rest carried as the load.
+- [x] Before it is completed, the student cannot enlist and is told why; their dashboard shows "Get your credits evaluated". After it, they are labeled irregular and enlist in the new course's subjects. _(Claude, Dec 22)_
+  - Dec 22: before, the request is refused with "The Registrar has not finished deciding which of your ITP subjects count in HRS" and the dashboard says "Get your credits evaluated"; after, "Irregular student" with the HRS subjects.
+- [x] The student and the offices got a bell notice; the audit trail has the shift with the reason; their old results are still on Academic records. _(Claude, Dec 22)_
+  - Dec 22: "You are now in HRS" for the student and "A student shifted course" for the offices; the audit entry has the reason; the ITP results are still on file.
+- [x] The Admission Officer does not see Shift course. _(Claude, Dec 22)_
 
 ---
 
@@ -341,15 +371,17 @@ Keep the passwords out of this file.
 
 ### AH-02 Class sections
 - [ ] Create ITP 1-A and 1-B for the active term → they appear in Faculty load and on the board.
-  - Partly checked by Claude, Dec 21: a block is created, a second with the same name is refused, and an unused one can be deleted. It was made without choosing a curriculum, and no subjects for it showed in Faculty load; why was not looked into. Try it on the page, choosing the curriculum.
+  - Partly checked by Claude, Dec 22: created on the page with the curriculum chosen; Faculty load offers them (20 subject × block pairs) and the board lists them. Dec 21: a second with the same name is refused; an unused one can be deleted.
 
 ### AH-03 Faculty load
-- [ ] Assign load: tick subject × block pairs; the footer shows units against the ceiling.
-  - Partly checked by Claude, Dec 21: the server refuses a load over the ceiling and a pair held by another teacher; the footer on the page was not seen.
-- [ ] Go over the ceiling → Save is disabled.
-- [ ] A pair held by another teacher shows who holds it.
-- [ ] **Copy last year's load** → a preview of what will be added, what is already assigned and what cannot be copied (with the reason); Copy → added, and no class has two teachers.
-  - Partly checked by Claude, Dec 21: the preview answers (nothing to copy on the test data); copying was not tried.
+- [x] Assign load: tick subject × block pairs; the footer shows units against the ceiling. _(Claude, Dec 22)_
+  - Dec 22: "11 / 40 units".
+- [x] Go over the ceiling → Save is disabled. _(Claude, Dec 22)_
+  - Dec 22: "14 / 12" with the over-ceiling message.
+- [x] A pair held by another teacher shows who holds it. _(Claude, Dec 22)_
+  - Dec 22: "Faculty Member 2 · BSCS 1-A", not clickable.
+- [x] **Copy last year's load** → a preview of what will be added, what is already assigned and what cannot be copied (with the reason); Copy → added, and no class has two teachers. _(Claude, Dec 22)_
+  - Dec 22: the preview showed what will be added and what is already assigned; Copy added 3; no class got two teachers.
 
 ### AH-04 Time preferences
 - [ ] Set a teacher's preferred times → the generated schedule follows them where it can.
@@ -364,8 +396,9 @@ Keep the passwords out of this file.
 ### AH-06 Adjust the schedule by hand
 - [ ] On the board, drag a subject from the pool, move and resize a class, pick a room.
   - Partly checked by Claude, Dec 21: moving a class onto a room already in use, or to a Sunday, is refused with the reason; dragging on the page was not tried.
-- [ ] Move a class onto a room or teacher already in use → refused with the reason.
-- [ ] The hours tracker shows plotted against required hours.
+- [x] Move a class onto a room or teacher already in use → refused with the reason. _(Claude, Dec 22)_
+  - Dec 22: on the board, dragging a class onto a booked time is refused with "AVR is already booked Monday 08:00–11:00 (ITP 1-A · CITE1001)".
+- [x] The hours tracker shows plotted against required hours. _(Claude, Dec 22)_
 
 ### AH-07 Finalize or reopen
 - [x] Finalize → the board and generator are locked; Reopen → editable again. _(Claude, Dec 21)_
@@ -375,13 +408,14 @@ Keep the passwords out of this file.
 - [x] Set an earlier stage to correct a mistake → allowed and audited. _(Claude, Dec 21)_
 
 ### AH-09 Amend a published class
-- [ ] Move a published class → a warning first; then the teacher and every student with a seat are told "moved from … to …".
-  - Partly checked by Claude, Dec 21: the moved class is marked amended, and the students' bell says "moved from … to …"; 5 emails were queued. The warning on the page was not seen.
+- [x] Move a published class → a warning first; then the teacher and every student with a seat are told "moved from … to …". _(Claude, Dec 22)_
+  - Dec 22: dragging a published class first asks "This class is already published … Moving it now sends them all a schedule-change notice". The notices were checked on Dec 21.
 - [x] The class is marked amended on My schedule and on the COR. _(Claude, Dec 21)_
 
 ### AH-10 Load and transparency
 - [ ] Dashboard load bars show Balanced / Above / Below average / Overloaded / Unassigned correctly.
-- [ ] The transparency panel says which rules and preferences placed a class.
+  - Partly checked by Claude, Dec 22: the bars show Balanced and Above; this data has no Below average, Overloaded or Unassigned teacher.
+- [x] The transparency panel says which rules and preferences placed a class. _(Claude, Dec 22)_
 
 ### AH-12 Faculty loading and room reports
 - [x] Search a teacher; download the Confirmation of Faculty Loading, the consolidated loading, block grids, room use and the bulk ZIP. _(Claude, Dec 21)_
@@ -397,32 +431,34 @@ Set the stage to **Subject enlistment** and turn the enlistment switch on. Stude
 evaluated; student C has a failed subject on record.
 
 ### Recommended subjects (FR-ENL-24)
-- [ ] Student A opens Subject enlistment → "Your recommended subjects" with their program, year and term.
-- [ ] Each subject says why it is there, for example "1st year, First Semester of your curriculum".
-- [ ] Each subject has one class with its day, time and room, and no two recommended classes overlap.
-- [ ] "See your whole curriculum" opens My subjects.
-- [ ] Choose another **Preferred block** → the classes change to that block where they fit.
-- [ ] A subject with no published class says "No class yet"; a full one says "Full"; an overlapping one names the subject it clashes with.
-- [ ] Student C: the failed subject is listed as "Take again"; a subject that needs it says "Pass … first" and has no button.
-- [ ] A subject from an earlier term with no result on record is named under "No result on your record".
-- [ ] Before the student is cleared: the list shows, but the buttons are disabled and the reasons are listed above.
+- [x] Student A opens Subject enlistment → "Your recommended subjects" with their program, year and term. _(Claude, Dec 22)_
+- [x] Each subject says why it is there, for example "1st year, First Semester of your curriculum". _(Claude, Dec 22)_
+- [x] Each subject has one class with its day, time and room, and no two recommended classes overlap. _(Claude, Dec 22)_
+- [x] "See your whole curriculum" opens My subjects. _(Claude, Dec 22)_
+- [x] Choose another **Preferred block** → the classes change to that block where they fit. _(Claude, Dec 22)_
+- [x] A subject with no published class says "No class yet"; a full one says "Full"; an overlapping one names the subject it clashes with. _(Claude, Dec 22)_
+- [x] Student C: the failed subject is listed as "Take again"; a subject that needs it says "Pass … first" and has no button. _(Claude, Dec 22)_
+- [x] A subject from an earlier term with no result on record is named under "No result on your record". _(Claude, Dec 22)_
+- [x] Before the student is cleared: the list shows, but the buttons are disabled and the reasons are listed above. _(Claude, Dec 22)_
 
 ### Regular or irregular (FR-ENL-25)
-- [ ] Student A is labeled **Regular student**.
-- [ ] Student B (transferee) is labeled **Irregular student** with the credited subjects and units.
+- [x] Student A is labeled **Regular student**. _(Claude, Dec 22)_
+- [x] Student B (transferee) is labeled **Irregular student** with the credited subjects and units. _(Claude, Dec 22)_
 - [x] Student B before the evaluation is completed → no list, only "Your list appears here once the Registrar finishes the evaluation." _(Claude, Dec 21)_
-- [ ] Student B after → subjects not credited from an earlier year are marked "From year 1", and classes can come from different blocks and years without overlapping.
-  - Partly checked by Claude, Dec 21: the transferee is labeled irregular, with the credited subjects counted; the "From year 1" marks were not looked at.
+- [x] Student B after → subjects not credited from an earlier year are marked "From year 1", and classes can come from different blocks and years without overlapping. _(Claude, Dec 22)_
 
 ### Enroll in all
 - [x] **Enroll in all N subjects** → one message with the result for every subject; the list now shows Awaiting approval (or Enrolled). _(Claude, Dec 21)_
-- [ ] If a class filled up in the meantime → that subject is listed as not requested, with the reason; the rest go through.
-- [ ] Only one approval email arrives for all the subjects together.
-- [ ] After approval, "See your schedule" opens My schedule with every class.
+- [x] If a class filled up in the meantime → that subject is listed as not requested, with the reason; the rest go through. _(Claude, Dec 22)_
+- [x] Only one approval email arrives for all the subjects together. _(Claude, Dec 22)_
+  - Fixed by Claude, Dec 22: the Registrar's "Approve all" sent one email per subject (4 for 4); it now sends one ("5 Slots Approved").
+- [x] After approval, "See your schedule" opens My schedule with every class. _(Claude, Dec 22)_
+  - Dec 22: with automatic approval, "Enroll in all 5 subjects" said "5 approved" with the link, and My schedule showed all five.
 
 ### STU-07 / STU-08 Browse and reserve one seat
 - [x] **Reserve seat** on one recommended subject → only that one is requested. _(Claude, Dec 21)_
-- [ ] The section cards below show live seats left; "Show every section" shows the wider list, which cannot be requested.
+- [x] The section cards below show live seats left; "Show every section" shows the wider list, which cannot be requested. _(Claude, Dec 22)_
+  - Fixed by Claude, Dec 22: "Show every section" offered Request seat on 33 cards outside the student's subjects, and on other sections of subjects they already held; those now say "Not one of your subjects" or "Your seat is in …".
 - [x] Request a section that overlaps one you hold → refused, naming the class and time. _(Claude, Dec 21)_
 - [x] Request a second section of a subject you already requested → refused. _(Claude, Dec 21)_
 - [x] Request a subject over the unit ceiling (System parameters) → refused, naming the ceiling. _(Claude, Dec 21)_
@@ -441,7 +477,7 @@ evaluated; student C has a failed subject on record.
 
 ### STU-09 / STU-10 Cancel and drop
 - [x] Cancel a pending request → Cancelled. _(Claude, Dec 21)_
-- [ ] Drop an approved class → it asks first; the seat goes back; the class leaves My schedule.
+- [x] Drop an approved class → it asks first; the seat goes back; the class leaves My schedule. _(Claude, Dec 22)_
 - [x] Drop a co-requisite while keeping the subject that needs it → refused, naming that subject. _(Claude, Dec 21)_
 - [x] After enlistment closes, Drop is refused and points to the Registrar. _(Claude, Dec 21)_
 
@@ -455,42 +491,43 @@ evaluated; student C has a failed subject on record.
 
 ## 8. Faculty Member
 
-- [ ] FAC-01: My schedule shows the week with block, room, time and seats taken; "Preview · not yet published" before publishing.
-  - Partly checked by Claude, Dec 21: the faculty member's week shows their classes with block, room, time and seats; the preview mark before publishing was not seen.
-- [ ] FAC-02: notified when the load changes, the schedule is published, and a class is moved.
-- [ ] FAC-03: the dashboard shows this week's classes.
+- [x] FAC-01: My schedule shows the week with block, room, time and seats taken; "Preview · not yet published" before publishing. _(Claude, Dec 22)_
+  - Dec 22: the hover box shows the seats ("0 / 40"); with the classes not published the page says "Preview · not yet published".
+- [x] FAC-02: notified when the load changes, the schedule is published, and a class is moved. _(Claude, Dec 22)_
+  - Dec 22: a teacher's notices include "Your teaching load was updated", "Your teaching schedule is published" and "Schedule change: GE201".
+- [x] FAC-03: the dashboard shows this week's classes. _(Claude, Dec 22)_
 
 ---
 
 ## 9. School Admin
 
-- [ ] SA-01 School years: create, edit, set active; delete one in use → refused.
-  - Partly checked by Claude, Dec 21: deleting the year in use is refused; create, edit and set active were not tried.
+- [x] SA-01 School years: create, edit, set active; delete one in use → refused. _(Claude, Dec 22)_
+  - Dec 22: setting another year active makes it the only active one (then set back).
 - [x] SA-02 Semesters: at most one First and one Second per year; delete one in use → refused. _(Claude, Dec 21)_
-- [ ] SA-03 Buildings and rooms: add with capacity and kind; delete one in use → refused.
-  - Partly checked by Claude, Dec 21: deleting a room in use and a building with rooms are refused; adding was not tried.
+- [x] SA-03 Buildings and rooms: add with capacity and kind; delete one in use → refused. _(Claude, Dec 22)_
+  - Dec 21: deleting a room in use is refused. Dec 22: a room added on the page keeps its capacity and type.
 - [x] SA-04 / SA-05: System parameters and User management are **not** in the School Admin's sidebar, and the server refuses them. Both are the Super Admin's (part 10). _(Claude, Dec 21)_
-- [ ] SA-06 Audit trail: filter by action, user and date; entries for sign-ins, checklists, seats, schedules, overrides, publishing and users are there; nothing can be edited or deleted.
-  - Partly checked by Claude, Dec 21: an entry cannot be deleted (there is no way to), and filtering by action works; the rest was not tried.
-- [ ] SA-07 Email outbox: queued, sent and failed mail listed; Retry resends a failed one.
-  - Partly checked by Claude, Dec 21: failed mail is listed with the reason, and Retry puts it back in the queue; sent mail was not seen (no mail server).
+- [x] SA-06 Audit trail: filter by action, user and date; entries for sign-ins, checklists, seats, schedules, overrides, publishing and users are there; nothing can be edited or deleted. _(Claude, Dec 22)_
+  - Dec 22: entries of every listed kind can be filtered; there is nothing to edit or delete, and the server refuses both (405).
+- [x] SA-07 Email outbox: queued, sent and failed mail listed; Retry resends a failed one. _(Claude, Dec 22)_
+  - Dec 22: the All / Queued / Sent / Failed filters, the failed banner, and Retry.
 - [x] SA-08 Roll over: create and activate the next semester → the old one is deactivated; every queue follows the new term; settings unchanged. _(Claude, Dec 21)_
-- [ ] SA-09 Archive an old term → its schedule is read-only; archiving the active term → refused. Export the semester and settings bundles.
-  - Partly checked by Claude, Dec 21: an old term can be archived and its schedule is then read-only; archiving the active term is refused. The two bundles were not exported this round.
+- [x] SA-09 Archive an old term → its schedule is read-only; archiving the active term → refused. Export the semester and settings bundles. _(Claude, Dec 22)_
+  - Dec 21: archiving. Dec 22: both bundles download as Excel workbooks.
 - [x] Role access: clear a page for a role → that role loses the page and the server refuses it; tick it again → back. _(Claude, Dec 21)_
 - [x] Bug reports & feedback: a report sent with **Report a problem** appears here. _(Claude, Dec 21)_
 
 ## 10. Super Admin
 
-- [ ] SUP-01 Survey recipients: pick users by role, send → each gets a single-use link.
-  - Partly checked by Claude, Dec 21: one person invited by name gets a link that works once; inviting by role was not tried.
-- [ ] SUP-02 Rating survey: response rate, mean per ISO 25010 characteristic with its meaning, and comments.
-  - Partly checked by Claude, Dec 21: one answer is counted in the response rate; the means and their meaning were not read.
+- [x] SUP-01 Survey recipients: pick users by role, send → each gets a single-use link. _(Claude, Dec 22)_
+  - Dec 22: 16 students chosen by role got 16 invitations, none to staff; each link works once.
+- [x] SUP-02 Rating survey: response rate, mean per ISO 25010 characteristic with its meaning, and comments. _(Claude, Dec 22)_
+  - Dec 22: response rate 6.2%, a mean and meaning (4, Agree) for each of the 8 characteristics, and the comment.
 - [x] SUP-03 Only the Super Admin can create or assign a School Admin. _(Claude, Dec 21)_
 
 ### User accounts (FR-AUTH-07, use cases AH-13 / SA-05)
-- [ ] Create, edit, reset the password, deactivate and reactivate an account of each role.
-  - Partly checked by Claude, Dec 21: a Registrar account: created, renamed and moved to Admission Officer, password reset, deactivated (an open session stops too) and reactivated. The other roles were not tried.
+- [x] Create, edit, reset the password, deactivate and reactivate an account of each role. _(Claude, Dec 22)_
+  - Dec 22: an account of each of 8 roles.
 - [x] A deactivated account cannot sign in. _(Claude, Dec 21)_
 - [x] You cannot deactivate yourself or the last School Admin. _(Claude, Dec 21)_
 - [x] An account with an email already in use → refused. _(Claude, Dec 21)_
@@ -498,9 +535,9 @@ evaluated; student C has a failed subject on record.
 
 ### System parameters (FR-PARAM, use case SA-04)
 - [ ] Change the seat cap, enlistment switch, unit ceiling, minimum enrollment, engine limits, weights, day start, lab factor and school name → saved and audited.
-  - Partly checked by Claude, Dec 21: the unit ceiling and the seat cap are saved and audited; the other values were not tried.
-- [ ] Lowering a value below existing records → the conflicts are listed, nothing is changed silently.
-  - Partly checked by Claude, Dec 21: lowering the seat cap to 1 is saved and says 24 sections are above it, and no section is changed. It is reported as a count, not a list.
+  - Partly checked by Claude, Dec 22: the seat cap, lab factor and school name kept after a reload and are audited; the others were checked on Dec 21.
+- [x] Lowering a value below existing records → the conflicts are listed, nothing is changed silently. _(Claude, Dec 22)_
+  - Dec 22: a cap of 3 lists "39 sections in current terms sit above this cap. They keep their seats".
 - [x] The three automatic switches (approve seats, clear students for enlistment, let the Registrar close a term) are **off** on a new installation. _(Claude, Dec 21)_
 
 ---
@@ -559,13 +596,23 @@ and late adds, AH-P1 dissolve a section, AH-P2 forecast demand.
 | # | Checklist item | What happened | Steps to repeat | Account | Severity (High / Medium / Low) | Fixed in version |
 |---|---|---|---|---|---|---|
 | 1 | ALL-08 Sign out | After signing out, Back showed the student's dashboard (name, student number, papers) | Sign in as a student, open two pages, sign out, press Back | Student A | High | Fixed by Claude on Dec 21, not yet in a version |
-| 2 | REG-01 Correct the program | Nobody can change a student's program or student type after the SIS is sent | Open a registration as the Registrar: Program is read-only | Registrar | Medium | Waiting for your decision |
-| 3 | REG-13 Academic records | The Academic Head can save a student's academic record; FR-ENL-15 says the Registrar maintains it | Sign in as the Academic Head, open Academic records, change a result, save | Academic Head | Low | Waiting for your decision |
+| 2 | REG-01 Correct the program | Nobody can change a student's program or student type after the SIS is sent | Open a registration as the Registrar: Program is read-only | Registrar | Medium | Fixed by Claude on Dec 22, not yet in a version |
+| 3 | REG-13 Academic records | The Academic Head can save a student's academic record; FR-ENL-15 says the Registrar maintains it | Sign in as the Academic Head, open Academic records, change a result, save | Academic Head | Low | Fixed by Claude on Dec 22, not yet in a version |
 | 4 | REG-04 Evaluation | A completed evaluation could still be changed by a request sent straight to the server, even setting subjects back to undecided, without reopening it | Send a save for a completed sheet | Registrar | Medium | Fixed by Claude on Dec 21, not yet in a version |
 | 5 | AH-09 / STU-13 | My schedule did not mark a class moved after publishing; only the COR did | Move a published class, open My schedule as a student with a seat | Student A | Low | Fixed by Claude on Dec 21, not yet in a version |
 | 6 | AH-06 / STU-13 | A class after 6 pm was not shown on the board or on My schedule; time slots run until 9 pm | Place or move a class to 18:00–21:00 | Academic Head, student | Medium | Fixed by Claude on Dec 21, not yet in a version |
 | 7 | ADM-01 | A second requirement with the same name as one in use was accepted; the checklist would show it twice and the import could not tell the columns apart | Add a requirement with the name of an existing one | Admission Officer | Low | Fixed by Claude on Dec 21, not yet in a version |
-| 8 | | | | | | |
+| 8 | Enroll in all / REG-06 | The Registrar's "Approve all" for one student sent one approval email per subject (4 emails for 4 subjects) | Student enrolls in all, Registrar approves their whole load, look at the outbox | Registrar, Student A | Low | Fixed by Claude on Dec 22, not yet in a version |
+| 9 | STU-07 | "Show every section" offered Request seat on sections the student cannot take (outside their subjects, or a second section of a subject they hold); the server then refused | Student: Subject enlistment → Show every section → Request seat on another program's class | Student A | Low | Fixed by Claude on Dec 22, not yet in a version |
+| 10 | ALL-05 Your work today | "transferees to evaluate" opened Evaluate transferee with every evaluation, completed ones too (5 rows for a count of 2) | Registrar dashboard → transferees to evaluate | Registrar | Low | Fixed by Claude on Dec 22, not yet in a version |
+| 11 | STU-06 My subjects | My subjects showed only two PDF buttons; the use case says it lists this term's subjects with back subjects and repeats | Student: open My subjects | Student C | Medium | Fixed by Claude on Dec 22, not yet in a version |
+| 12 | ADM-04 Student number | An assigned official student number did not show on any of the student's pages | Assign a number, then open the student's Document requirements | Admission Officer, Student A | Low | Fixed by Claude on Dec 22, not yet in a version |
+| 13 | ALL-01 / ALL-03 | When mail could not be sent, the page still said the sign-in code, the two-step code or the email-change link was emailed | Turn mail off, sign in with two-step on, or change email | Any | Medium | Fixed by Claude on Dec 22, not yet in a version |
+| 14 | REG-01 Confirm | Confirming a registration sent the student no email | Confirm one registration | Registrar | Medium | Fixed by Claude on Dec 22, not yet in a version |
+| 15 | ADM-06 Revoke | Revoke took a clearance away at once, without asking | Pre-authorization → Revoke | Admission Officer | Low | Fixed by Claude on Dec 22, not yet in a version |
+| 16 | ADM-01 Reorder | Requirements could not be reordered | Requirements → change the order | Admission Officer | Low | Fixed by Claude on Dec 22, not yet in a version |
+| 17 | REG-15 Shiftee evaluation | Saving a shiftee's evaluation sheet failed with a server error once the other subjects were decided | Shift a student, then decide the rest of their sheet and save | Registrar | High | Fixed by Claude on Dec 22, not yet in a version |
+| 18 | GST-01 / GST-02 | After submitting an SIS or a term activation, the page said the email (with the sign-in details) or the receipt was on its way, even when it could not be sent | Turn mail off and submit an SIS or request a term activation | Guest | Medium | Fixed by Claude on Dec 22, not yet in a version |
 
 ## Summary
 

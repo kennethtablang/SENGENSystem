@@ -100,7 +100,7 @@ SEN-GEN uses role-based access control. Every screen and every API endpoint chec
 | **Profile** | `/profile` | • Edit name.<br>• Change password.<br>• Change email (confirmed by a link to the new address).<br>• Turn two-factor authentication on (confirmed with an emailed code) or off (requires password).<br>• **Students:** view their student record card: official student number (or *Not yet assigned*), registration number, program, year level. |
 | **Forced first-login password change** | Automatic | A student whose account was created from the SIS must replace the temporary password before any other screen opens. |
 | **Report a problem / send feedback** | `/feedback`, user menu | Report a bug, suggest an improvement, or send other feedback. The page the user came from is filled in. A problem report also records its impact (minor, major or blocking). An optional screenshot (JPEG, PNG or WebP, up to 3 MB) can be attached.<br>• The user is thanked on screen, by a bell notice and by email, and gets a reference number such as `FB-36DB6B04`.<br>• **Your reports** lists the user's own reports with their status and any reply from the administrator.<br>• At most 10 reports per user per hour. |
-| **Settings** | `/settings` | Per-device preferences: theme (light / dark / system), density (comfortable / compact), collapsed sidebar, accent color, text size, behavior options (for example "Confirm heavy actions"), notification and schedule display preferences. |
+| **Settings** | `/settings` | Per-device preferences: theme (light / dark / system), density (comfortable / compact), collapsed sidebar, accent color, text size, typeface, line spacing, underlined links, rows per page for tables, behavior options (for example "Confirm heavy actions" and the Ctrl+K shortcut), notification options (including a chime and desktop alerts for new notices) and schedule display preferences. |
 | **Help & about** | `/help` | How enrollment works, who does what, FAQ, about the system. |
 | **Evaluation survey (signed in)** | `/survey` | Appears only while the user has an open survey invitation; answer it without the emailed link. |
 
@@ -140,8 +140,8 @@ SEN-GEN uses role-based access control. Every screen and every API endpoint chec
 - **Restore** a rejected registration to the queue (Registrar only): it goes back to *Submitted*, the student can edit again and is notified, and both the rejection and the restoration are audited.
 - Notifications of a student's own SIS changes open the changed record directly.
 - See and override the student's **year level** (audited).
-- View the student's document checklist inside the record drawer.
-- Download a confirmed student's **Certificate of Registration (COR)** PDF from the record drawer.
+- View the student's document checklist in the record dialog.
+- Download a confirmed student's **Certificate of Registration (COR)** PDF from the record dialog.
 
 ### 5.4 My SIS (student self-service)
 
@@ -730,9 +730,11 @@ Each notice can be marked as read, or all at once. The bell shows the unread cou
 
 **Description.** Preferences stored on the current device only:
 
-- **Appearance:** light / dark / system theme, comfortable or compact density, collapsed sidebar, accent color, text size.
-- **Behavior:** for example "Confirm heavy actions".
-- **Notifications and schedule:** display options.
+- **Appearance:** light / dark / system theme, comfortable or compact density, collapsed sidebar, accent color, text size, corner style, high contrast, reduced transparency, typeface (IBM Plex Sans or the device's own font), line spacing, underlined links, bold focus outline.
+- **Tables:** rows per page when a table opens, striped rows, sticky headers.
+- **Behavior:** reduced animations, dialog animation style and speed, confirmations (for example "Confirm heavy actions"), pop-up notice position, duration and countdown bar, start page, and the Ctrl+K or / shortcut to "Find a function".
+- **Notifications:** number badges, refresh frequency, mark read on open, a pop-up for new notices while SEN-GEN is on screen, a chime for new notices, and desktop alerts while SEN-GEN is in a background tab.
+- **Schedule:** 24-hour or 12-hour times.
 
 #### A.2.5 Profile settings
 

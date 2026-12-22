@@ -30,7 +30,7 @@ Most cases in this section depend on what kind of student it is.
 | S07 | **Transferee** | Blocked until the credit evaluation is complete. Credited subjects are removed and "to take" subjects from earlier years are added | Handled (FR-ENL-12, FR-TRAN) |
 | S08 | Transferee evaluation **reopened after** the student already holds approved seats | Seats in subjects now marked *credited* are flagged for the Registrar | Gap (verify). Reopening closes the gate but leaves existing seats alone |
 | S09 | **Curriculum revised.** A 2nd-year student entered under the 2025 curriculum and the 2026 one is now active | They stay on the curriculum they entered under | **Fixed** (2026-11-23). `StudentCurriculum.ResolveAsync` now picks the curriculum effective for the school year of the student's entry term (`CurriculumSchoolYear`). It falls back to the active curriculum only when no curriculum is linked to that year. Used by the plan, year-level derivation, academic records, and new transferee evaluations |
-| S10 | **Shiftee** (changes program within STI, e.g. ITP → HRS) | A credit evaluation like a transferee's: common GE subjects carry over | **Gap**. `StudentType` is only New / Transferee. Editing the program moves them to the new curriculum, where none of their passed subjects match |
+| S10 | **Shiftee** (changes program within STI, e.g. ITP → HRS) | A credit evaluation like a transferee's: common GE subjects carry over | **Handled** (FR-SIS-22, REG-15, 2026-12-22). *Shift course* credits every passed or credited subject the new curriculum shares (same subject or code), and the transferee evaluation decides the rest before the student enlists. A plain program edit is refused once results are on file |
 | S11 | **Returning after a leave (LOA)** | Term activation. Year level comes from earned units. Curriculum stays pinned | Partial (term activation works). Also hit by S09 if the curriculum changed while they were away |
 | S12 | **Repeating a whole year** | Only the subjects not yet passed are offered | Handled |
 | S13 | **Prior-term verdicts not yet encoded** when 2nd-sem enlistment opens (grades still being finalized) | They can enlist provisionally. The prerequisite is checked again once the verdict arrives | **Gap**. Any student with *some* history is refused a subject whose prerequisite they are still finishing. This will happen every January |
@@ -138,7 +138,7 @@ All of these show the student the exact blocker (`EnlistmentEligibility`):
 6. **R05 / R06 assisted enlistment and late adds** for walk-ins.
 7. **P06 section swap**, then **P04 / P05 oversubscription and waitlist**.
 8. **S06 / A03** irregular-student clashes and demand forecasting.
-9. **S10 shiftees** (reuse the transferee evaluation sheet).
+9. ~~**S10 shiftees**~~: handled (reuses the transferee evaluation sheet).
 10. **P08** overlap re-check on amendments, **A02** dissolve-and-move.
 
 ## Questions to settle with the Registrar / Academic Head

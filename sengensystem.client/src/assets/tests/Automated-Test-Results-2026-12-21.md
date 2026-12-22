@@ -19,7 +19,7 @@ printed. Those stay for you to check by hand.
 | Seat requests, recommended subjects, approvals | 22 | 22 | 0 |
 | Seat cap, pre-authorization, editing a confirmed SIS | 9 | 9 | 0 |
 
-**Round 1 found no faults. Round 2 found one, now fixed, and two gaps waiting for your decision. Round 3 found four, all fixed. Round 4 found none** (see Rounds 2 to 4).
+**Round 1 found no faults. Round 2 found one, now fixed, and two gaps waiting for your decision. Round 3 found four, all fixed. Round 4 found none. On Dec 22 the two that waited for a decision were fixed** (see Rounds 2 to 5).
 Some first runs failed because of mistakes in my own scripts (wrong field names,
 or the server's sign-in limit being reached by the script itself). Those were fixed and run again; only the final runs
 are counted. The checks also showed **7 lines in the checklist that described an older version of the rules**. Those
@@ -212,7 +212,7 @@ Each fix has a line under Fixes in CHANGELOG.md.
 - Reopening an evaluation stops the student enlisting with "You are not yet cleared to enlist." (the reason is the reopened evaluation).
 - Archiving a requirement keeps it on checklists that already have it, as history, and stops it reaching new ones.
 - An import never lowers a paper (original to photocopy) unless **allow lowering** is chosen.
-- SEN-GEN has no evaluation PDF; the checklist line asking for one was noted.
+- ~~SEN-GEN has no evaluation PDF~~ Wrong: it has one (**Download sheet (PDF)** on a completed evaluation). Corrected on Dec 22, when it was downloaded.
 - The official student number import belongs to the Admission Officer; the Registrar is refused.
 
 ### Passed in round 3
@@ -294,6 +294,172 @@ the emails themselves, which still need checking with real mail.
 - An unknown student number on the link card is told the number was not found, while a wrong date of birth is not told
   which fact is wrong.
 - Editing a user needs every field sent, as the page does.
+
+## Round 5 (Dec 22): the fixes
+
+The two problems that waited for a decision were settled by the use case descriptions and fixed:
+
+- **Problem 2, REG-01:** the use case says the Registrar "corrects any field, including program, student type and
+  email", and that a changed program moves the checklist and subject plan with it. The Registrar's **Edit details**
+  now has Program and Student type; the Admission Officer does not get them. A change adds the papers the new
+  program or type asks for (papers that no longer apply are hidden, not deleted). It is refused while the student
+  has classes requested or enlisted, and while their credit evaluation is completed (reopen it first). An unfinished
+  evaluation is cleared, since it was read against the old curriculum.
+- **Problem 3, REG-13:** the use cases give the Academic Head *view* of academic records (AH-14). Their sheet is now
+  read-only, with no import or close-term card, and the server refuses their saves, imports and term closing.
+
+Also changed:
+- Lowering the seat cap now **lists** the sections above it (section, subject, term, seats, taken), instead of
+  only counting them. Archived terms are left out, since their sections can no longer change.
+- Importing the same results again reports the rows as **already on file**, not "updated".
+- A class section can no longer be made for a course with no curriculum. (The block in round 3 that showed no
+  subjects was made by the check itself for "BSIT", which SEN-GEN does not have.)
+
+Checked by 6 new server tests (all 489 pass) and on the page, on a fresh copy: the Registrar changed a new ITP
+student to an HRS transferee, and the drawer showed the transcript and honorable dismissal instead of the Form 138
+and good moral; the Admission Officer sees no such fields; the Academic Head's records open read-only; the seat
+cap card listed all 24 sections above 30; the evaluation PDF downloaded (46 KB).
+
+## Round 6 (Dec 22): shifting to another course (new, REG-15)
+
+New function, FR-SIS-22: **Shift course** in the Registrar's registration drawer. Checked by 3 new server tests
+(subjects carry over by subject or code, a transferee's credits follow, the evaluation queue lists the shiftee, they
+cannot enlist until it is completed, the Admission Officer is refused, seats and an unconfirmed SIS stop it, a plain
+program correction is refused once results are on file) and on the page, on a fresh copy, with the one confirmed
+student who had results on file (Gamma Enlistee, ITP, passed IT103):
+
+| Check | Result |
+|---|---|
+| The drawer has Shift course; the dialog offers HRS and HRA and the open terms | PASS |
+| With two seats this term → "cancel or drop them first", Shift course disabled | PASS |
+| Seats cancelled on the copy → the preview shows what carries over (0: HRS has no IT103) | PASS |
+| Shift course stays disabled until a reason is given | PASS |
+| After the shift the drawer shows HRS, "Shifted from ITP"; the history row has the reason | PASS |
+| Evaluate transferee lists the student as a shiftee from ITP, evaluation Pending | PASS |
+| The Admission Officer's drawer has no Shift course | PASS |
+| The student's dashboard: "Get your credits evaluated. The Registrar rules on which of your ITP subjects count in HRS." | PASS |
+
+## Round 7 (Dec 22): the pages
+
+Run in a browser on a fresh copy, as each role, on the items earlier rounds had left for checking on the page.
+Students as in the checklist: **A** a regular first-year ITP student, **B** an evaluated second-year transferee who owes one
+first-year subject, **C** a second-year student who failed STIC1001 last year and has no result for NSTP1009. Published
+classes for ITP years 1 and 2 were added to the copy first. The PDFs were read as text.
+
+| Part | Check | Result |
+|---|---|---|
+| 1 | Each role's own dashboard; the same enrollment stage at the top for every role | PASS |
+| 1 | Your work today: each link opens its page with the same number of rows | **FAIL → fixed** (problem 10) |
+| 1 | Density, motion, 12-hour time and stripes take effect at once and stay after a reload | PASS |
+| 1 | Dark theme: the drawer, its form fields and a dialog are dark | PASS |
+| 1 | Phone, 390 px: 14 pages, 134 buttons, nothing off screen or covered, no sideways scroll | PASS |
+| 1 | A notice opened from the bell goes to its page | PASS |
+| 3 | My SIS: mobile and address corrected and saved; a rejected SIS is locked | PASS |
+| 3 | Papers that gate clearing are marked; dashboard steps; the transferee's extra step | PASS |
+| 3 | My subjects lists this term's subjects | **FAIL → fixed** (problem 11) |
+| 4 | Mark all received: the dialog names the papers, all are recorded, the completion rate goes up (55.6% → 61.1%) | PASS |
+| 4 | An assigned student number shows on the student's record card | **FAIL → fixed** (problem 12) |
+| 4 / 5 | PDFs: COR, evaluation sheet, the student's curriculum, the ITP year-1 prospectus | PASS |
+| 5 | Evaluation: Credit all and All to take on a block | PASS |
+| 5 | Published schedule by class, by week and by day | PASS (printing not tried) |
+| 5 | Approvals: status filter, sort by subject, a student's whole load, the whole queue | PASS |
+| 6 | Hours tracker, load bars (Balanced and Above), transparency panel | PASS |
+| 7 | Recommended subjects: program, year and term; reasons; one class each, no overlap; Preferred block; link to My subjects | PASS |
+| 7 | "No class yet", "Full", and CITE1009 marked "at the same time as CITE1001" | PASS |
+| 7 | Student C: STIC1001 "Take again", STIC1005 "Pass STIC1001 first" with no button, NSTP1009 under "No result on your record" | PASS |
+| 7 | Not cleared: the list shows, the buttons are disabled, the reason above | PASS |
+| 7 | Regular and Irregular labels; "From year 1" with a class from block 1-B | PASS |
+| 7 | Enroll in all with a class filled meanwhile: "4 waiting for the Registrar, 1 not requested. STIC1001: This section is already full." | PASS |
+| 7 | One approval email for the subjects approved together | **FAIL → fixed** (problem 8) |
+| 7 | Live seats left (39 of 40); "Show every section" cannot be requested | **FAIL → fixed** (problem 9) |
+| 7 | Drop an approved class: asked first, seat back, gone from My schedule | PASS |
+| 8 | Faculty dashboard: this week's classes and hours | PASS |
+| 9 | School year created and renamed; room added with capacity and type; audit trail by user and date; both bundles | PASS |
+
+The five faults are problems 8 to 12 of the checklist; each was fixed and checked again on the page:
+- **Approve all** sent one email per subject. It now sends one email per student listing the seats, the same one
+  automatic approval sends ("5 Slots Approved").
+- **Show every section** offered Request seat on cards the server would refuse. A subject outside the student's own
+  now says "Not one of your subjects", and another section of a subject they hold says "Your seat is in ITP-1A-…".
+- **Your work today**: "transferees to evaluate" opened every evaluation. It now opens the new *Not completed* view
+  (not started and in progress), the same count as the link.
+- **My subjects** had only the two PDF buttons. It now lists this term's subjects (use case STU-06): back subjects
+  marked "From 1st year", repeats "Take again", each with its status, and nothing passed or credited.
+- **Student number**: the number was saved but no student page showed it. It now shows as Student ID on Document
+  requirements, My subjects and the dashboard.
+
+Server tests added for the first three (one email per student; sections outside the student's subjects; the count
+equals the not-completed view). The scripts' own mistakes were rerun and are not counted (a field read from the wrong
+list, a search typed but not sent, Windows line endings in the database answers).
+
+## Round 8 (Dec 22): the rest of the pages
+
+Run in a browser on a fresh copy, with mail turned off so that the outbox holds every message. Same students as round 7;
+student C was shifted from ITP to HRS in this round.
+
+| Part | Check | Result |
+|---|---|---|
+| 1 | Sign-in limit: the 21st attempt in a minute is refused, and the page says to wait | PASS |
+| 1 | Two-step sign-in and email change when mail cannot be sent | **FAIL → fixed** (problem 13) |
+| 1 | Two-step code emailed, wrong code refused, new code; email changes only once the link is opened (server tests with working mail) | PASS |
+| 1 | The bell goes from 0 to 1 without a reload | PASS |
+| 1 | Survey link opens signed out, English and Filipino, rated and thanked; the link works once | PASS |
+| 2 | Landing page sample schedule flags an overlap; Reset clears it | PASS |
+| 3 | First sign-in with a temporary password: only the change-password page opens (server 403) until it is done | PASS |
+| 3 | Claim card: a wrong date of birth and a wrong email get the same message | PASS |
+| 4 | Requirements: rename, required before pre-authorization, certificate of grades allowed | PASS |
+| 4 | Requirements: reorder | **FAIL → fixed** (problem 16) |
+| 4 | Term activation: approve (year level 2), reject with a reason | PASS |
+| 4 | Revoke a clearance: asks first; then enlisting is refused; audited | **FAIL → fixed** (problem 15) |
+| 5 | SIS queue is this term's; a search finds older terms; program, type and email corrected, checklist follows | PASS |
+| 5 | Confirm emails the student | **FAIL → fixed** (problem 14) |
+| 5 | Seat request rejected with and without a reason: email and bell | PASS |
+| 5 | Seat cap past 40: refused for the Academic Head, allowed for the Registrar with a reason, marked Override | PASS |
+| 5 | Academic records: the Academic Head reads but cannot save; shared NSTP/GEDC code imported; re-import updates the row | PASS |
+| 5 | Closing a term turned off: card hidden, server refuses | PASS |
+| 5 | Shift course: preview of carried subjects, drawer, shiftee queue, enlisting blocked until evaluated | PASS |
+| 5 | Shiftee evaluation: decide the rest, save and complete | **FAIL → fixed** (problem 17) |
+| 5 | After the evaluation: irregular, HRS subjects recommended; notices, audit with the reason, ITP results kept | PASS |
+| 6 | Faculty load: units against the ceiling, Save off above it, held pairs show the holder, copy last year's load | PASS |
+| 6 | Faculty: My schedule shows the published week; notices for load, publishing and a moved class | PASS |
+| SA | School years: delete in use refused; set active (then back) | PASS |
+| SA | User accounts of 8 roles: create, edit, reset, deactivate, reactivate | PASS |
+| SA | Parameters: seat cap conflicts listed; values kept after a reload and audited | PASS |
+| SA | Audit trail: every kind can be filtered; no edit or delete (405) | PASS |
+| SA | Email outbox: filters, failed banner, Retry | PASS |
+| SA | Survey: sent by role (16 students, no staff); results with rate, means and meanings per characteristic, comments | PASS |
+
+Server tests: 5 new (reorder, emailed code ×3, one confirmation email), and the shiftee save and completion added to the shift test. The full run also found that a second start of the server stopped on an old semester without a school year whose term the active year already had; the start-up repair now leaves such a semester as it is.
+
+Observed, not changed:
+
+- A returning student activated for a new term keeps last term's SIS record, so they are missing from this term's
+  SIS queue, pre-authorization and document lists, and are found only by search.
+- Approving one term activation sends its email at once instead of through the outbox, so a failed email is not retried.
+- With several pages left open, the server slowed down a lot (the dashboard figures took up to 25 seconds); with one page open, 4 seconds.
+
+## Round 9 (Dec 22): more of the pages
+
+A fresh copy again, mail turned off. Three seat requests were added for the approval check: one that fits, one for a
+section made full, and one that overlaps a class the student holds.
+
+| Part | Check | Result |
+|---|---|---|
+| Setup | Active term with two semesters, rooms with labs, curricula for years 1–2 with prerequisites, faculty loads | PASS |
+| Setup | Blocks for the active term: only BSCS and BSIT have blocks on this data | note |
+| 2 | Term activation when the receipt cannot be emailed | **FAIL → fixed** (problem 18) |
+| 2 | SIS submitted when the emails cannot be sent (server test; the form was not filled in on the page) | **FAIL → fixed** (problem 18) |
+| 4 | Remind one student: one email naming only the papers that apply and are missing | PASS |
+| 4 | Mark all received leaves papers that do not apply (a transferee paper, the health papers ITP does not ask for) | PASS |
+| 5 | Enlistment approvals: sort by student and by seats left, both ways | PASS |
+| 5 | Approve a selection: the full section and the clash are skipped, each with its reason | PASS |
+| 5 | Enlistment results report updates live (1 → 2 seats) when a seat is approved elsewhere | PASS |
+| 6 | Create ITP 1-A and 1-B with the curriculum chosen → offered in Faculty load, listed on the board | PASS |
+| 6 | Board: dragging onto a booked room is refused with the reason; dragging a published class warns first | PASS |
+| 7 | Automatic approval: Enroll in all → "See your schedule" → My schedule shows all five classes | PASS |
+| FAC | My schedule: seats in the hover box; "Preview · not yet published" while unpublished | PASS |
+
+Server tests: 1 new (the SIS answer says whether each email went, with and without mail).
 
 ## Not covered by this run
 
