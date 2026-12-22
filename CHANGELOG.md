@@ -61,7 +61,9 @@ The student Android app has its own number, because it is released separately (`
 - When an email cannot be sent, sign-in, turning on two-step sign-in and changing your email now say so. Before, they said the code or link was emailed.
 - After submitting an SIS or requesting a term activation, the page says when the confirmation, the sign-in details or the receipt could not be emailed, instead of saying they are on their way.
 - Saving a shiftee's credit evaluation no longer fails once the Registrar decides the rest of the subjects.
+- The Reason box in Shift course, and other multi-line boxes in forms, now look like the other inputs, with the same border and focus ring. Shift course also shows how many of the 500 characters are used.
 - The server no longer fails to start when an old semester without a school year has the same term as one in the active year.
+- Buttons and other controls that showed in Arial (the notification list, the account menu, the Publishing tabs, the curriculum list, "Choose file") now use the system's IBM Plex Sans. Search boxes, filter chips, sort buttons and links change colour smoothly on hover and focus instead of snapping.
 
 
 ## 2.0.0 - 2026-12-20
