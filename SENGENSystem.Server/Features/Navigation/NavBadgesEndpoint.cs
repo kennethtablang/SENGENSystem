@@ -50,6 +50,9 @@ namespace SENGENSystem.Server.Features.Navigation
             var isAdmission = principal.IsInRole(nameof(UserRole.AdmissionOfficer));
             var isAcademicHead = principal.IsInRole(nameof(UserRole.AcademicHead));
             var isAdmin = principal.IsInRole(nameof(UserRole.SchoolAdmin));
+            // OJT work is the Academic Head's and the Super Admin's (and a coordinator's, below). Asked of the
+            // account's own role: an admin's token carries the Academic Head's role too.
+            var seesOjt = Common.Auth.RoleAccess.RoleOf(principal) is UserRole.AcademicHead or UserRole.SuperAdmin;
 
             // Counts follow the active term so a badge matches its (semester-scoped) queue and
             // doesn't carry a past term's outstanding work into the new one.
@@ -110,7 +113,7 @@ namespace SENGENSystem.Server.Features.Navigation
             var ojtReview = 0;
             var clearanceRequests = 0;
             var clearanceQueue = 0;
-            var fileBackups = isAcademicHead || isAdmin
+            var fileBackups = seesOjt
                 ? await db.FileBackups.AsNoTracking().CountAsync(b => b.Status == FileBackupStatus.Ready, cancellationToken) : 0;
             if (activeSemesterId is { } semesterId)
             {
@@ -131,13 +134,17 @@ namespace SENGENSystem.Server.Features.Navigation
                             && p.EstablishmentStatus == EstablishmentReview.Submitted && programs.Contains(p.StudentOjt!.StudentRegistration!.Program), cancellationToken);
                 }
 
-                if (isAcademicHead || isAdmin)
+                if (seesOjt)
                 {
                     ojtReview = await db.DutyDays.AsNoTracking().CountAsync(d => d.Status == DutyDayStatus.Submitted, cancellationToken)
                         + await db.OjtPlacements.AsNoTracking().CountAsync(p =>
                             (p.Status == PlacementStatus.Preparing || p.Status == PlacementStatus.Ready)
                             && (p.EstablishmentStatus == EstablishmentReview.Submitted || p.MoaStatus == MoaStatus.AgencySubmitted || p.MoaStatus == MoaStatus.AgencyTermsSubmitted
                                 || (p.TerminationRequestedAtUtc != null && p.TerminationRequestRemarks == null)), cancellationToken);
+                }
+
+                if (isAcademicHead || isAdmin)
+                {
                     clearanceRequests = await db.Clearances.AsNoTracking().CountAsync(c => c.Status == ClearanceStatus.Requested, cancellationToken);
                 }
 

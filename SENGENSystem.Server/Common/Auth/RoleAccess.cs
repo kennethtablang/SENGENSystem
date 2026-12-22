@@ -44,7 +44,7 @@ namespace SENGENSystem.Server.Common.Auth
             string[] Pages(bool has) => RoleFunctions.All.Where(f => f.Defaults.Contains(mine) != has && Has(changed, f, mine) == has).Select(f => f.Key).ToArray();
             // A person, not a role: a faculty member the Academic Head made OJT Coordinator.
             var coordinates = mine == UserRole.FacultyMember && OjtCommon.UserId(user) is { } id && (await OjtCoordinators.ProgramsAsync(db, id, ct)).Count > 0;
-            return new { on = coordinates ? [.. Pages(true), OjtCoordinators.Page] : Pages(true), off = Pages(false) };
+            return new { on = coordinates ? [.. Pages(true), OjtCoordinators.Home, OjtCoordinators.Page] : Pages(true), off = Pages(false) };
         }
 
         /// <summary>The account's own role, from its token: an admin carries every other role too, added after sign-in.</summary>
@@ -62,6 +62,24 @@ namespace SENGENSystem.Server.Common.Auth
         public static IApplicationBuilder UseRoleAccess(this IApplicationBuilder app) =>
             app.Use(async (context, next) =>
             {
+                // The School Admin reaches every office function through its extra roles, but not the ones
+                // marked as not theirs: OJT monitoring, OJT setup and File backups belong to the Academic
+                // Head, the OJT Coordinators and the Super Admin (the user's decision, Dec 23 2026), and a
+                // student's own pages to the student. Refused only where every function behind the address
+                // is such a one, so an address shared with an office function still answers.
+                if (context.User.Identity is ClaimsIdentity { IsAuthenticated: true }
+                    && RoleAccess.RoleOf(context.User) == UserRole.SchoolAdmin
+                    && context.GetEndpoint() is RouteEndpoint { RoutePattern.RawText: { } adminRoute }
+                    && RoleFunctions.Behind(context.Request.Method, adminRoute) is { Count: > 0 } adminFunctions
+                    && adminFunctions.All(f => !f.SchoolAdminHasIt && f.Scope != FunctionScope.SuperAdminOnly)
+                    && !RoleFunctions.IsShared(adminRoute))
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await context.Response.WriteAsJsonAsync(
+                        new { message = "This function is not part of the School Admin's work." }, context.RequestAborted);
+                    return;
+                }
+
                 if (context.User.Identity is ClaimsIdentity { IsAuthenticated: true } identity
                     && context.GetEndpoint() is RouteEndpoint { RoutePattern.RawText: { } route }
                     && RoleAccess.RoleOf(context.User) is { } role and not (UserRole.SchoolAdmin or UserRole.SuperAdmin)

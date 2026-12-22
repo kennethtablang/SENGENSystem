@@ -68,11 +68,13 @@ const SettingsPage = lazyPage(() => import('./features/settings/SettingsPage'));
 const HelpPage = lazyPage(() => import('./features/help/HelpPage'));
 const FeedbackPage = lazyPage(() => import('./features/feedback/FeedbackPage'));
 const FeedbackAdminPage = lazyPage(() => import('./features/feedback/FeedbackAdminPage'));
+const OjtHomePage = lazyPage(() => import('./features/ojt/OjtHomePage'));
 const MyOjtPage = lazyPage(() => import('./features/ojt/MyOjtPage'));
 const OjtMonitoringPage = lazyPage(() => import('./features/ojt/OjtMonitoringPage'));
 const OjtSetupPage = lazyPage(() => import('./features/ojt/OjtSetupPage'));
 const RoleAccessPage = lazyPage(() => import('./features/roleAccess/RoleAccessPage'));
 const FileBackupsPage = lazyPage(() => import('./features/fileBackups/FileBackupsPage'));
+const ClearanceHomePage = lazyPage(() => import('./features/clearance/ClearanceHomePage'));
 const MyClearancePage = lazyPage(() => import('./features/clearance/MyClearancePage'));
 const ClearanceRequestsPage = lazyPage(() => import('./features/clearance/ClearanceRequestsPage'));
 const SigningQueuePage = lazyPage(() => import('./features/clearance/SigningQueuePage'));
@@ -92,8 +94,8 @@ const builtRoutes = new Set([
     '/publishing', '/documents', '/pre-authorization', '/enlistment', '/approvals', '/pre-enrollment', '/reports',
     '/settings', '/help', '/notifications', '/reports/faculty-load', '/analytics/room-utilization',
     '/survey-admin', '/survey-recipients', '/survey', '/outbox', '/feedback', '/feedback-admin',
-    '/role-access', '/ojt', '/ojt/monitoring', '/ojt/setup', '/file-backups',
-    '/student-app', '/clearance', '/clearance/requests', '/clearance/queue', '/clearance/overview', '/clearance/setup'
+    '/role-access', '/ojt/home', '/ojt', '/ojt/monitoring', '/ojt/setup', '/file-backups',
+    '/student-app', '/clearance/home', '/clearance', '/clearance/requests', '/clearance/queue', '/clearance/overview', '/clearance/setup'
 ]);
 
 /* Shown while the session is being checked on start. */
@@ -231,10 +233,12 @@ function App() {
                 <Route path="/feedback-admin" element={<RequireNavAccess path="/feedback-admin"><FeedbackAdminPage /></RequireNavAccess>} />
                 <Route path="/notifications" element={<NotificationsPage />} />
                 <Route path="/student-app" element={<RequireNavAccess path="/student-app"><StudentAppPage /></RequireNavAccess>} />
+                <Route path="/ojt/home" element={<RequireNavAccess path="/ojt/home"><OjtHomePage /></RequireNavAccess>} />
                 <Route path="/ojt" element={<MyOjtPage />} />
                 <Route path="/ojt/monitoring" element={<RequireNavAccess path="/ojt/monitoring"><OjtMonitoringPage /></RequireNavAccess>} />
                 <Route path="/ojt/setup" element={<RequireNavAccess path="/ojt/setup"><OjtSetupPage /></RequireNavAccess>} />
                 <Route path="/file-backups" element={<RequireNavAccess path="/file-backups"><FileBackupsPage /></RequireNavAccess>} />
+                <Route path="/clearance/home" element={<RequireNavAccess path="/clearance/home"><ClearanceHomePage /></RequireNavAccess>} />
                 <Route path="/clearance" element={<MyClearancePage />} />
                 <Route path="/clearance/requests" element={<RequireNavAccess path="/clearance/requests"><ClearanceRequestsPage /></RequireNavAccess>} />
                 <Route path="/clearance/queue" element={<RequireNavAccess path="/clearance/queue"><SigningQueuePage /></RequireNavAccess>} />

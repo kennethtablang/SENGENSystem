@@ -4,24 +4,24 @@ import { getSubsystemCards } from './api';
 import { Meter } from './charts';
 import { isTurnedOff } from '../shell/nav';
 
-/* OJT Monitoring and Student Clearance on the dashboard: what each has for the person signed in. The
-   server decides the cards, so a role with nothing there shows nothing. A failure hides the row: the
-   rest of the dashboard does not depend on it. */
-export default function SubsystemCards({ refreshTick = 0, children }) {
+/* What one subsystem (OJT Monitoring or Student Clearance) has for the person signed in, on that
+   subsystem's overview page. The server decides the cards, so a role with nothing there shows
+   nothing. A failure hides the row: the rest of the page does not depend on it. */
+export default function SubsystemCards({ subsystem, title = 'Right now', refreshTick = 0, children }) {
     const [cards, setCards] = useState([]);
 
     useEffect(() => {
         let active = true;
-        getSubsystemCards()
+        getSubsystemCards(subsystem)
             .then(data => { if (active) setCards(data.cards.filter(c => !isTurnedOff(c.to.split('?')[0]))); })
             .catch(() => {});
         return () => { active = false; };
-    }, [refreshTick]);
+    }, [subsystem, refreshTick]);
 
     if (cards.length === 0 && !children) return null;
     return (
-        <section className="dash-subsystems" aria-label="OJT and clearance">
-            <h3>OJT and clearance</h3>
+        <section className="dash-subsystems" aria-label={title}>
+            <h3>{title}</h3>
             <div className="dash-grid">
                 {cards.map(card => (
                     <Link className={`card dash-tile${card.needsYou ? ' needs-you' : ''}`} to={card.to} key={card.title}>

@@ -34,6 +34,9 @@ namespace SENGENSystem.Server.Features.Ojt
     {
         public const string Page = "/ojt/monitoring";
 
+        /// <summary>The OJT overview, which a coordinator also sees.</summary>
+        public const string Home = "/ojt/home";
+
         public static TBuilder CoordinatorsToo<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
             builder.WithMetadata(new CoordinatorsTooAttribute());
 

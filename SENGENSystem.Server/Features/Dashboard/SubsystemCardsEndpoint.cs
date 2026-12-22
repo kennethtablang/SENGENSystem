@@ -13,6 +13,8 @@ namespace SENGENSystem.Server.Features.Dashboard
     /// <summary>
     /// Vertical slice: what OJT Monitoring and Student Clearance have for the person signed in, as a
     /// few cards. Each role gets only its own; someone with nothing there gets an empty list.
+    /// <c>?subsystem=ojt</c> or <c>?subsystem=clearance</c> keeps one subsystem's cards: the two are
+    /// separate subsystems, each with its own overview page (the user's decision, Dec 23 2026).
     /// </summary>
     public static class SubsystemCardsEndpoint
     {
@@ -22,24 +24,34 @@ namespace SENGENSystem.Server.Features.Dashboard
             return app;
         }
 
-        private static async Task<IResult> HandleAsync(ClaimsPrincipal principal, AppDbContext db, CancellationToken ct)
+        private static async Task<IResult> HandleAsync(string? subsystem, ClaimsPrincipal principal, AppDbContext db, CancellationToken ct)
         {
             if (OjtCommon.UserId(principal) is not { } userId) return Results.Unauthorized();
+            var cards = await CardsAsync(principal, userId, db, ct);
+            if (subsystem is "ojt" or "clearance") cards = cards.Where(c => SubsystemOf(c) == subsystem).ToList();
+            return Results.Ok(new { cards });
+        }
 
+        /// <summary>Clearance cards lead to a /clearance page; the rest (OJT, File backups) are OJT Monitoring's.</summary>
+        private static string SubsystemOf(SubsystemCardDto card) => card.To.StartsWith("/clearance", StringComparison.Ordinal) ? "clearance" : "ojt";
+
+        private static async Task<List<SubsystemCardDto>> CardsAsync(ClaimsPrincipal principal, Guid userId, AppDbContext db, CancellationToken ct)
+        {
             // Asked of the account, not the token: a School Admin's token carries every role.
             var role = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => (UserRole?)u.Role).FirstOrDefaultAsync(ct);
             var semester = await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.IsActive, ct);
             var cards = new List<SubsystemCardDto>();
-            if (role is null || semester is null) return Results.Ok(new { cards });
+            if (role is null || semester is null) return cards;
 
             if (role == UserRole.Student)
             {
                 await AddStudentAsync(cards, principal, userId, semester, db, ct);
-                return Results.Ok(new { cards });
+                return cards;
             }
 
             var isAdmin = role is UserRole.SchoolAdmin or UserRole.SuperAdmin;
-            if (role == UserRole.AcademicHead || isAdmin) await AddOjtAsync(cards, role == UserRole.AcademicHead, db, ct);
+            // OJT is the Academic Head's, the Super Admin's and the coordinators'; never the School Admin's.
+            if (role is UserRole.AcademicHead or UserRole.SuperAdmin) await AddOjtAsync(cards, role == UserRole.AcademicHead, db, ct);
             if (role == UserRole.FacultyMember && await OjtCoordinators.ProgramsAsync(db, userId, ct) is { Count: > 0 } programs)
             {
                 var days = await db.DutyDays.AsNoTracking().CountAsync(d => d.Status == DutyDayStatus.Submitted && programs.Contains(d.Placement!.StudentOjt!.StudentRegistration!.Program), ct);
@@ -51,7 +63,7 @@ namespace SENGENSystem.Server.Features.Dashboard
             if (role == UserRole.AcademicHead) await AddRequestsAsync(cards, semester, db, ct);
             await AddQueueAsync(cards, userId, db, ct);
             if (isAdmin) await AddProgressAsync(cards, semester, db, ct);
-            return Results.Ok(new { cards });
+            return cards;
         }
 
         private static string Count(int n, string one, string? many = null) => $"{n} {(n == 1 ? one : many ?? one + "s")}";

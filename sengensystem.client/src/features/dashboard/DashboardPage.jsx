@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
 import { getDashboardMetrics } from './api';
 import TransparencyPanel from './TransparencyPanel';
-import SubsystemCards from './SubsystemCards';
+import SubsystemHome from './SubsystemHome';
 import WorkToday from './WorkToday';
 import { getMyLink } from '../documents/api';
 import { myEnlistment } from '../enlistment/api';
@@ -219,7 +219,6 @@ function StaffDashboard() {
 
             {error && <div className="alert" role="alert">The figures could not be refreshed. {error}</div>}
             <WorkToday />
-            <SubsystemCards refreshTick={refreshTick} />
 
             {/* Term context strip: which term these numbers describe, and how far into it we are. */}
             <section className="card dash-term">
@@ -892,8 +891,6 @@ function StudentDashboard() {
                 ))}
             </section>
 
-            <SubsystemCards />
-
             <div className="dash-grid">
                 <Link className="card dash-tile" to="/enlistment">
                     <div className="tile-head"><span className="tile-mark">EN</span></div>
@@ -948,34 +945,20 @@ function FacultyDashboard() {
                     <p>Your weekly timetable with per-section seat counts for {sched.semesterName ?? 'the active semester'}.</p>
                 </Link>
             </div>
-            <SubsystemCards />
         </>
     );
 }
 
 /* The Cashier's only work in SEN-GEN is the clearance (first signatory), so their dashboard is the
-   way into it rather than enrollment metrics they cannot open. */
+   Clearance overview rather than enrollment metrics they cannot open. */
 function CashierDashboard() {
     const { user } = useAuth();
     return (
-        <>
-            <div className="dash-head">
-                <div>
-                    <h2 className="dash-title">Welcome back, <span className="text-brand">{user.firstName}</span></h2>
-                    <p className="dash-sub">
-                        You sign first on every student clearance: check balances, post deficiencies, and record promissory notes.
-                    </p>
-                </div>
-            </div>
-            <WorkToday />
-            <SubsystemCards>
-                <Link className="card dash-tile" to="/clearance/overview">
-                    <div className="tile-head"><span className="tile-mark">CS</span></div>
-                    <h3>Clearance status</h3>
-                    <p>Every clearance this term and the deficiencies still open.</p>
-                </Link>
-            </SubsystemCards>
-        </>
+        <SubsystemHome
+            subsystem="clearance"
+            title={<>Welcome back, <span className="text-brand">{user.firstName}</span></>}
+            intro="You sign first on every student clearance: check balances, post deficiencies, and record promissory notes."
+        />
     );
 }
 

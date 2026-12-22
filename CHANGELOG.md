@@ -47,9 +47,11 @@ The student Android app has its own number, because it is released separately (`
 - More settings on the Settings page: typeface (IBM Plex Sans or the device's own font), line spacing, underlined links, rows per page for every table (on a new Tables tab, with the striped-rows and sticky-headers settings), a Ctrl+K or / shortcut to "Find a function", a soft chime for new notices, and desktop alerts for new notices while SEN-GEN is in a background tab.
 - Dialogs now have a closing animation as well as an opening one, everywhere in the system. Settings → Behavior chooses the style (Pop, Slide, Fade or None) and the speed, with a Preview button.
 - Pop-up notices have the SEN-GEN look in light and dark: the icon in a tinted circle as in the bell's list, a title and the message, the system's colours, and a glide in and fade out instead of the bounce. A new notice that arrives while SEN-GEN is open also shows as a pop-up that opens it when clicked (Settings → Notifications, on by default, with a Preview). The countdown bar can be turned off.
+- OJT Monitoring and Student Clearance are no longer on the main dashboard. Each has its own overview at the top of its group in the sidebar (OJT overview, Clearance overview), with what is waiting for you there, its cards and its pages. The Cashier's dashboard is the Clearance overview.
 
 ### Fixes
 
+- The School Admin no longer sees an OJT card on the dashboard or OJT counts, and the server refuses them the OJT pages and File backups as the sidebar already did. OJT is for the Academic Head, the OJT Coordinators and the Super Admin.
 - Importing results from Excel works for subjects that several programs share, such as NSTP and general education. They were refused before.
 - Pressing Cancel when asked for a reason no longer rejects a term activation.
 - A click outside a form, or the Escape key, no longer throws away what you typed without asking.

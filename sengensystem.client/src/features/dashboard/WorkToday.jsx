@@ -1,6 +1,7 @@
 import { Link, useOutletContext } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
 import { allNavItems, canSee } from '../shell/nav';
+import { SUBSYSTEM_QUEUES } from './subsystems';
 
 /* FR-DASH-04: everything waiting for the signed-in role in one place, each with a link to where it is
    done. The numbers are the sidebar's own (useNavBadges, handed down by AppLayout), so the two always
@@ -19,14 +20,20 @@ const QUEUES = [
     { count: 'feedback', page: '/feedback-admin', one: 'new report to read', many: 'new reports to read' }
 ];
 
-/* `quiet` leaves the panel out when nothing is waiting, for roles that rarely have a queue. */
-export default function WorkToday({ quiet = false }) {
+// The subsystems' own queues, which the main dashboard leaves to their overview pages.
+const SUBSYSTEM_COUNTS = Object.values(SUBSYSTEM_QUEUES).flat();
+
+/* `quiet` leaves the panel out when nothing is waiting, for roles that rarely have a queue.
+   `only` lists the queues to show (a subsystem's); left out, the enrollment queues are shown. */
+export default function WorkToday({ quiet = false, only = null }) {
     const { user } = useAuth();
     const badges = useOutletContext();
     if (!badges?.loaded) return null;
 
     const pages = new Map(allNavItems().map(item => [item.to, item]));
-    const waiting = QUEUES.filter(q => badges[q.count] > 0 && pages.has(q.page) && canSee(pages.get(q.page), user.role, badges));
+    const waiting = QUEUES
+        .filter(q => (only ? only.includes(q.count) : !SUBSYSTEM_COUNTS.includes(q.count)))
+        .filter(q => badges[q.count] > 0 && pages.has(q.page) && canSee(pages.get(q.page), user.role, badges));
     if (waiting.length === 0 && quiet) return null;
 
     return (

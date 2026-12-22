@@ -99,6 +99,9 @@ namespace SENGENSystem.Server.Common.Auth
             Office("/feedback-admin", "Bug reports & feedback", "Administration", [], "/api/admin/feedback/**", "GET /api/feedback/*/screenshot"),
             Office("/audit", "Audit trail", "Administration", [], "/api/audit/**"),
 
+            // Each subsystem's own overview (the user's decision, Dec 23 2026: OJT and clearance are not on the
+            // main dashboard). Their cards come from /api/dashboard/subsystems, which every role may read.
+            Own("/ojt/home", "OJT overview", "OJT Monitoring", AcademicHead, "GET /api/dashboard/subsystems"),
             Own("/ojt", "My OJT", "OJT Monitoring", Student, "/api/ojt/me/**", "/api/ojt/files/*"),
             Own("/ojt/monitoring", "OJT monitoring", "OJT Monitoring", AcademicHead, "/api/ojt/admin/students/**", "/api/ojt/admin/placements/**", "/api/ojt/admin/days/**",
                 "/api/ojt/admin/attendance", "/api/ojt/admin/report", "/api/ojt/files/*"),
@@ -106,6 +109,7 @@ namespace SENGENSystem.Server.Common.Auth
                 "/api/ojt/admin/subjects/**", "/api/ojt/admin/templates/**"),
             Own("/file-backups", "File backups", "OJT Monitoring", AcademicHead, "/api/file-backups/**"),
 
+            Office("/clearance/home", "Clearance overview", "Student Clearance", [Cashier, AdmissionOfficer, Registrar, AcademicHead], "GET /api/dashboard/subsystems"),
             Own("/clearance", "My clearance", "Student Clearance", Student, "/api/clearance/me/**", "/api/clearance/certificates/*/pdf"),
             Office("/clearance/requests", "Clearance requests", "Student Clearance", [AcademicHead], "/api/clearance/requests/**", "/api/clearance/holds/**"),
             Office("/clearance/queue", "Signing queue", "Student Clearance", [Cashier, AdmissionOfficer, Registrar, AcademicHead],

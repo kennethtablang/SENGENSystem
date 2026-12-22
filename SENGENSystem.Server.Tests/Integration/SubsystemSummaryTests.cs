@@ -22,8 +22,8 @@ namespace SENGENSystem.Server.Tests.Integration
             return doc.RootElement.Clone();
         }
 
-        private static async Task<Dictionary<string, JsonElement>> CardsAsync(HttpClient client) =>
-            (await GetAsync(client, "/api/dashboard/subsystems")).GetProperty("cards").EnumerateArray()
+        private static async Task<Dictionary<string, JsonElement>> CardsAsync(HttpClient client, string? subsystem = null) =>
+            (await GetAsync(client, "/api/dashboard/subsystems" + (subsystem is null ? "" : $"?subsystem={subsystem}"))).GetProperty("cards").EnumerateArray()
                 .ToDictionary(c => c.GetProperty("title").GetString()!);
 
         [SqlFact]
@@ -62,15 +62,32 @@ namespace SENGENSystem.Server.Tests.Integration
             Assert.Contains("agency MOA", head["OJT monitoring"].GetProperty("detail").GetString());
             Assert.Equal("/clearance/requests?tab=holds", head["Cannot enroll yet"].GetProperty("to").GetString());
 
-            // The Cashier signs, and sees nothing of the OJT; the admins only watch it.
+            // Each subsystem's overview asks for its own cards only: OJT and clearance are separate.
+            var headOjt = await CardsAsync(await app.SignedInAsync("academichead@stialaminos.local", StaffPassword), "ojt");
+            Assert.Contains("OJT monitoring", headOjt.Keys);
+            Assert.All(headOjt.Values, c => Assert.DoesNotContain("/clearance", c.GetProperty("to").GetString()));
+            var headClearance = await CardsAsync(await app.SignedInAsync("academichead@stialaminos.local", StaffPassword), "clearance");
+            Assert.Contains("Cannot enroll yet", headClearance.Keys);
+            Assert.All(headClearance.Values, c => Assert.StartsWith("/clearance", c.GetProperty("to").GetString()));
+            var mineOjt = await CardsAsync(await app.SignedInAsync(email, EnlistmentScenario.StudentPassword), "ojt");
+            Assert.Equal(["My OJT"], mineOjt.Keys);
+
+            // The Cashier signs, and sees nothing of the OJT. The Super Admin only watches it; the School
+            // Admin has no OJT at all (the user's decision, Dec 23 2026).
             var cashierCards = await CardsAsync(await app.SignedInAsync("cashier@stialaminos.local", StaffPassword));
             Assert.Equal(["Signing queue"], cashierCards.Keys);
-            foreach (var (user, password) in new[] { ("admin@stialaminos.local", "Admin@Sengen2026"), ("superadmin@stialaminos.local", SengenAppFactory.SuperAdminPassword) })
-            {
-                var admin = await CardsAsync(await app.SignedInAsync(user, password));
-                Assert.False(admin["OJT monitoring"].GetProperty("needsYou").GetBoolean());
-                Assert.DoesNotContain("Clearance requests", admin.Keys);
-            }
+            var superAdmin = await CardsAsync(await app.SignedInAsync("superadmin@stialaminos.local", SengenAppFactory.SuperAdminPassword));
+            Assert.False(superAdmin["OJT monitoring"].GetProperty("needsYou").GetBoolean());
+            Assert.DoesNotContain("Clearance requests", superAdmin.Keys);
+            var schoolAdmin = await app.SignedInAsync("admin@stialaminos.local", "Admin@Sengen2026");
+            var schoolAdminCards = await CardsAsync(schoolAdmin);
+            Assert.DoesNotContain("OJT monitoring", schoolAdminCards.Keys);
+            Assert.DoesNotContain("File backups", schoolAdminCards.Keys);
+            Assert.Empty(await CardsAsync(schoolAdmin, "ojt"));
+            Assert.Equal(HttpStatusCode.Forbidden, (await schoolAdmin.GetAsync("/api/ojt/admin/students")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await schoolAdmin.GetAsync("/api/ojt/admin/setup")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await schoolAdmin.GetAsync("/api/file-backups")).StatusCode);
+            Assert.Equal(0, (await GetAsync(schoolAdmin, "/api/nav/badges")).GetProperty("ojtReview").GetInt32());
         }
 
         [SqlFact]

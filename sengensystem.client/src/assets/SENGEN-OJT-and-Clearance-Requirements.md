@@ -66,6 +66,7 @@ Both subsystems use one set of services for access, files, notices and audit. Mu
 | SH-06 | Accept PDF, JPG and PNG files up to a set size, and reject other types. | Must |
 | SH-07 | Let the administrator change terms, offices and accounts without a code change. | Must |
 | SH-08 | Export reports to PDF and Excel. | Should |
+| SH-09 | Keep the two subsystems apart from the enrollment dashboard: each has its own overview page at the top of its sidebar group (OJT overview, Clearance overview) with what is waiting for the user, their cards and the way into its pages. The School Admin has no OJT card, count or page; the Super Admin watches OJT. _(Added Dec 23, 2026.)_ | Must |
 
 ## OJT Monitoring Subsystem
 

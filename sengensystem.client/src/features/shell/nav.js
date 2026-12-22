@@ -356,6 +356,16 @@ export const navGroups = [
         label: 'OJT Monitoring',
         items: [
             {
+                // The subsystem's own overview: OJT work is not on the main dashboard (Dec 23 2026).
+                // OJT Coordinators get it with OJT monitoring, as a person, from the server's role access.
+                to: '/ojt/home',
+                label: 'OJT overview',
+                icon: 'dashboard',
+                roles: ['AcademicHead'],
+                hideFor: ['SchoolAdmin'],
+                desc: 'What OJT Monitoring has waiting for you, and its pages, in one place.'
+            },
+            {
                 to: '/ojt',
                 label: 'My OJT',
                 icon: 'briefcase',
@@ -395,6 +405,14 @@ export const navGroups = [
     {
         label: 'Student Clearance',
         items: [
+            {
+                // The subsystem's own overview: clearance work is not on the main dashboard (Dec 23 2026).
+                to: '/clearance/home',
+                label: 'Clearance overview',
+                icon: 'dashboard',
+                roles: CLEARANCE_STAFF,
+                desc: 'What Student Clearance has waiting for you, and its pages, in one place.'
+            },
             {
                 to: '/clearance',
                 label: 'My clearance',
