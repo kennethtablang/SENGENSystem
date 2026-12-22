@@ -42,6 +42,7 @@ The student Android app has its own number, because it is released separately (`
 - Admission requirements can be put in order with ↑ and ↓ buttons. Each move is recorded in the audit trail.
 - Revoke on Pre-authorization asks first, and says what the student loses.
 - Confirming a registration emails the student that their SIS is confirmed.
+- A registration on Registration (SIS) opens in a dialog in the middle of the screen instead of a panel sliding in from the side. It stays in place while the list behind it is still, and it asks before closing with a checklist change not saved.
 
 ### Fixes
 

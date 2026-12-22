@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { listRegistrations, getRegistration, updateRegistration, bulkConfirmRegistrations } from './api';
 import { useAuth } from '../auth/useAuth';
@@ -16,6 +17,8 @@ import './registration.css';
 import EnrollmentChip from '../enlistment/EnrollmentChip';
 import { downloadRegistrationForm } from '../evaluation/api';
 import { rowProps } from '../shell/rowProps';
+import { useModalFocus } from '../shell/useModalFocus';
+import { useGuardedClose } from '../shell/useUnsaved';
 
 const STATUSES = [['All', 'All (except rejected)'], ['Submitted', 'Submitted'], ['Confirmed', 'Confirmed'], ['Rejected', 'Rejected']];
 
@@ -24,6 +27,37 @@ const statusChip = {
     Confirmed: 'chip chip-blue',
     Rejected: 'chip chip-yellow'
 };
+
+// A checklist's statuses as one string, to tell whether any select was changed since it was loaded.
+const docsKey = record => record.documents.map(d => `${d.requirementCode}:${d.status}`).join('|');
+
+/* One registration, in a dialog centred over the list. Drawn into document.body so it stays where it
+   is when the list behind it scrolls: inside the page it would be placed against the page's animated
+   container and travel with it. The list does not scroll while the dialog is open. */
+function RecordDialog({ label, head, onClose, changed, keepLocked, children, footer }) {
+    const guard = useGuardedClose(onClose, { changed });
+    const dialogRef = useModalFocus({ onEscape: guard.close });
+
+    // keepLocked changes when a dialog opened from this one (Shift course) closes and unlocks the page.
+    useEffect(() => {
+        document.body.style.overflow = 'hidden';
+        return () => { document.body.style.overflow = ''; };
+    }, [keepLocked]);
+
+    return createPortal(
+        <div className="modal-overlay" {...guard.overlay} role="presentation">
+            <div ref={dialogRef} className="modal reg-record" role="dialog" aria-modal="true" aria-label={label}>
+                <header className="modal-head reg-record-head">
+                    {head}
+                    <button type="button" className="modal-close" onClick={guard.close} aria-label="Close">×</button>
+                </header>
+                <div className="modal-body reg-record-body">{children}</div>
+                <footer className="modal-foot reg-record-foot">{footer}</footer>
+            </div>
+        </div>,
+        document.body
+    );
+}
 
 // Confirming or rejecting a SIS is the Registrar's decision (the admins reach every function).
 // The Admission Officer corrects details and the checklist but does not decide the registration.
@@ -49,9 +83,10 @@ function RegistrationsPage() {
     // "Rejected registrations" button that shows them.
     const [rejectedCount, setRejectedCount] = useState(0);
     const [selected, setSelected] = useState(null); // full detail
+    const [savedDocs, setSavedDocs] = useState(''); // the checklist as last loaded or saved
     const [drawerBusy, setDrawerBusy] = useState(false);
     const [corBusy, setCorBusy] = useState(false);
-    // FR-SIS-17: editing the student's details in the drawer.
+    // FR-SIS-17: editing the student's details in the record dialog.
     const [editing, setEditing] = useState(false);
     const [shifting, setShifting] = useState(false);
     const [details, setDetails] = useState(null);
@@ -111,6 +146,16 @@ function RegistrationsPage() {
         setSelected(null); setEditing(false); setDetailErrors({});
     }
 
+    // Shows a record as the server returned it, so its checklist counts as saved.
+    function show(detail) {
+        setSelected(detail);
+        setSavedDocs(docsKey(detail));
+    }
+
+    // Asked before the dialog closes with a changed checklist or changed details not yet saved.
+    const unsaved = !!selected && (docsKey(selected) !== savedDocs
+        || (editing && !!details && changedDetails(details, pickDetails(selected, canDecide)).length > 0));
+
     function startEdit() {
         setDetails(pickDetails(selected, canDecide)); setDetailErrors({}); setDetailsKey(k => k + 1); setEditing(true);
     }
@@ -122,7 +167,7 @@ function RegistrationsPage() {
         setDrawerBusy(true); setDetailErrors({});
         try {
             const updated = await updateRegistration(selected.id, patch);
-            setSelected(updated);
+            show(updated);
             setEditing(false);
             setReload(r => r + 1);
             notifySuccess(`Details of ${updated.fullName} updated. The student has been notified.`);
@@ -139,7 +184,7 @@ function RegistrationsPage() {
         setDrawerBusy(true);
         try {
             const detail = await getRegistration(id);
-            setSelected(detail);
+            show(detail);
         } catch (err) {
             setError(err.message);
         } finally {
@@ -183,11 +228,11 @@ function RegistrationsPage() {
                 : nextStatus
                     ? `Registration of ${updated.fullName} marked ${nextStatus}.`
                     : `Registration of ${updated.fullName} saved.`);
-            // A rejected registration leaves the queue, so its drawer closes with it
+            // A rejected registration leaves the queue, so its dialog closes with it
             // (unless the Rejected list is the one being viewed).
             if ((nextStatus === 'Rejected' && status !== 'Rejected')
                 || (selected.status === 'Rejected' && status === 'Rejected')) close();
-            else setSelected(updated);
+            else show(updated);
             setReload(r => r + 1);
         } catch (err) {
             setError(err.message);
@@ -331,23 +376,56 @@ function RegistrationsPage() {
                 <ShiftCourseModal
                     registration={selected}
                     onClose={() => setShifting(false)}
-                    onShifted={updated => { setSelected(updated); setShifting(false); setReload(r => r + 1); }}
+                    onShifted={updated => { show(updated); setShifting(false); setReload(r => r + 1); }}
                 />
             )}
 
             {selected && (
-                <div className="reg-drawer-backdrop" onClick={() => { if (!editing) close(); }}>
-                    <aside className="reg-drawer" onClick={e => e.stopPropagation()}>
-                        <header className="reg-drawer-head">
-                            <div>
-                                <h3>{selected.fullName}</h3>
-                                <span className="reg-mono">{selected.studentNumber}</span>
-                                <span className={statusChip[selected.status] || 'chip chip-muted'}>{selected.status}</span>
+                <RecordDialog
+                    label={`Registration of ${selected.fullName}`}
+                    onClose={close}
+                    changed={unsaved}
+                    keepLocked={shifting}
+                    head={(
+                        <div>
+                            <h2>{selected.fullName}</h2>
+                            <span className="reg-mono">{selected.studentNumber}</span>
+                            <span className={statusChip[selected.status] || 'chip chip-muted'}>{selected.status}</span>
+                        </div>
+                    )}
+                    footer={editing ? (<>
+                            <button className="btn btn-ghost" disabled={drawerBusy} onClick={() => { setEditing(false); setDetailErrors({}); }}>
+                                Cancel
+                            </button>
+                            <div className="reg-record-foot-right">
+                                <button className="btn btn-primary" disabled={drawerBusy} onClick={saveDetails}>
+                                    {drawerBusy ? 'Saving…' : 'Save details'}
+                                </button>
                             </div>
-                            <button className="reg-drawer-close" onClick={close} aria-label="Close">×</button>
-                        </header>
-
-                        <div className="reg-drawer-body">
+                        </>) : (<>
+                            <button className="btn btn-ghost" disabled={drawerBusy} onClick={() => save(null)}>
+                                Save checklist
+                            </button>
+                            {canDecide && (
+                            <div className="reg-record-foot-right">
+                                {selected.status !== 'Rejected' ? (
+                                    <button className="btn btn-ghost" disabled={drawerBusy} onClick={() => save('Rejected')}>
+                                        Reject
+                                    </button>
+                                ) : (
+                                    <button className="btn btn-ghost" disabled={drawerBusy} onClick={() => save('Submitted')}>
+                                        Restore to queue
+                                    </button>
+                                )}
+                                {selected.status !== 'Confirmed' && (
+                                    <button className="btn btn-primary" disabled={drawerBusy} onClick={() => save('Confirmed')}>
+                                        {drawerBusy ? 'Saving…' : 'Confirm registration'}
+                                    </button>
+                                )}
+                            </div>
+                            )}
+                        </>)}
+                >
                             {editing ? (
                                 <section className="reg-edit">
                                     <p className="reg-edit-hint">
@@ -429,46 +507,7 @@ function RegistrationsPage() {
                                 </section>
                             )}
                             </>)}
-                        </div>
-
-                        {editing ? (
-                        <footer className="reg-drawer-foot">
-                            <button className="btn btn-ghost" disabled={drawerBusy} onClick={() => { setEditing(false); setDetailErrors({}); }}>
-                                Cancel
-                            </button>
-                            <div className="reg-drawer-foot-right">
-                                <button className="btn btn-primary" disabled={drawerBusy} onClick={saveDetails}>
-                                    {drawerBusy ? 'Saving…' : 'Save details'}
-                                </button>
-                            </div>
-                        </footer>
-                        ) : (
-                        <footer className="reg-drawer-foot">
-                            <button className="btn btn-ghost" disabled={drawerBusy} onClick={() => save(null)}>
-                                Save checklist
-                            </button>
-                            {canDecide && (
-                            <div className="reg-drawer-foot-right">
-                                {selected.status !== 'Rejected' ? (
-                                    <button className="btn btn-ghost" disabled={drawerBusy} onClick={() => save('Rejected')}>
-                                        Reject
-                                    </button>
-                                ) : (
-                                    <button className="btn btn-ghost" disabled={drawerBusy} onClick={() => save('Submitted')}>
-                                        Restore to queue
-                                    </button>
-                                )}
-                                {selected.status !== 'Confirmed' && (
-                                    <button className="btn btn-primary" disabled={drawerBusy} onClick={() => save('Confirmed')}>
-                                        {drawerBusy ? 'Saving…' : 'Confirm registration'}
-                                    </button>
-                                )}
-                            </div>
-                            )}
-                        </footer>
-                        )}
-                    </aside>
-                </div>
+                </RecordDialog>
             )}
         </div>
     );
