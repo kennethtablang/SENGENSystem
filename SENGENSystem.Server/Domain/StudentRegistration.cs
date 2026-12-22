@@ -37,6 +37,19 @@ namespace SENGENSystem.Server.Domain
         public ProgramTrack Program { get; set; }
 
         /// <summary>
+        /// The course the student shifted from, when they moved to <see cref="Program"/> from another course
+        /// of the school (FR-SIS-22). A shiftee is credit-evaluated against the new curriculum, like a
+        /// transferee; the history of every shift is in <see cref="ProgramShift"/>.
+        /// </summary>
+        public ProgramTrack? ShiftedFromProgram { get; set; }
+
+        /// <summary>
+        /// The term the student started <see cref="Program"/> in, when that is not the term they first
+        /// registered in (a shift). Their curriculum is the one in force in this term's school year.
+        /// </summary>
+        public Guid? ProgramEntrySemesterId { get; set; }
+
+        /// <summary>
         /// The curriculum year this student is taking subjects in (1–4). Derived rather than asked
         /// for: a new enrollee starts at 1, a transferee gets the level their credited units earn
         /// them once the Registrar completes their evaluation, and a returning student moves up a

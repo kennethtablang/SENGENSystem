@@ -143,11 +143,11 @@ namespace SENGENSystem.Server.Features.Reports.Prospectus
             {
                 return Results.NotFound(new { message = "Registration not found." });
             }
-            if (registration.StudentType != StudentType.Transferee)
+            if (!StudentStanding.NeedsCreditEvaluation(registration))
             {
                 return Results.BadRequest(new
                 {
-                    message = $"{registration.FullName} is a new student — only transferees are credit-evaluated."
+                    message = $"{registration.FullName} is a new student — only transferees and shiftees are credit-evaluated."
                 });
             }
 
@@ -299,7 +299,7 @@ namespace SENGENSystem.Server.Features.Reports.Prospectus
                 registration.OfficialStudentNumber ?? registration.StudentNumber,
                 registration.Program.ToString(),
                 YearLevelPolicy.Label(registration.YearLevel),
-                registration.StudentType == StudentType.Transferee ? "Transferee" : "New student",
+                StudentStanding.RouteLabel(registration),
                 semester?.Name ?? "the active term",
                 rows,
                 completion,
@@ -376,7 +376,7 @@ namespace SENGENSystem.Server.Features.Reports.Prospectus
         private static StudentProspectusHeader HeaderFor(StudentRegistration r) => new(
             r.FullName,
             r.OfficialStudentNumber ?? r.StudentNumber,
-            r.StudentType == StudentType.Transferee ? "Transferee" : "New student",
+            StudentStanding.RouteLabel(r),
             YearLevelPolicy.Label(r.YearLevel));
 
         private static HashSet<string> CreditedCodes(Domain.TransfereeEvaluation? evaluation) =>

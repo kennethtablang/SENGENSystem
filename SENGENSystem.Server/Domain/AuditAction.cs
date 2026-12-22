@@ -251,6 +251,9 @@ namespace SENGENSystem.Server.Domain
         RoleAccessChanged = 125,
 
         /// <summary>The Academic Head made a faculty member an OJT Coordinator, or ended it.</summary>
-        OjtCoordinatorChanged = 126
+        OjtCoordinatorChanged = 126,
+
+        /// <summary>The Registrar moved a student to another course (a shiftee, FR-SIS-22).</summary>
+        ProgramShifted = 127
     }
 }

@@ -55,18 +55,22 @@ namespace SENGENSystem.Server.Features.Enlistment
             {
                 blockers.Add("The Admission Office has not yet cleared you for online slot selection.");
             }
-            // FR-EVAL-02: a transferee's credit evaluation comes before enlistment. Until the
-            // Registrar has ruled on which of their previous subjects count here, there is no
-            // honest answer to which subjects are theirs to take — so there is nothing to enlist in.
-            if (registration.StudentType == StudentType.Transferee)
+            // FR-EVAL-02: a transferee's credit evaluation comes before enlistment, and so does a
+            // shiftee's (FR-SIS-22). Until the Registrar has ruled on which of their previous subjects
+            // count here, there is no honest answer to which subjects are theirs to take — so there is
+            // nothing to enlist in.
+            if (SENGENSystem.Server.Features.Registration.StudentStanding.NeedsCreditEvaluation(registration))
             {
                 var evaluated = await db.TransfereeEvaluations.AsNoTracking()
                     .AnyAsync(e => e.StudentRegistrationId == registration.Id
                         && e.Status == TransfereeEvaluationStatus.Completed, cancellationToken);
                 if (!evaluated)
                 {
-                    blockers.Add("The Registrar has not finished evaluating your transfer credits yet. "
-                        + "Your subjects for the term are set once that evaluation is complete.");
+                    blockers.Add(registration.ShiftedFromProgram is { } from
+                        ? $"The Registrar has not finished deciding which of your {from} subjects count in {registration.Program} yet. "
+                            + "Your subjects for the term are set once that evaluation is complete."
+                        : "The Registrar has not finished evaluating your transfer credits yet. "
+                            + "Your subjects for the term are set once that evaluation is complete.");
                 }
             }
 

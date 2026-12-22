@@ -30,7 +30,8 @@ namespace SENGENSystem.Server.Features.Registration.TransfereeEvaluation
         int ToTakeUnits,
         int UndecidedCount,
         int YearLevel,
-        string? EvaluatedAtUtc);
+        string? EvaluatedAtUtc,
+        string? ShiftedFrom = null);
 
     /// <summary>The full evaluation sheet for one transferee.</summary>
     public record EvaluationSheetDto(
@@ -55,7 +56,8 @@ namespace SENGENSystem.Server.Features.Registration.TransfereeEvaluation
         int StudentYearLevel,
         string? Remarks,
         string? EvaluatedAtUtc,
-        IReadOnlyList<EvaluationSubjectDto> Subjects);
+        IReadOnlyList<EvaluationSubjectDto> Subjects,
+        string? ShiftedFrom = null);
 
     /// <summary>A saved decision for one subject.</summary>
     public record EvaluationItemRequest(

@@ -44,7 +44,7 @@ namespace SENGENSystem.Server.Features.Registration.TransfereeEvaluation
             AppDbContext db, CancellationToken ct)
         {
             var query = db.StudentRegistrations.AsNoTracking()
-                .Where(r => r.StudentType == StudentType.Transferee
+                .Where(r => (r.StudentType == StudentType.Transferee || r.ShiftedFromProgram != null)
                     && r.Status != RegistrationStatus.Rejected)
                 .Include(r => r.Semester)
                 .AsQueryable();
@@ -56,7 +56,8 @@ namespace SENGENSystem.Server.Features.Registration.TransfereeEvaluation
             if (string.IsNullOrWhiteSpace(search)
                 && await db.GetActiveSemesterIdAsync(ct) is { } activeSemesterId)
             {
-                query = query.Where(r => r.SemesterId == activeSemesterId);
+                // A shiftee belongs to the term they shifted in.
+                query = query.Where(r => r.SemesterId == activeSemesterId || r.ProgramEntrySemesterId == activeSemesterId);
             }
 
             if (!string.IsNullOrWhiteSpace(search))
@@ -159,7 +160,8 @@ namespace SENGENSystem.Server.Features.Registration.TransfereeEvaluation
                     totals.ToTake,
                     totals.Undecided,
                     r.YearLevel,
-                    Iso(evaluation?.EvaluatedAtUtc));
+                    Iso(evaluation?.EvaluatedAtUtc),
+                    r.ShiftedFromProgram?.ToString());
             });
 
             var list = rows.ToList();
@@ -191,11 +193,11 @@ namespace SENGENSystem.Server.Features.Registration.TransfereeEvaluation
             {
                 return Results.NotFound(new { message = "Registration not found." });
             }
-            if (registration.StudentType != StudentType.Transferee)
+            if (!StudentStanding.NeedsCreditEvaluation(registration))
             {
                 return Results.BadRequest(new
                 {
-                    message = $"{registration.FullName} is a new student — only transferees are credit-evaluated."
+                    message = $"{registration.FullName} is a new student — only transferees and shiftees are credit-evaluated."
                 });
             }
 
@@ -223,11 +225,11 @@ namespace SENGENSystem.Server.Features.Registration.TransfereeEvaluation
             {
                 return Results.NotFound(new { message = "Registration not found." });
             }
-            if (registration.StudentType != StudentType.Transferee)
+            if (!StudentStanding.NeedsCreditEvaluation(registration))
             {
                 return Results.BadRequest(new
                 {
-                    message = $"{registration.FullName} is a new student — only transferees are credit-evaluated."
+                    message = $"{registration.FullName} is a new student — only transferees and shiftees are credit-evaluated."
                 });
             }
 
@@ -280,8 +282,13 @@ namespace SENGENSystem.Server.Features.Registration.TransfereeEvaluation
                 var item = evaluation.Items.FirstOrDefault(i => i.SubjectId == incoming.SubjectId);
                 if (item is null)
                 {
-                    item = new TransfereeEvaluationItem { SubjectId = incoming.SubjectId };
+                    // Added through the set, not only the collection: the item's key is set in code, so
+                    // a new row found on an evaluation already tracked would be taken for an existing
+                    // one and updated (0 rows, a concurrency error). A shiftee's sheet hits this on its
+                    // first save, since the shift wrote only the carried-over subjects.
+                    item = new TransfereeEvaluationItem { SubjectId = incoming.SubjectId, TransfereeEvaluation = evaluation };
                     evaluation.Items.Add(item);
+                    db.TransfereeEvaluationItems.Add(item);
                 }
                 item.Decision = decision;
                 // Provenance only means something on a credit; clear it when the verdict changes,
@@ -407,7 +414,9 @@ namespace SENGENSystem.Server.Features.Registration.TransfereeEvaluation
             {
                 notifier.Notify(studentUserId, NotificationKind.TransfereeEvaluation,
                     "Your credit evaluation is complete",
-                    $"The Registrar credited {totals.Credited} units from your previous school. You are entering as "
+                    (registration.ShiftedFromProgram is { } from
+                        ? $"The Registrar credited {totals.Credited} units from your {from} subjects toward {registration.Program}. You are entering as "
+                        : $"The Registrar credited {totals.Credited} units from your previous school. You are entering as ")
                     + $"{YearLevelPolicy.Label(assigned)} with {totals.ToTake} units to take. You can now enlist in subjects.",
                     "/enlistment");
             }
@@ -575,7 +584,8 @@ namespace SENGENSystem.Server.Features.Registration.TransfereeEvaluation
                 registration.YearLevel,
                 evaluation?.Remarks,
                 Iso(evaluation?.EvaluatedAtUtc),
-                rows);
+                rows,
+                registration.ShiftedFromProgram?.ToString());
         }
 
         private static string? Trimmed(string? value) =>

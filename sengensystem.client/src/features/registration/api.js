@@ -123,3 +123,17 @@ export function getMyRegistration() {
 export function updateMyRegistration(patch) {
     return apiFetch('/api/registration/mine', { method: 'PUT', body: patch });
 }
+
+// ---- FR-SIS-22: shift to another course (Registrar) ----
+
+// The choices, and what shifting to `program` from `semesterId` would carry over or what stops it.
+export function previewShift(id, program, semesterId) {
+    const query = new URLSearchParams();
+    if (program) query.set('program', program);
+    if (semesterId) query.set('semesterId', semesterId);
+    return apiFetch(`/api/registration/${id}/shift?${query}`);
+}
+
+export function shiftProgram(id, data) {
+    return apiFetch(`/api/registration/${id}/shift`, { method: 'POST', body: data });
+}

@@ -91,9 +91,10 @@ export default function TransfereeEvaluationPage() {
                 <div>
                     <h2>Evaluate transferee</h2>
                     <p className="reg-sub">
-                        Rule on each subject a transferee brings from their previous school. Credited subjects
-                        are not retaken; the rest is their load here. The units you credit decide the year level
-                        they enter at — and a transferee cannot enlist until this is completed.
+                        Rule on each subject a transferee brings from their previous school, or a shiftee from
+                        their old course here (subjects they passed that the new curriculum shares are already
+                        credited). Credited subjects are not retaken; the rest is their load here. The units you
+                        credit decide the year level they enter at — and neither can enlist until this is completed.
                     </p>
                 </div>
                 <div className="reg-controls">
@@ -131,8 +132,8 @@ export default function TransfereeEvaluationPage() {
             ) : rows.length === 0 ? (
                 <p className="reg-empty">
                     {appliedSearch
-                        ? 'No transferees match your search.'
-                        : 'No transferee registrations for this view.'}
+                        ? 'No transferees or shiftees match your search.'
+                        : 'No transferees or shiftees for this view.'}
                 </p>
             ) : (
                 <div className="card reg-table-wrap">
@@ -158,7 +159,10 @@ export default function TransfereeEvaluationPage() {
                                         )}
                                     </td>
                                     <td><strong>{row.fullName}</strong></td>
-                                    <td>{row.program}</td>
+                                    <td>
+                                        {row.program}
+                                        {row.shiftedFrom && <span className="reg-when reg-wrap">Shiftee from {row.shiftedFrom}</span>}
+                                    </td>
                                     <td>
                                         {row.status === 'Pending'
                                             ? <span className="reg-when">—</span>
@@ -191,7 +195,7 @@ export default function TransfereeEvaluationPage() {
             )}
 
             <p className="doc-footnote">
-                {counts.pendingCount} transferee{counts.pendingCount === 1 ? '' : 's'} awaiting evaluation ·
+                {counts.pendingCount} awaiting evaluation ·
                 {' '}{counts.completedCount} completed.
             </p>
 
@@ -433,7 +437,9 @@ function EvaluationSheet({ registrationId, onClose, onChanged, onAlert }) {
                                 <span className="reg-mono">{sheet.officialStudentNumber || sheet.registrationNumber}</span>
                                 <span>·</span>
                                 <span>{sheet.program}</span>
-                                {sheet.schoolName && <><span>·</span><span>from {sheet.schoolName}</span></>}
+                                {sheet.shiftedFrom
+                                    ? <><span>·</span><span>shifted from {sheet.shiftedFrom}</span></>
+                                    : sheet.schoolName && <><span>·</span><span>from {sheet.schoolName}</span></>}
                                 {sheet.curriculumName && <><span>·</span><span>{sheet.curriculumName}</span></>}
                             </div>
 

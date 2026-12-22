@@ -32,10 +32,20 @@ namespace SENGENSystem.Server.Features.Registration
         public static async Task<Domain.Curriculum?> ResolveAsync(
             AppDbContext db, StudentRegistration registration, CancellationToken cancellationToken)
         {
-            var program = registration.Program.ToString();
+            return await ResolveForAsync(db, registration.Program.ToString(),
+                registration.ProgramEntrySemesterId ?? registration.SemesterId, cancellationToken);
+        }
 
+        /// <summary>
+        /// The curriculum of <paramref name="program"/> for a student who starts it in <paramref name="entrySemesterId"/>:
+        /// the one in force that school year, else the program's active one. A shiftee's entry term is the term they
+        /// shifted in (<see cref="StudentRegistration.ProgramEntrySemesterId"/>).
+        /// </summary>
+        public static async Task<Domain.Curriculum?> ResolveForAsync(
+            AppDbContext db, string program, Guid? entrySemesterId, CancellationToken cancellationToken)
+        {
             var entryYearId = await db.Semesters.AsNoTracking()
-                .Where(s => s.Id == registration.SemesterId)
+                .Where(s => s.Id == entrySemesterId)
                 .Select(s => s.SchoolYearId)
                 .FirstOrDefaultAsync(cancellationToken);
 

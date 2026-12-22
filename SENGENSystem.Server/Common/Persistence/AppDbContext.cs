@@ -53,6 +53,7 @@ namespace SENGENSystem.Server.Common.Persistence
         public DbSet<AdmissionRequirementProgram> AdmissionRequirementPrograms => Set<AdmissionRequirementProgram>();
 
         public DbSet<TransfereeEvaluation> TransfereeEvaluations => Set<TransfereeEvaluation>();
+        public DbSet<ProgramShift> ProgramShifts => Set<ProgramShift>();
 
         public DbSet<TransfereeEvaluationItem> TransfereeEvaluationItems => Set<TransfereeEvaluationItem>();
 
@@ -523,6 +524,8 @@ namespace SENGENSystem.Server.Common.Persistence
                 reg.Property(r => r.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
                 reg.Property(r => r.StudentType).HasConversion<string>().HasMaxLength(20).IsRequired();
                 reg.Property(r => r.Program).HasConversion<string>().HasMaxLength(10).IsRequired();
+                reg.Property(r => r.ShiftedFromProgram).HasConversion<string>().HasMaxLength(10);
+                reg.HasOne<Semester>().WithMany().HasForeignKey(r => r.ProgramEntrySemesterId).OnDelete(DeleteBehavior.Restrict);
                 reg.Property(r => r.CivilStatus).HasConversion<string>().HasMaxLength(20).IsRequired();
                 reg.Property(r => r.Gender).HasConversion<string>().HasMaxLength(10).IsRequired();
                 reg.Property(r => r.LastSchoolLevel).HasConversion<string>().HasMaxLength(30).IsRequired();
@@ -615,6 +618,20 @@ namespace SENGENSystem.Server.Common.Persistence
                     .WithOne(i => i.TransfereeEvaluation!)
                     .HasForeignKey(i => i.TransfereeEvaluationId)
                     .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<ProgramShift>(shift =>
+            {
+                shift.Property(s => s.FromProgram).HasConversion<string>().HasMaxLength(10).IsRequired();
+                shift.Property(s => s.ToProgram).HasConversion<string>().HasMaxLength(10).IsRequired();
+                shift.Property(s => s.Reason).HasMaxLength(500).IsRequired();
+                shift.Property(s => s.PreviousCredits).HasMaxLength(4000);
+                shift.HasIndex(s => s.StudentRegistrationId);
+                shift.HasOne(s => s.StudentRegistration).WithMany()
+                    .HasForeignKey(s => s.StudentRegistrationId).OnDelete(DeleteBehavior.Cascade);
+                // A term a student shifted in is part of their history, like their entry term.
+                shift.HasOne(s => s.Semester).WithMany()
+                    .HasForeignKey(s => s.SemesterId).OnDelete(DeleteBehavior.Restrict);
             });
 
             modelBuilder.Entity<TransfereeEvaluationItem>(item =>

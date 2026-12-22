@@ -1001,3 +1001,21 @@ td.reg-actions > * + * { margin-left: 0.4rem; }
   border-color: var(--line, #dbe2f0);
   background: transparent;
 }
+
+/* FR-SIS-22: Shift course dialog */
+.shift-modal { width: min(640px, 94vw); }
+.shift-preview { margin: 0.6rem 0 0.9rem; }
+.shift-reason-hint { display: flex; justify-content: space-between; gap: 1rem; }
+.shift-preview .alert ul { margin: 0.3rem 0 0 1.1rem; }
+.shift-carry {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 14rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.shift-carry li { padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line); font-size: 0.86rem; }
+.shift-carry li:last-child { border-bottom: none; }
+.shift-carry .reg-when { display: block; }

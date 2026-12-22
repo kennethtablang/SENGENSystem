@@ -845,13 +845,16 @@ function StudentDashboard() {
         // FR-EVAL: a transferee has one more gate than a new enrollee — the Registrar has to rule
         // on which of their previous subjects count here before there is anything to enlist in. The
         // step only exists for them, so a new student's journey is unchanged.
-        ...(r?.studentType === 'Transferee' ? [{
+        // A shiftee (FR-SIS-22) has the same step: the server sends an evaluation status for both.
+        ...(r?.evaluationStatus ? [{
             title: 'Get your credits evaluated',
             detail: r.evaluationStatus === 'Completed'
                 ? `${r.creditedUnits} units credited · ${r.toTakeUnits} units to take · ${r.yearLevelLabel}`
                 : r.evaluationStatus === 'InProgress'
                     ? 'The Registrar is working through your subjects.'
-                    : 'The Registrar reviews your transcript and rules on each subject.',
+                    : r.shiftedFrom
+                        ? `The Registrar rules on which of your ${r.shiftedFrom} subjects count in ${r.program}.`
+                        : 'The Registrar reviews your transcript and rules on each subject.',
             done: r.evaluationStatus === 'Completed',
             to: '/my-subjects'
         }] : []),

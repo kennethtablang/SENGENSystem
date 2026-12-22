@@ -66,6 +66,7 @@ using SENGENSystem.Server.Features.Publishing.GetPublishedSchedule;
 using SENGENSystem.Server.Features.Publishing.PublishSchedule;
 using SENGENSystem.Server.Features.Registration.Manage;
 using SENGENSystem.Server.Features.Registration.SelfService;
+using SENGENSystem.Server.Features.Registration.Shift;
 using SENGENSystem.Server.Features.Reports;
 using SENGENSystem.Server.Features.Reports.FacultyLoading;
 using SENGENSystem.Server.Features.Reports.Live;
@@ -444,6 +445,7 @@ namespace SENGENSystem.Server
             app.MapListRegistrations();
             app.MapGetRegistration();
             app.MapUpdateRegistration();
+            app.MapShiftProgram();
             app.MapBulkConfirm();
             app.MapMyRegistration();
             app.MapLinkAccount();

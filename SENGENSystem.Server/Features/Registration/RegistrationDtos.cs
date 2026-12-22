@@ -115,6 +115,9 @@ namespace SENGENSystem.Server.Features.Registration
         // Filled only by the Registrar's detail read; empty everywhere else.
         public IReadOnlyList<LikelyDuplicateDto> LikelyDuplicates { get; init; } = [];
 
+        // FR-SIS-22: the course a shiftee came from.
+        public string? ShiftedFrom { get; init; }
+
         public static StudentRegistrationDto From(StudentRegistration r, RequirementCatalog catalog) =>
             new(
                 r.Id,
@@ -160,7 +163,10 @@ namespace SENGENSystem.Server.Features.Registration
                 DocumentChecklist.Applicable(r, catalog)
                     .OrderBy(d => catalog.Order(d.RequirementCode))
                     .Select(d => RegistrationDocumentDto.From(d, catalog))
-                    .ToList());
+                    .ToList())
+            {
+                ShiftedFrom = r.ShiftedFromProgram?.ToString()
+            };
     }
 
     /// <summary>A returning-student term-activation request in the Admission Officer's queue.</summary>

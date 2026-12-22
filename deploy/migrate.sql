@@ -68,7 +68,7 @@ BEGIN
     SELECT @Found = LEFT(STRING_AGG(CAST(name AS nvarchar(max)), N', '), 1000)
     FROM sys.tables
     WHERE schema_id = SCHEMA_ID()
-      AND name IN (N'AdmissionRequirementPrograms', N'AdmissionRequirements', N'AuditEntries', N'Buildings', N'ClassSections', N'ClearanceCertificates', N'ClearanceItems', N'ClearanceNoteTemplates', N'ClearanceOffices', N'ClearanceOverrides', N'ClearancePeriods', N'Clearances', N'ClearanceSignatories', N'ClearanceTypeOffices', N'ClearanceTypes', N'Curricula', N'CurriculumSchoolYears', N'Deficiencies', N'DtrLogEntries', N'DtrPunches', N'DutyDays', N'FacultyLoadAssignments', N'FacultyProfiles', N'FacultyTimePreferences', N'FeedbackReports', N'FeedbackScreenshots', N'FileBackupItems', N'FileBackups', N'HostEstablishments', N'JournalImages', N'Notifications', N'OjtCoordinators', N'OjtDocuments', N'OjtDutyHours', N'OjtPaperDetails', N'OjtPlacements', N'OjtRequirements', N'OjtTemplates', N'OutboxEmails', N'PromissoryNotes', N'RegistrationDocuments', N'ResumeItems', N'ResumeProfiles', N'RoleFunctionRules', N'Rooms', N'ScheduleAssignments', N'SchoolYears', N'Sections', N'Semesters', N'SigningRequests', N'SlotRequests', N'StoredFiles', N'StudentOjts', N'StudentRegistrations', N'StudentSubjectRecords', N'SubjectPrerequisites', N'Subjects', N'SurveyCampaigns', N'SurveyInvitations', N'SurveyResponses', N'SystemSettings', N'TermActivations', N'TimeSlots', N'TransfereeEvaluationItems', N'TransfereeEvaluations', N'UserAvatars', N'Users');
+      AND name IN (N'AdmissionRequirementPrograms', N'AdmissionRequirements', N'AuditEntries', N'Buildings', N'ClassSections', N'ClearanceCertificates', N'ClearanceItems', N'ClearanceNoteTemplates', N'ClearanceOffices', N'ClearanceOverrides', N'ClearancePeriods', N'Clearances', N'ClearanceSignatories', N'ClearanceTypeOffices', N'ClearanceTypes', N'Curricula', N'CurriculumSchoolYears', N'Deficiencies', N'DtrLogEntries', N'DtrPunches', N'DutyDays', N'FacultyLoadAssignments', N'FacultyProfiles', N'FacultyTimePreferences', N'FeedbackReports', N'FeedbackScreenshots', N'FileBackupItems', N'FileBackups', N'HostEstablishments', N'JournalImages', N'Notifications', N'OjtCoordinators', N'OjtDocuments', N'OjtDutyHours', N'OjtPaperDetails', N'OjtPlacements', N'OjtRequirements', N'OjtTemplates', N'OutboxEmails', N'ProgramShifts', N'PromissoryNotes', N'RegistrationDocuments', N'ResumeItems', N'ResumeProfiles', N'RoleFunctionRules', N'Rooms', N'ScheduleAssignments', N'SchoolYears', N'Sections', N'Semesters', N'SigningRequests', N'SlotRequests', N'StoredFiles', N'StudentOjts', N'StudentRegistrations', N'StudentSubjectRecords', N'SubjectPrerequisites', N'Subjects', N'SurveyCampaigns', N'SurveyInvitations', N'SurveyResponses', N'SystemSettings', N'TermActivations', N'TimeSlots', N'TransfereeEvaluationItems', N'TransfereeEvaluations', N'UserAvatars', N'Users');
     IF @Found IS NOT NULL
     BEGIN
         SET @Message = N'"' + @Db + N'" already has tables that SEN-GEN creates, but no record of which updates made them: ' + @Found
@@ -2337,14 +2337,51 @@ GO
 IF @@ERROR <> 0 SET NOEXEC ON;
 GO
 
+-- 20261222025415_AddProgramShifts
+DECLARE @Run bit;
+EXEC sp_executesql N'SELECT @Run = CASE WHEN EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = @Id) THEN 0 ELSE 1 END',
+    N'@Run bit OUTPUT, @Id nvarchar(150)', @Run OUTPUT, N'20261222025415_AddProgramShifts';
+IF @Run = 1
+BEGIN
+BEGIN TRANSACTION;
+EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [ProgramEntrySemesterId] uniqueidentifier NULL;');
+EXEC(N'    ALTER TABLE [StudentRegistrations] ADD [ShiftedFromProgram] nvarchar(10) NULL;');
+EXEC(N'    CREATE TABLE [ProgramShifts] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentRegistrationId] uniqueidentifier NOT NULL,
+        [FromProgram] nvarchar(10) NOT NULL,
+        [ToProgram] nvarchar(10) NOT NULL,
+        [SemesterId] uniqueidentifier NOT NULL,
+        [Reason] nvarchar(500) NOT NULL,
+        [CarriedOver] int NOT NULL,
+        [PreviousCredits] nvarchar(4000) NULL,
+        [ShiftedByUserId] uniqueidentifier NULL,
+        [ShiftedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_ProgramShifts] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ProgramShifts_Semesters_SemesterId] FOREIGN KEY ([SemesterId]) REFERENCES [Semesters] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ProgramShifts_StudentRegistrations_StudentRegistrationId] FOREIGN KEY ([StudentRegistrationId]) REFERENCES [StudentRegistrations] ([Id]) ON DELETE CASCADE
+    );');
+EXEC(N'    CREATE INDEX [IX_StudentRegistrations_ProgramEntrySemesterId] ON [StudentRegistrations] ([ProgramEntrySemesterId]);');
+EXEC(N'    CREATE INDEX [IX_ProgramShifts_SemesterId] ON [ProgramShifts] ([SemesterId]);');
+EXEC(N'    CREATE INDEX [IX_ProgramShifts_StudentRegistrationId] ON [ProgramShifts] ([StudentRegistrationId]);');
+EXEC(N'    ALTER TABLE [StudentRegistrations] ADD CONSTRAINT [FK_StudentRegistrations_Semesters_ProgramEntrySemesterId] FOREIGN KEY ([ProgramEntrySemesterId]) REFERENCES [Semesters] ([Id]) ON DELETE NO ACTION;');
+EXEC(N'    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N''20261222025415_AddProgramShifts'', N''10.0.9'');');
+COMMIT;
+PRINT N'Applied 20261222025415_AddProgramShifts';
+END;
+GO
+IF @@ERROR <> 0 SET NOEXEC ON;
+GO
+
 SET NOEXEC OFF;
 GO
 -- RESULT
 DECLARE @Applied int = 0;
 IF COL_LENGTH(N'[__EFMigrationsHistory]', N'MigrationId') IS NOT NULL
-    EXEC sp_executesql N'SELECT @Applied = COUNT(*) FROM [__EFMigrationsHistory] WHERE [MigrationId] IN (N''20260714061629_InitialCreate'', N''20260714065606_AddScheduling'', N''20260714124831_AddAuditTrail'', N''20260714203027_AddStudentRegistration'', N''20260715024048_AddAcademicSetup'', N''20260715033152_AddCurriculum'', N''20260715235931_AddFacultyLoad'', N''20260716011513_AddSubjectTerm'', N''20260716021545_AddSemesterTermAndCurriculumEffectivity'', N''20260716034720_AddClassSection'', N''20260716040158_AddClassSectionSemester'', N''20260716041413_AddClassSectionToFacultyLoad'', N''20260716094136_AddStudentLinkAndPreAuthorization'', N''20260716095327_AddEnlistment'', N''20260716120000_AddSubjectHours'', N''20260716142217_AddFacultyTimePreferences'', N''20260716231155_AddNotifications'', N''20260716233438_AddAccountFlowsAndEmployeeId'', N''20260717063803_AddArchiving'', N''20260717121033_SystemParametersDomainMigrate'', N''20260720090529_CurriculumArchiving'', N''20260720092458_AddEnrollmentStage'', N''20260721055402_AddRoomKindAndSubjectDelivery'', N''20260721130000_AddScheduleFinalization'', N''20260724100333_AddOfficialStudentNumber'', N''20260724134942_AddRequirementCatalog'', N''20260724160000_AddConstraintWeightsAndMustChangePassword'', N''20260725120000_AddClassSectionCurriculum'', N''20260725130000_AddTimeSlotIsAllowable'', N''20260725140000_AddEnrollmentAndEngineParameters'', N''20260725150000_AddTwoFactorAuth'', N''20260725160000_AddRatingSurvey'', N''20260726121743_AddSurveyCollectionControl'', N''20260727111914_AddRequirementApplicabilityAndClassStart'', N''20260727121150_AddTransfereeEvaluationAndYearLevel'', N''20260727233553_AddTermActivationControlAndConfirmation'', N''20260729112156_AddSeatDrop'', N''20260805132530_AddStudentSubjectRecord'', N''20260805140016_AddChecklistProvenanceAndScheduleConcurrency'', N''20260805142320_AddLoginLockout'', N''20260805143506_AddEmailOutboxAndReminderInterval'', N''20261008132414_AddInstitutionName'', N''20261112110628_AddReportFidelityFields'', N''20261128045250_AddDocumentSubmittedOn'', N''20261128053355_AddUserAvatar'', N''20261203133832_AddUserSessionVersion'', N''20261214073154_AddFeedbackReports'', N''20261217034033_AddOjtAndClearance'', N''20261217035813_OjtPlacementAgencyDetails'', N''20261217043039_OjtMoaTemplate'', N''20261218014904_OjtTimeLog'', N''20261218064549_OjtDutySchedule'', N''20261218082846_OjtPapers'', N''20261218122728_AuditOldAndNewValues'', N''20261218141414_ClearanceTypes'', N''20261218141634_IdleSignOut'', N''20261218212241_AgencyMoa'', N''20261218221008_ClearanceHoldsAndFileBackups'', N''20261218230301_RoleAccess'', N''20261219031510_OjtCoordinators'', N''20261219092311_AddEnrollmentAutomation'', N''20261220094019_AddCloseTermSwitch'')',
+    EXEC sp_executesql N'SELECT @Applied = COUNT(*) FROM [__EFMigrationsHistory] WHERE [MigrationId] IN (N''20260714061629_InitialCreate'', N''20260714065606_AddScheduling'', N''20260714124831_AddAuditTrail'', N''20260714203027_AddStudentRegistration'', N''20260715024048_AddAcademicSetup'', N''20260715033152_AddCurriculum'', N''20260715235931_AddFacultyLoad'', N''20260716011513_AddSubjectTerm'', N''20260716021545_AddSemesterTermAndCurriculumEffectivity'', N''20260716034720_AddClassSection'', N''20260716040158_AddClassSectionSemester'', N''20260716041413_AddClassSectionToFacultyLoad'', N''20260716094136_AddStudentLinkAndPreAuthorization'', N''20260716095327_AddEnlistment'', N''20260716120000_AddSubjectHours'', N''20260716142217_AddFacultyTimePreferences'', N''20260716231155_AddNotifications'', N''20260716233438_AddAccountFlowsAndEmployeeId'', N''20260717063803_AddArchiving'', N''20260717121033_SystemParametersDomainMigrate'', N''20260720090529_CurriculumArchiving'', N''20260720092458_AddEnrollmentStage'', N''20260721055402_AddRoomKindAndSubjectDelivery'', N''20260721130000_AddScheduleFinalization'', N''20260724100333_AddOfficialStudentNumber'', N''20260724134942_AddRequirementCatalog'', N''20260724160000_AddConstraintWeightsAndMustChangePassword'', N''20260725120000_AddClassSectionCurriculum'', N''20260725130000_AddTimeSlotIsAllowable'', N''20260725140000_AddEnrollmentAndEngineParameters'', N''20260725150000_AddTwoFactorAuth'', N''20260725160000_AddRatingSurvey'', N''20260726121743_AddSurveyCollectionControl'', N''20260727111914_AddRequirementApplicabilityAndClassStart'', N''20260727121150_AddTransfereeEvaluationAndYearLevel'', N''20260727233553_AddTermActivationControlAndConfirmation'', N''20260729112156_AddSeatDrop'', N''20260805132530_AddStudentSubjectRecord'', N''20260805140016_AddChecklistProvenanceAndScheduleConcurrency'', N''20260805142320_AddLoginLockout'', N''20260805143506_AddEmailOutboxAndReminderInterval'', N''20261008132414_AddInstitutionName'', N''20261112110628_AddReportFidelityFields'', N''20261128045250_AddDocumentSubmittedOn'', N''20261128053355_AddUserAvatar'', N''20261203133832_AddUserSessionVersion'', N''20261214073154_AddFeedbackReports'', N''20261217034033_AddOjtAndClearance'', N''20261217035813_OjtPlacementAgencyDetails'', N''20261217043039_OjtMoaTemplate'', N''20261218014904_OjtTimeLog'', N''20261218064549_OjtDutySchedule'', N''20261218082846_OjtPapers'', N''20261218122728_AuditOldAndNewValues'', N''20261218141414_ClearanceTypes'', N''20261218141634_IdleSignOut'', N''20261218212241_AgencyMoa'', N''20261218221008_ClearanceHoldsAndFileBackups'', N''20261218230301_RoleAccess'', N''20261219031510_OjtCoordinators'', N''20261219092311_AddEnrollmentAutomation'', N''20261220094019_AddCloseTermSwitch'', N''20261222025415_AddProgramShifts'')',
         N'@Applied int OUTPUT', @Applied OUTPUT;
-SELECT CASE WHEN @Applied = 62 THEN N'DONE: the database is up to date.'
+SELECT CASE WHEN @Applied = 63 THEN N'DONE: the database is up to date.'
             ELSE N'NOT FINISHED: read the first red message in the Messages tab.' END AS Result,
-       DB_NAME() AS DatabaseName, @Applied AS UpdatesApplied, 62 AS UpdatesInScript;
+       DB_NAME() AS DatabaseName, @Applied AS UpdatesApplied, 63 AS UpdatesInScript;
 GO

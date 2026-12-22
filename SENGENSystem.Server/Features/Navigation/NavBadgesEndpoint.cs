@@ -86,9 +86,9 @@ namespace SENGENSystem.Server.Features.Navigation
             // it is signed off, so this is the queue that holds their whole term up (FR-EVAL).
             var evaluations = isRegistrar || isAdmission || isAcademicHead || isAdmin
                 ? await db.StudentRegistrations.AsNoTracking()
-                    .CountAsync(r => r.StudentType == StudentType.Transferee
+                    .CountAsync(r => (r.StudentType == StudentType.Transferee || r.ShiftedFromProgram != null)
                         && r.Status != RegistrationStatus.Rejected
-                        && (activeSemesterId == null || r.SemesterId == activeSemesterId)
+                        && (activeSemesterId == null || r.SemesterId == activeSemesterId || r.ProgramEntrySemesterId == activeSemesterId)
                         && !db.TransfereeEvaluations.Any(e =>
                             e.StudentRegistrationId == r.Id
                             && e.Status == TransfereeEvaluationStatus.Completed), cancellationToken)

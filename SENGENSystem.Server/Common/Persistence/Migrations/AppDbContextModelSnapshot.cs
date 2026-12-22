@@ -1796,6 +1796,55 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                     b.ToTable("OutboxEmails");
                 });
 
+            modelBuilder.Entity("SENGENSystem.Server.Domain.ProgramShift", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("CarriedOver")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FromProgram")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("PreviousCredits")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("SemesterId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ShiftedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ShiftedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("StudentRegistrationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ToProgram")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SemesterId");
+
+                    b.HasIndex("StudentRegistrationId");
+
+                    b.ToTable("ProgramShifts");
+                });
+
             modelBuilder.Entity("SENGENSystem.Server.Domain.PromissoryNote", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2606,6 +2655,9 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
+                    b.Property<Guid?>("ProgramEntrySemesterId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Province")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -2632,6 +2684,10 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
 
                     b.Property<Guid>("SemesterId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ShiftedFromProgram")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -2678,6 +2734,8 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                     b.HasIndex("OfficialStudentNumber")
                         .IsUnique()
                         .HasFilter("[OfficialStudentNumber] IS NOT NULL");
+
+                    b.HasIndex("ProgramEntrySemesterId");
 
                     b.HasIndex("SemesterId");
 
@@ -3813,6 +3871,25 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                     b.Navigation("Semester");
                 });
 
+            modelBuilder.Entity("SENGENSystem.Server.Domain.ProgramShift", b =>
+                {
+                    b.HasOne("SENGENSystem.Server.Domain.Semester", "Semester")
+                        .WithMany()
+                        .HasForeignKey("SemesterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SENGENSystem.Server.Domain.StudentRegistration", "StudentRegistration")
+                        .WithMany()
+                        .HasForeignKey("StudentRegistrationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Semester");
+
+                    b.Navigation("StudentRegistration");
+                });
+
             modelBuilder.Entity("SENGENSystem.Server.Domain.PromissoryNote", b =>
                 {
                     b.HasOne("SENGENSystem.Server.Domain.Deficiency", "Deficiency")
@@ -3982,6 +4059,11 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
 
             modelBuilder.Entity("SENGENSystem.Server.Domain.StudentRegistration", b =>
                 {
+                    b.HasOne("SENGENSystem.Server.Domain.Semester", null)
+                        .WithMany()
+                        .HasForeignKey("ProgramEntrySemesterId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SENGENSystem.Server.Domain.Semester", "Semester")
                         .WithMany()
                         .HasForeignKey("SemesterId")

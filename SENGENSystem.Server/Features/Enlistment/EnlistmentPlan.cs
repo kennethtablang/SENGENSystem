@@ -75,7 +75,7 @@ namespace SENGENSystem.Server.Features.Enlistment
         {
             if (registration is null) return EnlistmentPlan.None;
 
-            var evaluation = registration.StudentType == StudentType.Transferee
+            var evaluation = StudentStanding.NeedsCreditEvaluation(registration)
                 ? await TransfereeEvaluationEndpoints.LoadEvaluationAsync(
                     db, registration.Id, tracking: false, cancellationToken)
                 : null;

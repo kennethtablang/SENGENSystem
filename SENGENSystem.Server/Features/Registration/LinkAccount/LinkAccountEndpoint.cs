@@ -55,7 +55,9 @@ namespace SENGENSystem.Server.Features.Registration.LinkAccount
         string? EvaluationStatus,
         int? CreditedUnits,
         int? ToTakeUnits,
-        IReadOnlyList<LinkedDocumentDto> Documents)
+        IReadOnlyList<LinkedDocumentDto> Documents,
+        // FR-SIS-22: the course a shiftee came from, so their step reads right.
+        string? ShiftedFrom = null)
     {
         public static LinkedRegistrationDto From(
             StudentRegistration r,
@@ -65,7 +67,8 @@ namespace SENGENSystem.Server.Features.Registration.LinkAccount
             // Only the papers this student's route into the school actually calls for — a
             // transferee is never shown a Form 138 they cannot produce (FR-DOC-01).
             var documents = DocumentChecklist.Applicable(r, catalog);
-            var isTransferee = r.StudentType == Domain.StudentType.Transferee;
+            // A shiftee is credit-evaluated too (FR-SIS-22), so the same step and totals apply.
+            var isTransferee = StudentStanding.NeedsCreditEvaluation(r);
             var totals = isTransferee
                 ? TransfereeEvaluation.TransfereeEvaluationEndpoints.Totals(evaluation)
                 : default;
@@ -93,7 +96,8 @@ namespace SENGENSystem.Server.Features.Registration.LinkAccount
                 documents
                     .OrderBy(d => catalog.Order(d.RequirementCode))
                     .Select(d => LinkedDocumentDto.From(d, catalog))
-                    .ToList());
+                    .ToList(),
+                r.ShiftedFromProgram?.ToString());
         }
     }
 
@@ -115,7 +119,7 @@ namespace SENGENSystem.Server.Features.Registration.LinkAccount
         /// </summary>
         private static async Task<Domain.TransfereeEvaluation?> LoadEvaluationAsync(
             AppDbContext db, StudentRegistration registration, CancellationToken ct) =>
-            registration.StudentType != StudentType.Transferee
+            !StudentStanding.NeedsCreditEvaluation(registration)
                 ? null
                 : await TransfereeEvaluation.TransfereeEvaluationEndpoints
                     .LoadEvaluationAsync(db, registration.Id, tracking: false, ct);

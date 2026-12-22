@@ -19,6 +19,7 @@ The student Android app has its own number, because it is released separately (`
 
 ### Students
 
+- A student who shifts to another course sees a "Get your credits evaluated" step, and their subjects carried over from the old course on My subjects.
 - **Recommended subjects:** Subject enlistment shows what to take this term from your curriculum, why, and one class for each that does not overlap the others. Enroll in all of them at once, or reserve seats one by one. This replaces the whole-block request.
 - The page says if you are a regular or an irregular student. Transferees are irregular: their list follows the Registrar's credit evaluation and can mix blocks and years.
 - A subject you cannot take yet says why before you ask for it.
@@ -29,6 +30,7 @@ The student Android app has its own number, because it is released separately (`
 
 - OJT monitoring and Clearance status can be sorted by any column and are shown in pages.
 - Rows that open a record can be reached with the Tab key and opened with Enter.
+- **Shift course:** the Registrar can move a student to another course. Subjects they passed that the new course also has carry over, the rest is settled on Evaluate transferee, and the student enlists once that is done. Their old results stay on file.
 - The Registrar can correct a student's program and student type under Edit details.
 - Importing results again says which rows were already on file instead of calling them updated.
 
@@ -45,6 +47,7 @@ The student Android app has its own number, because it is released separately (`
 - Classes after 6 pm now show on My schedule and on the schedule board. They were left off the calendar.
 - A completed transferee evaluation can only be changed after it is reopened.
 - Two requirements in use can no longer have the same name, which made a checklist list a paper twice.
+- Saving a shiftee's credit evaluation no longer fails once the Registrar decides the rest of the subjects.
 - The server no longer fails to start when an old semester without a school year has the same term as one in the active year.
 
 

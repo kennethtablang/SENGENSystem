@@ -88,9 +88,11 @@ export default function MySubjectsPage() {
                                     <h3>My curriculum</h3>
                                     <p>
                                         Every subject your year level takes, with units, hours, and prerequisites.
-                                        {r.studentType === 'Transferee'
-                                            ? ' Once the Registrar completes your credit evaluation, the subjects credited from your previous school are marked.'
-                                            : ''}
+                                        {r.shiftedFrom
+                                            ? ` Once the Registrar completes your credit evaluation, the subjects credited from your ${r.shiftedFrom} studies are marked.`
+                                            : r.studentType === 'Transferee'
+                                                ? ' Once the Registrar completes your credit evaluation, the subjects credited from your previous school are marked.'
+                                                : ''}
                                     </p>
                                 </div>
                             </header>

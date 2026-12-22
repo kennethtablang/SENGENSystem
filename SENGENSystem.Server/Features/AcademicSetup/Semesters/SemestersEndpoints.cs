@@ -97,7 +97,8 @@ namespace SENGENSystem.Server.Features.AcademicSetup.Semesters
             if (semester is null) return Results.NotFound(new { message = "Semester not found." });
 
             var referenced = await db.Sections.AnyAsync(x => x.SemesterId == id, ct)
-                || await db.StudentRegistrations.AnyAsync(x => x.SemesterId == id, ct)
+                || await db.StudentRegistrations.AnyAsync(x => x.SemesterId == id || x.ProgramEntrySemesterId == id, ct)
+                || await db.ProgramShifts.AnyAsync(x => x.SemesterId == id, ct)
                 || await db.TermActivations.AnyAsync(x => x.SemesterId == id, ct)
                 || await db.FacultyLoadAssignments.AnyAsync(x => x.SemesterId == id, ct);
             if (referenced)

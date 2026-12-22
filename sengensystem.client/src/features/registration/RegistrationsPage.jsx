@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { listRegistrations, getRegistration, updateRegistration, bulkConfirmRegistrations } from './api';
 import { useAuth } from '../auth/useAuth';
 import SisDetailsForm from './SisDetailsForm';
+import ShiftCourseModal from './ShiftCourseModal';
 import { pickDetails, changedDetails } from './sisDetails';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { statusOptionsFor, humanize, formatPHT } from './options';
@@ -52,6 +53,7 @@ function RegistrationsPage() {
     const [corBusy, setCorBusy] = useState(false);
     // FR-SIS-17: editing the student's details in the drawer.
     const [editing, setEditing] = useState(false);
+    const [shifting, setShifting] = useState(false);
     const [details, setDetails] = useState(null);
     const [detailErrors, setDetailErrors] = useState({});
     const [detailsKey, setDetailsKey] = useState(0);
@@ -325,6 +327,14 @@ function RegistrationsPage() {
                 </div>
             )}
 
+            {selected && shifting && (
+                <ShiftCourseModal
+                    registration={selected}
+                    onClose={() => setShifting(false)}
+                    onShifted={updated => { setSelected(updated); setShifting(false); setReload(r => r + 1); }}
+                />
+            )}
+
             {selected && (
                 <div className="reg-drawer-backdrop" onClick={() => { if (!editing) close(); }}>
                     <aside className="reg-drawer" onClick={e => e.stopPropagation()}>
@@ -341,7 +351,9 @@ function RegistrationsPage() {
                             {editing ? (
                                 <section className="reg-edit">
                                     <p className="reg-edit-hint">
-                                        Program and student type are not changed here{canDecide ? '' : ', and only the Registrar can change the email'}. The student is
+                                        {canDecide
+                                            ? 'Change the program or student type here only to correct a mistake. A student moving to another course is moved with Shift course, which carries their passed subjects over.'
+                                            : 'Only the Registrar can change the program, the student type and the email.'} The student is
                                         notified of the fields you change, and each old and new value is
                                         recorded in the audit trail.
                                     </p>
@@ -353,10 +365,15 @@ function RegistrationsPage() {
                                 <button type="button" className="btn btn-ghost btn-sm" onClick={startEdit} disabled={drawerBusy}>
                                     Edit details
                                 </button>
+                                {canDecide && selected.status === 'Confirmed' && (
+                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShifting(true)} disabled={drawerBusy}>
+                                        Shift course
+                                    </button>
+                                )}
                             </div>
                             <section className="reg-detail-grid">
                                 <div><span>Type</span><strong>{humanize(selected.studentType)}</strong></div>
-                                <div><span>Program</span><strong>{selected.program}</strong></div>
+                                <div><span>Program</span><strong>{selected.program}{selected.shiftedFrom && <span className="reg-when reg-wrap">Shifted from {selected.shiftedFrom}</span>}</strong></div>
                                 <div><span>Email</span><strong>{selected.email}</strong></div>
                                 <div><span>Mobile</span><strong>{selected.mobileNumber}</strong></div>
                                 <div><span>Date of birth</span><strong>{selected.dateOfBirth}</strong></div>
