@@ -59,7 +59,63 @@ namespace SENGENSystem.Server.Features.Documents.Requirements
             group.MapPost("", CreateAsync);
             group.MapPut("{id:guid}", UpdateAsync);
             group.MapDelete("{id:guid}", ArchiveAsync);
+            group.MapPost("{id:guid}/move", MoveAsync);
             return app;
+        }
+
+        public record MoveRequirementRequest(string? Direction);
+
+        /// <summary>
+        /// ADM-01: move a requirement one place up or down the list, which is the order the checklists,
+        /// the student's page and the import columns show. The order is renumbered 1..n first, so
+        /// requirements that shared a number (or were added by hand) still move one step.
+        /// </summary>
+        private static async Task<IResult> MoveAsync(
+            Guid id, MoveRequirementRequest request, AppDbContext db, AuditLog audit, CancellationToken ct)
+        {
+            var step = request.Direction?.Trim().ToLowerInvariant() switch
+            {
+                "up" => -1,
+                "down" => 1,
+                _ => 0
+            };
+            if (step == 0)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["direction"] = ["Choose up or down."]
+                });
+            }
+
+            var all = await db.AdmissionRequirements
+                .OrderBy(r => r.SortOrder).ThenBy(r => r.Name)
+                .ToListAsync(ct);
+            var index = all.FindIndex(r => r.Id == id);
+            if (index < 0)
+            {
+                return Results.NotFound(new { message = "Requirement not found." });
+            }
+            var other = index + step;
+            if (other < 0 || other >= all.Count)
+            {
+                return Results.Ok(new { requirements = all.Select(RequirementDto.From).ToList() });
+            }
+
+            (all[index], all[other]) = (all[other], all[index]);
+            for (var i = 0; i < all.Count; i++)
+            {
+                all[i].SortOrder = i + 1;
+            }
+            audit.Record(AuditAction.RequirementUpdated,
+                $"Moved admission requirement \"{all[other].Name}\" {(step < 0 ? "up" : "down")}, to place {other + 1}.",
+                "AdmissionRequirement", id.ToString());
+            await db.SaveChangesAsync(ct);
+
+            var listed = await db.AdmissionRequirements.AsNoTracking()
+                .Include(r => r.Programs)
+                .OrderBy(r => r.SortOrder).ThenBy(r => r.Name)
+                .ToListAsync(ct);
+            return Results.Ok(new { requirements = listed.Select(RequirementDto.From).ToList() });
         }
 
         private static async Task<IResult> ListAsync(AppDbContext db, CancellationToken ct)

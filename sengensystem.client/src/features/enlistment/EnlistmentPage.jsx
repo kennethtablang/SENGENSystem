@@ -177,6 +177,11 @@ function EnlistmentPage() {
 
     // Short — a term's requests — so it sorts but keeps a page size well above what it ever holds.
     // Declared before the loading return so the hooks stay unconditional.
+    // A subject the student already holds or awaits in one section: another section of it would be
+    // refused as a second seat in the same subject, so its other cards say where the seat is.
+    const heldIn = new Map((mine?.requests ?? [])
+        .filter(r => r.status === 'Requested' || r.status === 'Approved')
+        .map(r => [r.subjectCode, r.sectionCode]));
     const mineTable = useTableControls(mine?.requests, {
         columns: {
             subjectCode: r => r.subjectCode,
@@ -377,6 +382,12 @@ function EnlistmentPage() {
                                 {s.myStatus ? (
                                     <span className={requestChip[s.myStatus] || 'chip chip-muted'}>
                                         {s.myStatus === 'Requested' ? 'Awaiting approval' : s.myStatus}
+                                    </span>
+                                ) : heldIn.has(s.subjectCode) ? (
+                                    <span className="chip chip-muted">Your seat is in {heldIn.get(s.subjectCode)}</span>
+                                ) : s.inYourSubjects === false ? (
+                                    <span className="chip chip-muted" title="You can only request a seat in your own subjects">
+                                        Not one of your subjects
                                     </span>
                                 ) : (
                                     <button

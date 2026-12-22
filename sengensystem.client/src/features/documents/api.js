@@ -94,6 +94,11 @@ export function createRequirement(requirement) {
     });
 }
 
+// ADM-01: one place up or down the list.
+export function moveRequirement(id, direction) {
+    return authRequest(`/api/requirements/${id}/move`, { method: 'POST', body: { direction } });
+}
+
 export function updateRequirement(id, requirement) {
     return authRequest(`/api/requirements/${id}`, {
         method: 'PUT',

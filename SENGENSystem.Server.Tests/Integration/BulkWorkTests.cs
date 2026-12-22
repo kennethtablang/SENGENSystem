@@ -73,6 +73,25 @@ namespace SENGENSystem.Server.Tests.Integration
             // The student hears of it and it is audited, as with a single confirmation.
             Assert.Equal(1, await db.Notifications.CountAsync(n => n.UserId == first.UserId && n.Title == "Your registration is confirmed"));
             Assert.Equal(1, await db.AuditEntries.CountAsync(a => a.Action == AuditAction.RegistrationConfirmed && a.EntityId == first.Id.ToString()));
+            // REG-01 step 5: and by email, once each.
+            Assert.Equal(1, await db.OutboxEmails.CountAsync(o => o.DedupeKey == $"sis-confirmed:{first.Id}" && o.ToEmail == first.Email));
+            Assert.Equal(0, await db.OutboxEmails.CountAsync(o => o.DedupeKey == $"sis-confirmed:{twin.Id}"));
+        }
+
+        [SqlFact]
+        public async Task One_confirmed_registration_emails_the_student()
+        {
+            var term = await scenario.ActiveTermAsync();
+            var student = await StudentAsync(term, r => (r.Status, r.IsPreAuthorized) = (RegistrationStatus.Submitted, false));
+            var registrar = await app.SignedInAsync(Registrar, StaffPassword);
+
+            var response = await registrar.PutAsJsonAsync($"/api/registration/{student.Id}", new { status = "Confirmed" });
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            await using var scope = app.Scope(out var db);
+            var mail = await db.OutboxEmails.AsNoTracking().SingleAsync(o => o.DedupeKey == $"sis-confirmed:{student.Id}");
+            Assert.Equal((student.Email, "RegistrationConfirmed"), (mail.ToEmail, mail.Kind));
+            Assert.Contains("Confirmed", mail.Subject);
         }
 
         [SqlFact]
@@ -360,6 +379,28 @@ namespace SENGENSystem.Server.Tests.Integration
             Assert.Equal(0, counts.GetProperty("registrations").GetInt32()); // the Registrar's
             Assert.Equal(0, others.GetProperty("readyToAuthorize").GetInt32());
             Assert.Equal(0, others.GetProperty("studentNumbers").GetInt32());
+        }
+
+        [SqlFact]
+        public async Task The_evaluations_count_matches_the_not_completed_view_it_opens()
+        {
+            var term = await scenario.ActiveTermAsync();
+            var waiting = await StudentAsync(term, r => r.StudentType = StudentType.Transferee);
+            var done = await StudentAsync(term, r => r.StudentType = StudentType.Transferee);
+            await using (var scope = app.Scope(out var db))
+            {
+                db.TransfereeEvaluations.Add(new TransfereeEvaluation { StudentRegistrationId = done.Id, Status = TransfereeEvaluationStatus.Completed });
+                await db.SaveChangesAsync();
+            }
+            var registrar = await app.SignedInAsync(Registrar, StaffPassword);
+
+            var counts = await OkAsync(await registrar.GetAsync("/api/nav/badges"));
+            var open = await OkAsync(await registrar.GetAsync("/api/transferee-evaluations?status=Open&pageSize=200"));
+
+            Assert.Equal(counts.GetProperty("evaluations").GetInt32(), open.GetProperty("total").GetInt32());
+            var ids = open.GetProperty("evaluations").EnumerateArray().Select(e => e.GetProperty("registrationId").GetGuid()).ToList();
+            Assert.Contains(waiting.Id, ids);
+            Assert.DoesNotContain(done.Id, ids);
         }
     }
 }

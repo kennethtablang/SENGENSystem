@@ -81,7 +81,13 @@ namespace SENGENSystem.Server.Features.Registration.TransfereeEvaluation
             // other statuses too — so the test moves into SQL as a subquery. "Pending" deliberately
             // includes a transferee with no evaluation row at all: not started is the queue's most
             // important case, and it has no row to carry a status.
-            if (!string.IsNullOrWhiteSpace(status)
+            // "Open" is everything not completed yet, the same test as the dashboard's count.
+            if (string.Equals(status, "Open", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(r => !db.TransfereeEvaluations.Any(e =>
+                    e.StudentRegistrationId == r.Id && e.Status == TransfereeEvaluationStatus.Completed));
+            }
+            else if (!string.IsNullOrWhiteSpace(status)
                 && !string.Equals(status, "All", StringComparison.OrdinalIgnoreCase)
                 && Enum.TryParse<TransfereeEvaluationStatus>(status, ignoreCase: true, out var wanted))
             {

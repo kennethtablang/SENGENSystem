@@ -37,7 +37,8 @@ namespace SENGENSystem.Server.Features.Registration.Manage
         }
 
         private static async Task<IResult> HandleAsync(
-            BulkConfirmRequest request, ClaimsPrincipal principal, AppDbContext db, AuditLog audit, Notifier notifier, CancellationToken ct)
+            BulkConfirmRequest request, ClaimsPrincipal principal, AppDbContext db, AuditLog audit, Notifier notifier,
+            EmailOutbox outbox, CancellationToken ct)
         {
             if (!principal.IsInRole(nameof(UserRole.Registrar)))
             {
@@ -76,7 +77,7 @@ namespace SENGENSystem.Server.Features.Registration.Manage
                 };
                 if (reason is null)
                 {
-                    UpdateRegistrationEndpoint.Confirm(registration, audit, notifier);
+                    UpdateRegistrationEndpoint.Confirm(registration, audit, notifier, outbox);
                     confirmed.Add(registration);
                 }
                 outcomes.Add(new(id, registration.StudentNumber, registration.FullName, reason is null, reason));

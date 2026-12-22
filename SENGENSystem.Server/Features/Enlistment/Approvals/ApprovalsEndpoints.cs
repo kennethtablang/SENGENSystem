@@ -368,14 +368,27 @@ namespace SENGENSystem.Server.Features.Enlistment.Approvals
             // single lost race fail the whole run, which trades a real integrity guarantee for
             // round trips — and would break the "approved 47 of 50, here is why three didn't"
             // contract this endpoint promises. The transport was the problem; the integrity was not.
+            //
+            // One email per student, not per seat: a student whose whole load is approved at once
+            // gets one list of their classes, as when the system approves them itself (FR-ENL-21).
             if (approved.Count > 0)
             {
-                foreach (var request in approved)
+                var students = approved.GroupBy(r => r.StudentRegistrationId).ToList();
+                foreach (var seats in students)
                 {
-                    QueueApprovalEmail(request, outbox);
+                    var list = seats.ToList();
+                    if (list.Count == 1)
+                    {
+                        QueueApprovalEmail(list[0], outbox);
+                        continue;
+                    }
+                    var registration = list[0].StudentRegistration!;
+                    var (subject, html) = EnlistmentEmails.SeatsApproved(registration, list);
+                    outbox.Queue(registration.Email, registration.FullName, subject, html,
+                        kind: "EnlistmentApproval", dedupeKey: $"slot-approved:{list[0].Id}");
                 }
                 audit.Record(AuditAction.NotificationDispatched,
-                    $"Queued {approved.Count} slot-approval confirmation(s).",
+                    $"Queued slot-approval confirmations to {students.Count} student(s) for {approved.Count} seat(s).",
                     "SlotRequest", string.Empty);
                 await db.SaveChangesAsync(cancellationToken);
             }

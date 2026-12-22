@@ -319,3 +319,12 @@
     gap: 1rem;
   }
 }
+
+/* STU-06: this term's subjects on My subjects */
+.pros-term { margin-bottom: 1rem; }
+.pros-term-wrap { overflow-x: auto; }
+.pros-term-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.pros-term-table th { text-align: left; font-size: 0.75rem; color: var(--text-3); padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--line); }
+.pros-term-table td { padding: 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.pros-term-title { color: var(--text-2); font-size: 0.85rem; }
+.pros-tag { margin-left: 0.4rem; }

@@ -112,7 +112,9 @@ function StudentChecklist() {
             <div className="doc-student-summary card">
                 <div>
                     <h3>{r.fullName}</h3>
-                    <span className="reg-mono">{r.studentNumber}</span> · {r.program} · {humanize(r.studentType)}
+                    {/* ADM-04: the official Student ID, once the Admission Office has assigned it. */}
+                    {r.officialStudentNumber && <><span>Student ID </span><span className="reg-mono">{r.officialStudentNumber}</span> · </>}
+                    <span className="reg-mono" title="Registration number">{r.studentNumber}</span> · {r.program} · {humanize(r.studentType)}
                 </div>
                 <div className="doc-student-chips">
                     <span className={r.registrationStatus === 'Confirmed' ? 'chip chip-blue' : 'chip chip-muted'}>

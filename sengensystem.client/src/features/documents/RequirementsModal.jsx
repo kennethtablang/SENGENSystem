@@ -1,6 +1,6 @@
 import { useEffect, useCallback, useState } from 'react';
 import SetupModal from '../academic/SetupModal';
-import { listRequirements, createRequirement, updateRequirement, archiveRequirement } from './api';
+import { listRequirements, createRequirement, updateRequirement, archiveRequirement, moveRequirement } from './api';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 import { programOptions, studentTypeOptions } from '../registration/options';
@@ -31,6 +31,20 @@ function studentTypeSummary(types) {
 
 export default function RequirementsModal({ onClose }) {
     const [requirements, setRequirements] = useState(null);
+    const [moving, setMoving] = useState(null);
+
+    // ADM-01: the list's order is the checklist's order, on every page and in the import columns.
+    async function move(req, direction) {
+        setMoving(req.id);
+        try {
+            const data = await moveRequirement(req.id, direction);
+            setRequirements(data.requirements);
+        } catch (err) {
+            notifyError(err.message);
+        } finally {
+            setMoving(null);
+        }
+    }
     const [error, setError] = useState('');
     const [editing, setEditing] = useState(null); // 'new' | requirement id | null
     const [form, setForm] = useState(emptyForm);
@@ -253,7 +267,7 @@ export default function RequirementsModal({ onClose }) {
                 <p className="reg-empty">No requirements yet. Add the first one.</p>
             ) : (
                 <ul className="req-list">
-                    {requirements.map(req => (
+                    {requirements.map((req, i) => (
                         <li key={req.id} className={`req-item${req.isActive ? '' : ' is-archived'}`}>
                             <div className="req-item-main">
                                 <div className="req-item-name">
@@ -279,6 +293,10 @@ export default function RequirementsModal({ onClose }) {
                                 </div>
                             </div>
                             <div className="req-item-actions">
+                                <button type="button" className="btn btn-sm btn-ghost" aria-label={`Move ${req.name} up`}
+                                    title="Move up" disabled={moving !== null || i === 0} onClick={() => move(req, 'up')}>↑</button>
+                                <button type="button" className="btn btn-sm btn-ghost" aria-label={`Move ${req.name} down`}
+                                    title="Move down" disabled={moving !== null || i === requirements.length - 1} onClick={() => move(req, 'down')}>↓</button>
                                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => startEdit(req)}>
                                     Edit
                                 </button>

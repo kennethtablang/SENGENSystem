@@ -183,6 +183,14 @@ function PreAuthorizationPage() {
     }
 
     async function revoke(row) {
+        // One click next to Authorize, and it also stops automatic clearing for this student: ask first.
+        if (!(await confirmAction({
+            title: `Revoke the clearance of ${row.fullName}?`,
+            message: 'They can no longer request subject slots online until they are authorized again, '
+                + 'and automatic clearing will not clear them again. Seats already requested or approved are not changed.',
+            confirmLabel: 'Revoke',
+            danger: true
+        }))) return;
         setBusyId(row.registrationId);
         setAlert(null);
         try {

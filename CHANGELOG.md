@@ -20,6 +20,9 @@ The student Android app has its own number, because it is released separately (`
 ### Students
 
 - A student who shifts to another course sees a "Get your credits evaluated" step, and their subjects carried over from the old course on My subjects.
+- My subjects lists this term's subjects: back subjects, subjects to take again, and where each one stands.
+- The official Student ID shows on Document requirements, My subjects and the dashboard once it is assigned.
+- "Show every section" says which classes you cannot request (not one of your subjects, or you already hold a seat in that subject) instead of offering a button that is refused.
 - **Recommended subjects:** Subject enlistment shows what to take this term from your curriculum, why, and one class for each that does not overlap the others. Enroll in all of them at once, or reserve seats one by one. This replaces the whole-block request.
 - The page says if you are a regular or an irregular student. Transferees are irregular: their list follows the Registrar's credit evaluation and can mix blocks and years.
 - A subject you cannot take yet says why before you ask for it.
@@ -32,7 +35,13 @@ The student Android app has its own number, because it is released separately (`
 - Rows that open a record can be reached with the Tab key and opened with Enter.
 - **Shift course:** the Registrar can move a student to another course. Subjects they passed that the new course also has carry over, the rest is settled on Evaluate transferee, and the student enlists once that is done. Their old results stay on file.
 - The Registrar can correct a student's program and student type under Edit details.
+- Approving several of one student's seats at once sends that student one email listing them, not one email per subject.
+- Evaluate transferee has a "Not completed" view, and the dashboard's "transferees to evaluate" opens it. The checklist adds the papers the new one asks for, and the student's subjects follow the new program.
+- Lowering the seat cap lists the sections still above it, not just how many there are.
 - Importing results again says which rows were already on file instead of calling them updated.
+- Admission requirements can be put in order with ↑ and ↓ buttons. Each move is recorded in the audit trail.
+- Revoke on Pre-authorization asks first, and says what the student loses.
+- Confirming a registration emails the student that their SIS is confirmed.
 
 ### Fixes
 

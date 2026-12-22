@@ -52,6 +52,18 @@ namespace SENGENSystem.Server.Features.Registration
         /// request was filed, distinct from <see cref="TermActivationConfirmation"/> which is sent
         /// only once the Admission Officer validates it.
         /// </summary>
+        /// <summary>REG-01 step 5 (FR-SIS-05): the Registrar confirmed the SIS.</summary>
+        public static (string Subject, string Body) RegistrationConfirmed(StudentRegistration r) =>
+            ($"SIS Registration Confirmed — {r.StudentNumber}",
+             EmailLayout.Wrap(
+                $"<h2>Your registration is confirmed</h2>" +
+                $"<p>Hi {EmailLayout.Escape(r.FirstName)},</p>" +
+                $"<p>The Registrar has checked and confirmed your Student Information Sheet.</p>" +
+                $"<p><strong>Registration number:</strong> {r.StudentNumber}<br>" +
+                $"<strong>Program:</strong> {r.Program}</p>" +
+                $"<p>Next, finish your admission papers under <strong>Document requirements</strong> in SEN-GEN. " +
+                $"Once the Admission Office clears you, you can choose your subjects online.</p>"));
+
         public static (string Subject, string Body) TermActivationRequested(StudentRegistration r, string semesterName) =>
             ($"Term Activation Requested — {r.StudentNumber}",
              EmailLayout.Wrap(

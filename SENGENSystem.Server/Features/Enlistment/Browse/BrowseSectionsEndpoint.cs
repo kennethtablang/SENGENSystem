@@ -36,7 +36,10 @@ namespace SENGENSystem.Server.Features.Enlistment.Browse
         string? MyStatus,
         Guid? MyRequestId,
         // Meetings that fall in the student's own OJT duty hours (INT-03); a warning, not a block.
-        IReadOnlyList<string> OjtOverlaps);
+        IReadOnlyList<string> OjtOverlaps,
+        // False for a subject outside the student's own list, shown by "Show every section" only:
+        // the request would be refused, so the card says so instead of offering the button.
+        bool InYourSubjects = true);
 
     /// <summary>One line of "what you still have to take this term", with where it stands.</summary>
     public record PlannedSubjectDto(
@@ -147,7 +150,8 @@ namespace SENGENSystem.Server.Features.Enlistment.Browse
                                 .ToList(),
                             mine?.Status.ToString(),
                             mine?.Id,
-                            section.Subject?.IsInternship == true ? [] : OjtDutySchedule.Overlaps(duty, group.Select(a => a.TimeSlot!)))
+                            section.Subject?.IsInternship == true ? [] : OjtDutySchedule.Overlaps(duty, group.Select(a => a.TimeSlot!)),
+                            !plan.IsResolved || plan.SubjectIds.Contains(section.SubjectId))
                     };
                 })
                 .OrderBy(s => s.Dto.SubjectCode).ThenBy(s => s.Dto.SectionCode)

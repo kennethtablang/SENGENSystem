@@ -31,6 +31,39 @@ namespace SENGENSystem.Server.Tests.Integration
         }
 
         [SqlFact]
+        public async Task A_requirement_moves_one_place_up_or_down()
+        {
+            var admin = await app.SignedInAsync(SchoolAdmin, SchoolAdminPassword);
+            var first = await CreateAsync(admin, $"Order First {Guid.NewGuid():N}", ["HRA"]);
+            var second = await CreateAsync(admin, $"Order Second {Guid.NewGuid():N}", ["HRA"]);
+            try
+            {
+                async Task<List<Guid>> OrderAsync(HttpResponseMessage response)
+                {
+                    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                    using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                    return body.RootElement.GetProperty("requirements").EnumerateArray().Select(r => r.GetProperty("id").GetGuid()).ToList();
+                }
+
+                var order = await OrderAsync(await admin.PostAsJsonAsync($"/api/requirements/{second}/move", new { direction = "up" }));
+                Assert.True(order.IndexOf(second) == order.IndexOf(first) - 1);
+
+                order = await OrderAsync(await admin.PostAsJsonAsync($"/api/requirements/{second}/move", new { direction = "down" }));
+                Assert.True(order.IndexOf(second) == order.IndexOf(first) + 1);
+                Assert.Equal(second, order[^1]);
+
+                // The last one cannot go further down; nothing changes.
+                Assert.Equal(order, await OrderAsync(await admin.PostAsJsonAsync($"/api/requirements/{second}/move", new { direction = "down" })));
+                Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync($"/api/requirements/{second}/move", new { direction = "sideways" })).StatusCode);
+            }
+            finally
+            {
+                await admin.DeleteAsync($"/api/requirements/{first}");
+                await admin.DeleteAsync($"/api/requirements/{second}");
+            }
+        }
+
+        [SqlFact]
         public async Task Toggling_the_authorization_gate_with_the_same_programs_saves()
         {
             var admin = await app.SignedInAsync(SchoolAdmin, SchoolAdminPassword);

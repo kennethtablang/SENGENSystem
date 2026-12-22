@@ -149,6 +149,57 @@ namespace SENGENSystem.Server.Tests.Integration
         }
 
         [SqlFact]
+        public async Task Every_section_marks_the_ones_outside_the_students_own_subjects()
+        {
+            var term = await scenario.ActiveTermAsync();
+            var subjects = await scenario.SubjectsAsync(term, 2);
+            await using (var scope = app.Scope(out var db))
+            {
+                (await db.Subjects.SingleAsync(s => s.Id == subjects[1].Id)).YearLevel = 3;
+                await db.SaveChangesAsync();
+            }
+            var own = await scenario.SectionAsync(subjects[0], term, publishedAt: Thursday8To10);
+            var other = await scenario.SectionAsync(subjects[1], term, publishedAt: Friday8To10);
+            var (_, email) = await scenario.StudentAsync(term);
+            var student = await app.SignedInAsync(email, StudentPassword);
+
+            var cards = (await student.GetFromJsonAsync<JsonElement>("/api/enlistment/sections?all=true"))
+                .GetProperty("sections").EnumerateArray().ToList();
+
+            Assert.True(cards.Single(c => c.GetProperty("sectionId").GetGuid() == own.Id).GetProperty("inYourSubjects").GetBoolean());
+            Assert.False(cards.Single(c => c.GetProperty("sectionId").GetGuid() == other.Id).GetProperty("inYourSubjects").GetBoolean());
+            Assert.False((await RequestSeatAsync(student, other)).IsSuccessStatusCode);
+        }
+
+        [SqlFact]
+        public async Task A_students_seats_approved_together_come_in_one_email()
+        {
+            var term = await scenario.ActiveTermAsync();
+            var subjects = await scenario.SubjectsAsync(term, 2);
+            var first = await scenario.SectionAsync(subjects[0], term, publishedAt: Thursday8To10);
+            var second = await scenario.SectionAsync(subjects[1], term, publishedAt: Friday8To10);
+            var (student, email) = await scenario.StudentAsync(term);
+            var (other, otherEmail) = await scenario.StudentAsync(term);
+            var ids = new List<Guid>
+            {
+                await scenario.RequestAsync(student, first),
+                await scenario.RequestAsync(student, second),
+                await scenario.RequestAsync(other, first)
+            };
+
+            var registrar = await app.SignedInAsync(Registrar, StaffPassword);
+            var response = await registrar.PostAsJsonAsync("/api/enlistment/approvals/bulk-approve", new { requestIds = ids });
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            await using var scope = app.Scope(out var db);
+            var mail = Assert.Single(await db.OutboxEmails.Where(e => e.ToEmail == email).ToListAsync());
+            Assert.StartsWith("2 Slots Approved", mail.Subject);
+            Assert.Contains(subjects[0].Code, mail.HtmlBody);
+            Assert.Contains(subjects[1].Code, mail.HtmlBody);
+            Assert.StartsWith("Slot Approved: " + subjects[0].Code, Assert.Single(await db.OutboxEmails.Where(e => e.ToEmail == otherEmail).ToListAsync()).Subject);
+        }
+
+        [SqlFact]
         public async Task A_student_dropping_an_approved_seat_gives_it_back()
         {
             var term = await scenario.ActiveTermAsync();

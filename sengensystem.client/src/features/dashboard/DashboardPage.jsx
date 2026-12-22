@@ -824,7 +824,9 @@ function StudentDashboard() {
     const steps = [
         {
             title: 'Link your student record',
-            detail: r ? `Linked as ${r.studentNumber}` : 'Claim your SIS record under Document requirements.',
+            detail: r
+                ? `Linked as ${r.studentNumber}${r.officialStudentNumber ? ` · Student ID ${r.officialStudentNumber}` : ''}`
+                : 'Claim your SIS record under Document requirements.',
             done: link.linked,
             to: '/documents'
         },

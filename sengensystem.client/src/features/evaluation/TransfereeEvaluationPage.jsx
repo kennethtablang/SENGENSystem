@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
     listEvaluations, getEvaluation, saveEvaluation, completeEvaluation, reopenEvaluation,
     downloadEvaluationSheet
@@ -21,7 +22,8 @@ import './evaluation.css';
 
    The page is a queue and a sheet: pick a transferee, work down their curriculum, complete. */
 
-const STATUS_FILTERS = ['All', 'Pending', 'InProgress', 'Completed'];
+// Open = not completed yet (not started or in progress): the queue's work, and what the dashboard counts.
+const STATUS_FILTERS = ['All', 'Open', 'Pending', 'InProgress', 'Completed'];
 
 const statusChip = {
     Pending: 'chip chip-yellow',
@@ -30,6 +32,7 @@ const statusChip = {
 };
 
 const statusLabel = {
+    Open: 'Not completed',
     Pending: 'Not started',
     InProgress: 'In progress',
     Completed: 'Completed'
@@ -47,7 +50,9 @@ export default function TransfereeEvaluationPage() {
     const [total, setTotal] = useState(0);
     const [counts, setCounts] = useState({ pendingCount: 0, completedCount: 0 });
     const [loading, setLoading] = useState(true);
-    const [filter, setFilter] = useState('All');
+    // The dashboard links here with ?show=Open, the students still waiting for their evaluation.
+    const [searchParams] = useSearchParams();
+    const [filter, setFilter] = useState(() => (STATUS_FILTERS.includes(searchParams.get('show')) ? searchParams.get('show') : 'All'));
     const [search, setSearch] = useState('');
     const [appliedSearch, setAppliedSearch] = useState('');
     const [reload, setReload] = useState(0);

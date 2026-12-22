@@ -41,11 +41,15 @@ namespace SENGENSystem.Server.Features.Registration.Manage
         }
 
         /// <summary>
-        /// Confirms one SIS and tells the student. Shared with the bulk confirmation, so a student confirmed
-        /// either way gets the same record. The caller announces it to the staff and saves.
+        /// Confirms one SIS and tells the student, on the bell and by email (REG-01 step 5, FR-SIS-05).
+        /// Shared with the bulk confirmation, so a student confirmed either way gets the same record.
+        /// The caller announces it to the staff and saves.
         /// </summary>
-        internal static void Confirm(StudentRegistration registration, AuditLog audit, Notifier notifier)
+        internal static void Confirm(StudentRegistration registration, AuditLog audit, Notifier notifier, EmailOutbox outbox)
         {
+            var (subject, body) = RegistrationEmails.RegistrationConfirmed(registration);
+            outbox.Queue(registration.Email, registration.FullName, subject, body,
+                kind: "RegistrationConfirmed", dedupeKey: $"sis-confirmed:{registration.Id}");
             registration.Status = RegistrationStatus.Confirmed;
             audit.Record(AuditAction.RegistrationConfirmed,
                 $"Confirmed the SIS registration of {registration.FullName} ({registration.StudentNumber}).",
@@ -66,6 +70,7 @@ namespace SENGENSystem.Server.Features.Registration.Manage
             AppDbContext db,
             AuditLog audit,
             Notifier notifier,
+            EmailOutbox outbox,
             CancellationToken cancellationToken)
         {
             var registration = await db.StudentRegistrations
@@ -325,7 +330,7 @@ namespace SENGENSystem.Server.Features.Registration.Manage
 
                 if (status2 == RegistrationStatus.Confirmed)
                 {
-                    Confirm(registration, audit, notifier);
+                    Confirm(registration, audit, notifier, outbox);
                 }
 
                 // Announce the decision on the back-office bells, and a rejection to the student's own

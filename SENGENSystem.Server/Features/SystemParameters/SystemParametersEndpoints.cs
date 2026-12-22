@@ -74,8 +74,8 @@ namespace SENGENSystem.Server.Features.SystemParameters
             var cap = settings.SectionCapacityCap;
 
             // Sections created before the cap was lowered keep their seats (see SystemSettings);
-            // surfacing the count is what lets the admin see the consequence of a lower cap.
-            var sectionsAboveCap = await db.Sections.CountAsync(s => s.Capacity > cap, ct);
+            // listing them is what lets the admin see the consequence of a lower cap.
+            var (sectionsAboveCap, aboveCapList) = await AboveCapAsync(db, cap, ct);
 
             var slotsInUse = (await db.ScheduleAssignments.AsNoTracking()
                     .Select(a => a.TimeSlotId)
@@ -114,7 +114,8 @@ namespace SENGENSystem.Server.Features.SystemParameters
                     cap,
                     defaultCap = Section.DefaultCapacityCap,
                     maxCap = MaxSectionCapacityCap,
-                    sectionsAboveCap
+                    sectionsAboveCap,
+                    sectionsAboveCapList = aboveCapList
                 },
                 enrollment = new
                 {
@@ -450,7 +451,8 @@ namespace SENGENSystem.Server.Features.SystemParameters
             var previous = settings.SectionCapacityCap;
             if (previous == cap)
             {
-                return Results.Ok(new { cap, sectionsAboveCap = await db.Sections.CountAsync(s => s.Capacity > cap, ct) });
+                var (count, list) = await AboveCapAsync(db, cap, ct);
+                return Results.Ok(new { cap, sectionsAboveCap = count, sectionsAboveCapList = list });
             }
 
             settings.SectionCapacityCap = cap;
@@ -460,7 +462,7 @@ namespace SENGENSystem.Server.Features.SystemParameters
             // filled cannot be lowered below its EnrolledCount without violating
             // CK_Sections_EnrolledCount. The cap governs new sections and future edits; the
             // count of sections left above it is returned so the admin can act on them.
-            var sectionsAboveCap = await db.Sections.CountAsync(s => s.Capacity > cap, ct);
+            var (sectionsAboveCap, aboveCapList) = await AboveCapAsync(db, cap, ct);
 
             audit.Record(AuditAction.SectionCapacityCapChanged,
                 $"Changed the section seat cap from {previous} to {cap}." +
@@ -470,8 +472,30 @@ namespace SENGENSystem.Server.Features.SystemParameters
                 "SystemSettings", SystemSettings.SingletonId.ToString());
             await db.SaveChangesAsync(ct);
 
-            return Results.Ok(new { cap, sectionsAboveCap });
+            return Results.Ok(new { cap, sectionsAboveCap, sectionsAboveCapList = aboveCapList });
         }
+
+        /// <summary>The most sections <see cref="AboveCapAsync"/> lists; the count still covers them all.</summary>
+        private const int AboveCapListLimit = 100;
+
+        /// <summary>
+        /// The sections holding more seats than <paramref name="cap"/>, in terms that are not archived (an
+        /// archived term's sections are history and can no longer be changed): how many, and the first
+        /// <see cref="AboveCapListLimit"/>, the active term first, so the admin sees which to lower.
+        /// </summary>
+        private static async Task<(int Count, List<AboveCapSection> List)> AboveCapAsync(AppDbContext db, int cap, CancellationToken ct)
+        {
+            var above = db.Sections.AsNoTracking().Where(s => s.Capacity > cap && !s.Semester!.IsArchived);
+            var count = await above.CountAsync(ct);
+            var list = count == 0 ? [] : await above
+                .OrderByDescending(s => s.Semester!.IsActive).ThenBy(s => s.Semester!.StartDate).ThenBy(s => s.SectionCode)
+                .Take(AboveCapListLimit)
+                .Select(s => new AboveCapSection(s.Id, s.SectionCode, s.Subject!.Code, s.Semester!.Name, s.Capacity, s.EnrolledCount))
+                .ToListAsync(ct);
+            return (count, list);
+        }
+
+        private sealed record AboveCapSection(Guid Id, string SectionCode, string SubjectCode, string Term, int Capacity, int Enrolled);
 
         // ---------- Allowable time slots ----------
 

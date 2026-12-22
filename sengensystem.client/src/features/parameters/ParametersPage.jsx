@@ -137,7 +137,7 @@ function SeatCapCard({ data, onChanged }) {
             const result = await setSectionCapacityCap(value === '' ? null : Number(value));
             notifySuccess(
                 result.sectionsAboveCap > 0
-                    ? `Seat cap set to ${result.cap}. ${result.sectionsAboveCap} existing section(s) stay above it.`
+                    ? `Seat cap set to ${result.cap}. ${result.sectionsAboveCap} section(s) stay above it; they are listed on this card.`
                     : `Seat cap set to ${result.cap}.`
             );
             onChanged();
@@ -174,11 +174,37 @@ function SeatCapCard({ data, onChanged }) {
             </form>
 
             {data.sectionsAboveCap > 0 && (
-                <p className="param-warn">
-                    {data.sectionsAboveCap} existing section{data.sectionsAboveCap === 1 ? '' : 's'} sit
-                    above this cap. They keep their seats — students already enlisted are never bumped.
-                    Lower each section’s own capacity to bring them in line.
-                </p>
+                <div className="param-warn">
+                    <p>
+                        {data.sectionsAboveCap} section{data.sectionsAboveCap === 1 ? '' : 's'} in current terms
+                        sit{data.sectionsAboveCap === 1 ? 's' : ''} above this cap. They keep their seats — students
+                        already enlisted are never bumped. The Registrar can lower a section’s own capacity on
+                        Enlistment approvals to bring it in line.
+                    </p>
+                    {data.sectionsAboveCapList?.length > 0 && (
+                        <details className="param-above-cap">
+                            <summary>
+                                Show {data.sectionsAboveCapList.length === data.sectionsAboveCap ? 'them' : `the first ${data.sectionsAboveCapList.length}`}
+                            </summary>
+                            <table className="reg-table">
+                                <thead>
+                                    <tr><th>Section</th><th>Subject</th><th>Term</th><th>Seats</th><th>Taken</th></tr>
+                                </thead>
+                                <tbody>
+                                    {data.sectionsAboveCapList.map(s => (
+                                        <tr key={s.id}>
+                                            <td className="reg-mono">{s.sectionCode}</td>
+                                            <td>{s.subjectCode}</td>
+                                            <td>{s.term}</td>
+                                            <td>{s.capacity}</td>
+                                            <td>{s.enrolled}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </details>
+                    )}
+                </div>
             )}
         </section>
     );

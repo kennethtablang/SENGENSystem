@@ -207,3 +207,14 @@
   white-space: normal;
   margin-bottom: 0.4rem;
 }
+
+.param-warn p { margin: 0; }
+.param-above-cap { margin-top: 0.5rem; }
+.param-above-cap summary { cursor: pointer; font-weight: 600; }
+.param-above-cap .reg-table {
+  display: block;
+  max-height: 16rem;
+  overflow: auto;
+  margin-top: 0.5rem;
+  background: var(--surface);
+}

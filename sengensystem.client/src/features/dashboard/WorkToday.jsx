@@ -10,7 +10,7 @@ const QUEUES = [
     { count: 'approvals', page: '/approvals', one: 'seat request to decide', many: 'seat requests to decide' },
     { count: 'termActivations', page: '/term-activations', one: 'term activation to validate', many: 'term activations to validate' },
     { count: 'readyToAuthorize', page: '/pre-authorization', to: '/pre-authorization?show=Eligible', one: 'student ready to authorize', many: 'students ready to authorize' },
-    { count: 'evaluations', page: '/evaluate-transferee', one: 'transferee to evaluate', many: 'transferees to evaluate' },
+    { count: 'evaluations', page: '/evaluate-transferee', to: '/evaluate-transferee?show=Open', one: 'transferee to evaluate', many: 'transferees to evaluate' },
     { count: 'studentNumbers', page: '/assign-student-number', one: 'student without a student number', many: 'students without a student number' },
     { count: 'clearanceRequests', page: '/clearance/requests', one: 'clearance request to decide', many: 'clearance requests to decide' },
     { count: 'clearanceQueue', page: '/clearance/queue', one: 'clearance to sign', many: 'clearances to sign' },
