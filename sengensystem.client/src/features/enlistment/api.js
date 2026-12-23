@@ -115,3 +115,18 @@ export function seatCountMismatches() {
 export function reconcileSeatCount(sectionId) {
     return authRequest(`/api/enlistment/seat-counts/${sectionId}/reconcile`, { method: 'POST' });
 }
+
+// ---- Unit overloads (FR-ENL-26): the Registrar lets one student go over the unit limit this term ----
+
+/** This term's overloads and the limit; with `q`, also students matching a name or number. */
+export function listOverloads(q) {
+    return authRequest(`/api/enlistment/approvals/overloads${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+}
+
+export function grantOverload(registrationId, maxUnits, reason) {
+    return authRequest(`/api/enlistment/approvals/overloads/${registrationId}`, { method: 'PUT', body: { maxUnits, reason } });
+}
+
+export function removeOverload(registrationId) {
+    return authRequest(`/api/enlistment/approvals/overloads/${registrationId}`, { method: 'DELETE' });
+}

@@ -130,6 +130,7 @@ namespace SENGENSystem.Server.Features.Dashboard
                     .ThenBy(s => s.Subject?.Code)
                     .Select(s => new
                     {
+                        id = s.Id,
                         sectionCode = s.SectionCode,
                         subjectCode = s.Subject?.Code ?? string.Empty,
                         subjectTitle = s.Subject?.Title ?? string.Empty,

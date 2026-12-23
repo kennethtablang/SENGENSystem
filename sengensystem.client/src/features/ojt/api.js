@@ -81,9 +81,10 @@ export const downloadConsent = (ojtId) => apiDownload(`/api/ojt/admin/students/$
 export const downloadStudentResume = (ojtId) => apiDownload(`/api/ojt/admin/students/${ojtId}/resume/pdf`, 'resume.pdf');
 export const getMoaTemplate = () => apiFetch('/api/ojt/admin/templates/moa');
 export const saveMoaTemplate = (text) => apiFetch('/api/ojt/admin/templates/moa', { method: 'PUT', body: { text } });
+/** The wording as a sample MOA PDF, returned to be shown in the preview dialog before any download. */
 export async function previewMoaTemplate(text) {
     const response = await apiFetch('/api/ojt/admin/templates/moa/preview', { method: 'POST', body: { text }, raw: true });
-    saveBlob(await response.blob(), 'moa-preview.pdf');
+    return response.blob();
 }
 export const saveRequirement = (program, body) => apiFetch(`/api/ojt/admin/requirements/${program}`, { method: 'PUT', body });
 export const flagSubject = (id, isInternship) => apiFetch(`/api/ojt/admin/subjects/${id}`, { method: 'PUT', body: { isInternship } });

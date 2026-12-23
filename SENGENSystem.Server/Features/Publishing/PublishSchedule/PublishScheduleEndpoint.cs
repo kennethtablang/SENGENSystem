@@ -102,7 +102,9 @@ namespace SENGENSystem.Server.Features.Publishing.PublishSchedule
                 ? $"“{semester.Name}” is archived — its schedule is read-only."
                 : assignments.Count == 0
                     ? "There is no schedule to publish for this semester yet."
-                    : BlockedReason(drafts.Count, notFinalized);
+                    : BlockedReason(drafts.Count, notFinalized)
+                        ?? (drafts.Count == 0 ? null
+                            : ScheduleClashes.Refusal(await ScheduleClashes.InDraftAsync(db, semester.Id, ct), "publish"));
 
             return Results.Ok(new PublishPreviewResponse(
                 semester.Id, semester.Name, drafts.Count, assignments.Count - drafts.Count, notFinalized,
@@ -155,6 +157,10 @@ namespace SENGENSystem.Server.Features.Publishing.PublishSchedule
             if (BlockedReason(drafts.Count, drafts.Count(a => !a.IsFinalized)) is { } blocked)
             {
                 return Results.Conflict(new { message = blocked });
+            }
+            if (ScheduleClashes.Refusal(await ScheduleClashes.InDraftAsync(db, semester.Id, cancellationToken), "publish") is { } clash)
+            {
+                return Results.Conflict(new { message = clash });
             }
 
             foreach (var assignment in drafts)

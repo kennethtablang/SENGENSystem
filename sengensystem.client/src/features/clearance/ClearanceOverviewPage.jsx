@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react';
-import { clearanceOverview, exportClearanceOverview, waiveItem, reverseItem, revokeCertificate, downloadCertificate } from './api';
+import { clearanceOverview, clearanceProgress, exportClearanceOverview, waiveItem, reverseItem, revokeCertificate, downloadCertificate } from './api';
 import { useAuth } from '../auth/useAuth';
 import { notifySuccess, notifyError } from '../shell/notify';
-import { StatusChip, Modal, Drawer } from '../ojt/shared';
-import { fmtWhen, humanize } from '../ojt/format';
+import { StatusChip, Modal } from '../ojt/shared';
+import { fmtWhen, fmtDate, humanize } from '../ojt/format';
 import { rowProps } from '../shell/rowProps';
 import { SortHeader, Pagination } from '../shell/tableControls';
 import { useTableControls } from '../shell/useTableControls';
 import '../registration/registration.css';
 import '../ojt/ojt.css';
 
-/* Every clearance this term, where it stands and what is still open (CLR-16/17, INT-06). The
-   School Admin can also waive or reverse an office's sign-off and revoke a certificate (CLR-31/32),
-   each with a reason that is audited. */
+/* Every clearance this term, where it stands and what is still open (CLR-16/17, INT-06). Search a
+   student and open their row to see their progress: what they still have to do, each office's step
+   with its hold note, and every deficiency with the office's notes. The School Admin can also waive
+   or reverse an office's sign-off and revoke a certificate (CLR-31/32), each with a reason that is
+   audited. */
 
 const FILTERS = [
     ['All', 'All'], ['Requested', 'Requested'], ['Open', 'In progress'], ['FullyCleared', 'Fully Cleared'],
@@ -56,6 +58,7 @@ export default function ClearanceOverviewPage() {
                 <div>
                     <h2>Clearance status</h2>
                     <p className="reg-sub">{data?.semester ?? '—'}{data && !data.periodSet && ' · the clearance period is not set yet'}</p>
+                    <p className="reg-sub">Search a student and open their row to see what they still have to do and each office’s notes.</p>
                 </div>
                 <div className="reg-controls" style={{ margin: 0 }}>
                     {(data?.semesters?.length ?? 0) > 1 && (
@@ -106,7 +109,7 @@ export default function ClearanceOverviewPage() {
                     ))}
                 </div>
                 <div className="reg-search">
-                    <input type="search" placeholder="Search name or student number" value={q} onChange={e => setQ(e.target.value)} aria-label="Search" />
+                    <input type="search" placeholder="Search a student’s name or number" value={q} onChange={e => setQ(e.target.value)} aria-label="Search" />
                 </div>
             </div>
 
@@ -143,15 +146,26 @@ export default function ClearanceOverviewPage() {
                 <Pagination {...table} />
             </div>
 
-            {row && <RowDrawer row={row} isAdmin={isAdmin} onClose={() => setOpenRow(null)} onChanged={() => setReload(v => v + 1)} />}
+            {row && <StudentProgress row={row} isAdmin={isAdmin} onClose={() => setOpenRow(null)} onChanged={() => setReload(v => v + 1)} />}
         </div>
     );
 }
 
-function RowDrawer({ row, isAdmin, onClose, onChanged }) {
+function StudentProgress({ row, isAdmin, onClose, onChanged }) {
+    const [progress, setProgress] = useState(null);
+    const [loadError, setLoadError] = useState('');
+    const [refresh, setRefresh] = useState(0);
     const [action, setAction] = useState(null);
     const [reason, setReason] = useState('');
     const [busy, setBusy] = useState(false);
+
+    useEffect(() => {
+        let active = true;
+        clearanceProgress(row.id)
+            .then(p => { if (active) { setProgress(p); setLoadError(''); } })
+            .catch(e => { if (active) setLoadError(e.message); });
+        return () => { active = false; };
+    }, [row.id, refresh]);
 
     async function go() {
         setBusy(true);
@@ -164,6 +178,7 @@ function RowDrawer({ row, isAdmin, onClose, onChanged }) {
             setAction(null);
             setReason('');
             onChanged();
+            setRefresh(v => v + 1);
         } catch (err) {
             notifyError(err.message);
         } finally {
@@ -172,46 +187,127 @@ function RowDrawer({ row, isAdmin, onClose, onChanged }) {
     }
 
     const titles = { waive: 'Waive this office’s sign-off', reverse: 'Reverse this sign-off', revoke: 'Revoke the certificate' };
+    const p = progress;
+    const certificate = p?.certificate;
+    const openDefs = p ? p.deficiencies.filter(d => d.isOpen) : [];
+    const pastDefs = p ? p.deficiencies.filter(d => !d.isOpen) : [];
 
     return (
-        <Drawer title={row.name} subtitle={`${row.studentNumber} · ${row.program}${row.type ? ` · ${row.type}` : ''}`} onClose={onClose}>
-            <p><StatusChip status={row.status} /> {row.isLate && <span className="sx-flag">Late</span>}</p>
-            {row.items.length > 0 && (
-                <ul className="sx-punches">
-                    {row.items.map(i => (
-                        <li key={i.id}>
-                            <span>
-                                <strong>{i.office}</strong>
-                                {i.signedBy && <span className="sx-muted"> · {i.signedBy}</span>}
-                                {i.waiveReason && <span className="reg-when">Waived: {i.waiveReason}</span>}
-                            </span>
-                            <span>
-                                <StatusChip status={i.status} />
-                                {isAdmin && row.status === 'Open' && !['Signed', 'Waived'].includes(i.status) && (
-                                    <button type="button" className="link-btn" onClick={() => setAction({ kind: 'waive', id: i.id })}> Waive</button>
-                                )}
-                                {isAdmin && row.status === 'Open' && ['Signed', 'Waived'].includes(i.status) && (
-                                    <button type="button" className="link-btn" onClick={() => setAction({ kind: 'reverse', id: i.id })}> Reverse</button>
-                                )}
-                            </span>
-                        </li>
-                    ))}
-                </ul>
-            )}
-            {row.certificate && (
-                <section className="card sx-card" style={{ marginTop: '1rem' }}>
-                    <div className="sx-card-head">
-                        <h3>Certificate <span className="sx-mono">{row.certificate.referenceNo}</span></h3>
-                        {row.certificate.revoked ? <span className="chip chip-danger">Revoked</span> : <span className="chip chip-green">Valid</span>}
-                    </div>
-                    <p className="sx-muted">Issued {fmtWhen(row.certificate.issuedAtUtc)}{row.certificate.revokeReason && ` · ${row.certificate.revokeReason}`}</p>
-                    <div className="sx-actions">
-                        <button type="button" className="btn btn-sm" onClick={() => downloadCertificate(row.certificate.id, row.certificate.referenceNo).catch(e => notifyError(e.message))}>Download PDF</button>
-                        {isAdmin && !row.certificate.revoked && (
-                            <button type="button" className="btn btn-sm btn-danger" onClick={() => setAction({ kind: 'revoke', id: row.certificate.id })}>Revoke…</button>
+        <Modal wide title={row.name} onClose={onClose}>
+            <div className="cp-head">
+                <span className="sx-muted">{row.studentNumber} · {row.program}{p?.student.yearLevel ? ` · Year ${p.student.yearLevel}` : ''}{row.type ? ` · ${row.type}` : ''}</span>
+                <span className="cp-head-status">
+                    <StatusChip status={row.status} />
+                    {(p?.isLate ?? row.isLate) && <span className="sx-flag">Late</span>}
+                    {p && p.total > 0 && <span className="cp-count">{p.signed} of {p.total} signed</span>}
+                </span>
+            </div>
+
+            {loadError && <div className="alert" role="alert">{loadError}</div>}
+            {!p && !loadError && <p className="reg-empty">Loading the student’s progress…</p>}
+
+            {p && (
+                <>
+                    <section className="cp-section">
+                        <h3 className="cp-title">Still to do</h3>
+                        {p.toDo.length === 0 ? (
+                            <p className="cp-done">
+                                {p.status === 'FullyCleared'
+                                    ? `Nothing. Fully cleared${p.completedAtUtc ? ` on ${fmtWhen(p.completedAtUtc)}` : ''}.`
+                                    : 'Nothing is waiting on the student right now.'}
+                            </p>
+                        ) : (
+                            <ol className="cp-todo">
+                                {p.toDo.map((t, i) => (
+                                    <li key={i} className={`cp-todo-${t.kind}`}>
+                                        <span>{t.text}</span>
+                                        {t.dueDate && <span className="cp-due">Due {fmtDate(t.dueDate)}</span>}
+                                    </li>
+                                ))}
+                            </ol>
                         )}
-                    </div>
-                </section>
+                        {p.status === 'Open' && <p className="cp-note">The clearance period closes {fmtDate(p.closeDate)}.</p>}
+                    </section>
+
+                    {p.steps.length > 0 && (
+                        <section className="cp-section">
+                            <h3 className="cp-title">Signatures</h3>
+                            <ol className="cp-steps">
+                                {p.steps.map(s => (
+                                    <li key={s.itemId} className={`cp-step is-${s.status.toLowerCase()}`}>
+                                        <div className="cp-step-row">
+                                            <strong>{s.office}</strong>
+                                            <span className="cp-step-status">
+                                                <StatusChip status={s.status} />
+                                                {isAdmin && p.status === 'Open' && !['Signed', 'Waived'].includes(s.status) && (
+                                                    <button type="button" className="link-btn" onClick={() => setAction({ kind: 'waive', id: s.itemId })}>Waive</button>
+                                                )}
+                                                {isAdmin && p.status === 'Open' && ['Signed', 'Waived'].includes(s.status) && (
+                                                    <button type="button" className="link-btn" onClick={() => setAction({ kind: 'reverse', id: s.itemId })}>Reverse</button>
+                                                )}
+                                            </span>
+                                        </div>
+                                        {s.signedBy && <p className="cp-step-meta">Signed by {s.signedBy}{s.signedAtUtc && `, ${fmtWhen(s.signedAtUtc)}`}</p>}
+                                        {s.waiveReason && <p className="cp-step-meta">Waived: {s.waiveReason}</p>}
+                                        {s.queueNo != null && <p className="cp-step-meta">Queue number {s.queueNo}</p>}
+                                        {s.hold && (
+                                            <blockquote className="cp-hold">
+                                                <span className="cp-hold-label">{s.office}’s note</span>
+                                                {s.hold.message}
+                                                <span className="cp-hold-meta">
+                                                    {[s.hold.heldBy, s.hold.heldAtUtc && fmtWhen(s.hold.heldAtUtc), s.hold.dueDate && `settle by ${fmtDate(s.hold.dueDate)}`]
+                                                        .filter(Boolean).join(' · ')}
+                                                </span>
+                                            </blockquote>
+                                        )}
+                                    </li>
+                                ))}
+                            </ol>
+                        </section>
+                    )}
+
+                    <section className="cp-section">
+                        <h3 className="cp-title">Office notes and deficiencies</h3>
+                        {p.deficiencies.length === 0 ? (
+                            <p className="cp-done">No office has posted a deficiency for this student this term.</p>
+                        ) : (
+                            <div className="cp-defs">
+                                {[...openDefs, ...pastDefs].map(d => (
+                                    <article key={d.id} className={`cp-def${d.isOpen ? ' is-open' : ''}`}>
+                                        <div className="cp-step-row">
+                                            <strong>{d.office}: {d.category}{d.amount != null && ` · ₱${Number(d.amount).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`}</strong>
+                                            <StatusChip status={d.status} />
+                                        </div>
+                                        {d.details && <p>{d.details}</p>}
+                                        <dl className="cp-def-notes">
+                                            {d.howToSettle && <><dt>How to settle</dt><dd>{d.howToSettle}</dd></>}
+                                            {d.dueDate && <><dt>Due</dt><dd>{fmtDate(d.dueDate)}</dd></>}
+                                            {d.proofNote && <><dt>Student’s note</dt><dd>{d.proofNote}</dd></>}
+                                            {d.reviewRemarks && <><dt>Office’s remarks</dt><dd>{d.reviewRemarks}</dd></>}
+                                            <dt>Posted</dt><dd>{fmtWhen(d.postedAtUtc)}{d.resolvedAtUtc && `; closed ${fmtWhen(d.resolvedAtUtc)}`}</dd>
+                                        </dl>
+                                    </article>
+                                ))}
+                            </div>
+                        )}
+                    </section>
+
+                    {certificate && (
+                        <section className="cp-section">
+                            <h3 className="cp-title">Certificate</h3>
+                            <div className="cp-step-row">
+                                <span><span className="sx-mono">{certificate.referenceNo}</span> <span className="sx-muted">issued {fmtWhen(certificate.issuedAtUtc)}{certificate.revokeReason && ` · ${certificate.revokeReason}`}</span></span>
+                                {certificate.revoked ? <span className="chip chip-danger">Revoked</span> : <span className="chip chip-green">Valid</span>}
+                            </div>
+                            <div className="sx-actions">
+                                <button type="button" className="btn btn-sm" onClick={() => downloadCertificate(certificate.id, certificate.referenceNo).catch(e => notifyError(e.message))}>Download PDF</button>
+                                {isAdmin && !certificate.revoked && (
+                                    <button type="button" className="btn btn-sm btn-danger" onClick={() => setAction({ kind: 'revoke', id: certificate.id })}>Revoke…</button>
+                                )}
+                            </div>
+                        </section>
+                    )}
+                </>
             )}
 
             {action && (
@@ -229,6 +325,6 @@ function RowDrawer({ row, isAdmin, onClose, onChanged }) {
                     </div>
                 </Modal>
             )}
-        </Drawer>
+        </Modal>
     );
 }

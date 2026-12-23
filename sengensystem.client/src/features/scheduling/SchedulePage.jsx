@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import FullCalendar from '@fullcalendar/react';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import { getMySchedule } from './api';
@@ -93,6 +94,10 @@ export default function SchedulePage() {
                     </div>
                     <p className="myx-empty-title">No classes to show yet</p>
                     <p className="myx-empty-text">{data?.message || 'Your schedule will appear here once it is available.'}</p>
+                    {/* An empty schedule is a step to take, not a dead end. */}
+                    {isStudent && (
+                        <Link className="btn btn-primary myx-empty-action" to="/enlistment">Go to Subject enlistment</Link>
+                    )}
                 </div>
             ) : (
                 <div className="myx-grid">
@@ -104,7 +109,7 @@ export default function SchedulePage() {
                             headerToolbar={false}
                             hiddenDays={[0]}
                             allDaySlot={false}
-                            dayHeaderFormat={{ weekday: 'long' }}
+                            dayHeaderFormat={{ weekday: 'short' }}
                             slotMinTime="07:00:00"
                             slotMaxTime={calendarEnd(entries)}
                             slotDuration="00:30:00"

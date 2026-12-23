@@ -12,9 +12,16 @@ namespace SENGENSystem.Server.Features.UserManagement
         string Role,
         bool IsActive,
         string CreatedAtUtc,
-        string? TermsAcceptedAtUtc)
+        string? TermsAcceptedAtUtc,
+        // A Faculty member's teaching profile: department (the profile's program), Employee ID and
+        // unit-load ceiling. Null for other roles and for a faculty account with no profile yet.
+        string? Department = null,
+        string? EmployeeId = null,
+        int? MaxLoadUnits = null)
     {
-        public static UserDto From(User u) =>
+        public static UserDto From(User u) => From(u, null);
+
+        public static UserDto From(User u, TeachingProfileView? profile) =>
             new(
                 u.Id,
                 u.FirstName,
@@ -24,6 +31,9 @@ namespace SENGENSystem.Server.Features.UserManagement
                 u.Role.ToString(),
                 u.IsActive,
                 DateTime.SpecifyKind(u.CreatedAtUtc, DateTimeKind.Utc).ToString("o"),
-                u.TermsAcceptedAtUtc is { } t ? DateTime.SpecifyKind(t, DateTimeKind.Utc).ToString("o") : null);
+                u.TermsAcceptedAtUtc is { } t ? DateTime.SpecifyKind(t, DateTimeKind.Utc).ToString("o") : null,
+                profile?.Department,
+                profile?.EmployeeId,
+                profile?.MaxLoadUnits);
     }
 }

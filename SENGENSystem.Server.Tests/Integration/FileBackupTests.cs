@@ -106,6 +106,17 @@ namespace SENGENSystem.Server.Tests.Integration
         }
 
         [SqlFact]
+        public async Task The_Super_Admin_can_open_File_backups_and_use_it()
+        {
+            var super = await app.SignedInAsync("superadmin@stialaminos.local", SengenAppFactory.SuperAdminPassword);
+
+            var list = await super.GetAsync(Url);
+            Assert.True(list.IsSuccessStatusCode, $"{(int)list.StatusCode}: {await list.Content.ReadAsStringAsync()}");
+            var find = await super.GetAsync($"{Url}/find?q=test");
+            Assert.True(find.IsSuccessStatusCode, $"{(int)find.StatusCode}: {await find.Content.ReadAsStringAsync()}");
+        }
+
+        [SqlFact]
         public async Task Finished_files_are_named_zipped_downloaded_and_only_then_removed()
         {
             var of = await FilesAsync();

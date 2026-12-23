@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { preferredPageSize } from '../settings/prefs';
+import { usePrinting } from './usePrinting';
 
 /* Reusable client-side filtering + sorting + resizable pagination for every data table in the
    system. The lists are already fetched in full (the server caps at 500), so all three happen in
@@ -87,7 +88,9 @@ export function useTableControls(rows, {
     const pageCount = Math.max(1, Math.ceil(total / pageSize));
     const current = Math.min(page, pageCount);
     const start = (current - 1) * pageSize;
-    const pageRows = sorted.slice(start, start + pageSize);
+    // Printed, a table shows every row, not only the page on screen.
+    const printing = usePrinting();
+    const pageRows = printing ? sorted : sorted.slice(start, start + pageSize);
 
     /* A plain two-way toggle: a new column starts ascending, and each click on the sorted column
        flips its direction. There is no third "unsorted" click: it put the table back in its default

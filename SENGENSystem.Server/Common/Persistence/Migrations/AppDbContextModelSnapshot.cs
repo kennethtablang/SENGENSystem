@@ -3131,12 +3131,15 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                     b.Property<int>("MaxEnlistmentUnitsPerStudent")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
-                        .HasDefaultValue(0);
+                        .HasDefaultValue(25);
 
                     b.Property<int>("MinSectionEnrollment")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
                         .HasDefaultValue(15);
+
+                    b.Property<bool>("OwlieEnabled")
+                        .HasColumnType("bit");
 
                     b.Property<int>("ScheduleMaxStepsThousands")
                         .ValueGeneratedOnAdd()
@@ -3342,6 +3345,47 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("TransfereeEvaluationItems");
+                });
+
+            modelBuilder.Entity("SENGENSystem.Server.Domain.UnitOverload", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("GrantedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("GrantedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("GrantedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("MaxUnits")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("SemesterId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("StudentRegistrationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SemesterId");
+
+                    b.HasIndex("StudentRegistrationId", "SemesterId")
+                        .IsUnique();
+
+                    b.ToTable("UnitOverloads");
                 });
 
             modelBuilder.Entity("SENGENSystem.Server.Domain.User", b =>
@@ -4212,6 +4256,25 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                     b.Navigation("Subject");
 
                     b.Navigation("TransfereeEvaluation");
+                });
+
+            modelBuilder.Entity("SENGENSystem.Server.Domain.UnitOverload", b =>
+                {
+                    b.HasOne("SENGENSystem.Server.Domain.Semester", "Semester")
+                        .WithMany()
+                        .HasForeignKey("SemesterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SENGENSystem.Server.Domain.StudentRegistration", "StudentRegistration")
+                        .WithMany()
+                        .HasForeignKey("StudentRegistrationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Semester");
+
+                    b.Navigation("StudentRegistration");
                 });
 
             modelBuilder.Entity("SENGENSystem.Server.Domain.UserAvatar", b =>

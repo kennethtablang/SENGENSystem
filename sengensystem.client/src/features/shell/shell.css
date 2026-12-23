@@ -26,8 +26,9 @@
   transition: width 0.25s cubic-bezier(0.22, 0.9, 0.3, 1);
 }
 
-/* The timetable-grid motif, in white over the blue, drifting softly —
-   the same signature as the auth pages. */
+/* The timetable-grid motif, in white over the blue — the same signature as the auth pages. It keeps
+   still here: this is where people work all day, and the sign-in and landing pages already have it
+   drifting. */
 .sidebar::before {
   content: '';
   position: absolute;
@@ -38,7 +39,6 @@
   background-size: var(--timetable-grid-size);
   -webkit-mask-image: linear-gradient(180deg, #fff, rgba(255, 255, 255, 0.35) 55%, transparent 95%);
   mask-image: linear-gradient(180deg, #fff, rgba(255, 255, 255, 0.35) 55%, transparent 95%);
-  animation: grid-drift 90s linear infinite;
 }
 
 .sidebar > * {
@@ -94,12 +94,10 @@
 
 .nav-group-label {
   display: block;
-  font: 600 0.66rem/1 var(--sans);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.5);
+  font: 600 0.74rem/1 var(--sans);
+  color: rgba(255, 255, 255, 0.58);
   padding: 0 0.55rem;
-  margin-bottom: 0.4rem;
+  margin-bottom: 0.45rem;
 }
 
 .nav-item {
@@ -136,6 +134,48 @@
   color: var(--sti-blue-solid);
   font-weight: 600;
   box-shadow: var(--shadow-sm);
+}
+
+/* The white highlight is one shape that slides to the active item (useNavGlide), so the item itself
+   draws none. A gold tick on its left edge marks the page you are on. */
+.sidebar > .nav-glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: var(--radius-sm);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.sidebar > .nav-glide::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--sti-yellow);
+}
+
+.sidebar > .nav-glide.is-moving {
+  transition: transform 0.32s cubic-bezier(0.22, 0.9, 0.3, 1), width 0.25s ease, height 0.25s ease, opacity 0.2s ease;
+}
+
+.sidebar > .nav-glide.is-hidden {
+  opacity: 0;
+}
+
+.sidebar.has-glide .nav-item.active {
+  background: transparent;
+  box-shadow: none;
+}
+
+.nav-item.active:hover {
+  transform: none;
 }
 
 .nav-item + .nav-item {
@@ -271,60 +311,93 @@
   justify-content: center;
 }
 
-/* Term + enrollment stage, pinned to the left of the top bar. */
+/* Term + enrollment stage, pinned to the left of the top bar: the term rail. The term's name, its
+   enrollment stages as a short track (done in blue, the current one in gold, the rest as lines),
+   and the current stage's name. The one bold piece of the shell: every role needs to know where
+   the term is. */
 .shell-ticker {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.3rem 1.4rem;
-  font: 500 0.78rem/1 var(--sans);
-  color: var(--text-3);
   min-width: 0;
 }
 
-.shell-ticker .tick {
+.term-rail {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.7rem;
+  min-width: 0;
+  padding: 0.4rem 0.75rem 0.4rem 0.85rem;
+  background: var(--bg-wash);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  font: 500 0.8rem/1.2 var(--sans);
+  color: var(--text-2);
+  white-space: nowrap;
 }
 
-.shell-ticker .tick::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--brand-grad);
+.term-rail-name {
+  color: var(--text-1);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.shell-ticker .tick b {
+.term-rail-track {
+  display: inline-flex;
+  gap: 3px;
+  flex: none;
+}
+
+.term-rail-track i {
+  width: 14px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--line-strong);
+  /* A stage change runs along the track, one segment after the other. */
+  transition: background-color 0.3s ease calc(var(--i, 0) * 60ms), box-shadow 0.3s ease calc(var(--i, 0) * 60ms);
+}
+
+.term-rail-track i.is-done {
+  background: var(--sti-blue);
+}
+
+.term-rail-track i.is-now {
+  width: 22px;
+  background: var(--sti-yellow);
+  box-shadow: 0 0 0 2px var(--sti-yellow-dim);
+}
+
+.term-rail-stage {
   color: var(--sti-blue);
   font-weight: 600;
-  font-family: var(--mono);
-  font-size: 0.75rem;
 }
 
-/* The stage tick is a control for the Registrar — same typography, but it reads as clickable. */
-.shell-ticker .tick-action {
-  border: 1px solid transparent;
-  background: none;
-  font: inherit;
-  color: inherit;
+/* For the Academic Head and School Admin the rail opens the stage control. */
+.term-rail-action {
   cursor: pointer;
-  padding: 0.25rem 0.5rem;
-  margin: -0.25rem -0.25rem -0.25rem -0.5rem;
-  border-radius: var(--radius-pill);
-  transition: background 0.16s ease, border-color 0.16s ease;
+  font: 500 0.8rem/1.2 var(--sans);
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.shell-ticker .tick-action:hover,
-.shell-ticker .tick-action:focus-visible {
-  background: var(--sti-blue-dim);
-  border-color: var(--line);
-  outline: none;
+.term-rail-action:hover {
+  background: var(--surface);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-sm);
 }
 
-.shell-ticker .tick-action svg {
-  opacity: 0.6;
+.term-rail-action:focus-visible {
+  outline: 2px solid var(--sti-blue);
+  outline-offset: 2px;
+}
+
+.term-rail-chevron {
+  flex: none;
+  color: var(--text-3);
+  transition: transform 0.16s ease;
+}
+
+.term-rail-action:hover .term-rail-chevron {
+  transform: translateX(2px);
 }
 
 .shell-user {
@@ -341,8 +414,13 @@
   position: relative;
   display: flex;
   align-items: center;
-  width: min(240px, 30vw);
+  width: min(220px, 24vw);
   color: var(--text-3);
+}
+
+/* "Academic Head" on two lines squeezed the term rail; the role stays on one line. */
+.shell-user > .chip {
+  white-space: nowrap;
 }
 
 .shell-search > svg {
@@ -587,6 +665,114 @@
   padding: 1.9rem 1.25rem 3rem;
 }
 
+/* ---------- Sliding choice highlight (useTabGlide.js) ----------
+   The highlight sits behind the group's choices (isolation keeps it above the group's own
+   background) and slides with the sidebar's timing. Each group's stylesheet colours it and clears
+   the chosen child's own background while it is shown, so there is one highlight, not two. */
+
+:where(:has(> .tab-glide)) {
+  position: relative;
+  isolation: isolate;
+}
+
+.tab-glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: var(--radius-pill);
+}
+
+.tab-glide.is-moving {
+  transition: transform 0.32s cubic-bezier(0.22, 0.9, 0.3, 1), width 0.32s cubic-bezier(0.22, 0.9, 0.3, 1),
+    height 0.32s cubic-bezier(0.22, 0.9, 0.3, 1);
+}
+
+.tab-glide.is-hidden {
+  opacity: 0;
+}
+
+/* ---------- Empty state (EmptyState.jsx) ---------- */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 2.4rem 1.5rem;
+}
+
+.empty-state-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 0.9rem;
+  border-radius: var(--radius);
+  background: var(--sti-blue-dim);
+  color: var(--sti-blue);
+}
+
+.empty-state-title {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.empty-state-text {
+  max-width: 34rem;
+  margin-top: 0.3rem;
+  font-size: 0.88rem;
+  color: var(--text-3);
+}
+
+.empty-state-action {
+  margin-top: 1.1rem;
+}
+
+/* A number that is still the registration number, not the official Student ID: a small tag beside
+   it, with the explanation in its tooltip, instead of a line of text under every such number. */
+.reg-provisional {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-pill);
+  background: var(--sti-blue-dim);
+  color: var(--text-2);
+  font: 500 0.7rem/1.4 var(--sans);
+  vertical-align: 1px;
+  cursor: help;
+}
+
+/* Gold is for the one main action on a page. A button repeated on every row of a table (Record,
+   Approve, Open) is outlined in blue instead, and fills gold when its row is pointed at or it has
+   focus, so the column does not read as a wall of gold. */
+.shell-content tbody .btn-primary:not(:disabled) {
+  background: transparent;
+  color: var(--sti-blue);
+  border-color: var(--line-strong);
+  box-shadow: none;
+}
+
+.shell-content tbody tr:hover .btn-primary:not(:disabled),
+.shell-content tbody .btn-primary:focus-visible {
+  background: var(--sti-yellow);
+  color: var(--on-yellow);
+  border-color: transparent;
+}
+
+.shell-content tbody .btn-primary:hover:not(:disabled) {
+  background: var(--sti-yellow-hover);
+  box-shadow: 0 4px 12px rgba(255, 196, 0, 0.35);
+}
+
+/* The page settles in once when it opens (usePageEntrance), so the boxes inside it no longer
+   rise one by one. The .rise classes stay for the sign-in and landing pages. */
+.shell-content .rise {
+  animation: none;
+}
+
 /* ---------- Coming-soon placeholder ---------- */
 
 .coming-soon {
@@ -672,9 +858,12 @@
   .shell-ticker {
     order: 99;
     flex-basis: 100%;
-    gap: 0.3rem 1rem;
     padding: 0.15rem 0 0.1rem;
-    font-size: 0.72rem;
+  }
+
+  .term-rail {
+    max-width: 100%;
+    font-size: 0.74rem;
   }
 
   /* Off-canvas always shows the full sidebar — collapsing is desktop-only. */
@@ -686,6 +875,19 @@
 @media (max-width: 640px) {
   .shell-user > .chip {
     display: none;
+  }
+
+  .term-rail {
+    gap: 0.5rem;
+    padding-inline: 0.7rem 0.6rem;
+  }
+
+  .term-rail-track i {
+    width: 9px;
+  }
+
+  .term-rail-track i.is-now {
+    width: 15px;
   }
 
   .user-menu-name {
@@ -705,4 +907,56 @@
   object-fit: cover;
   border-radius: 50%;
   user-select: none;
+}
+
+/* ---------- Printing (the browser's Print, on any page) ----------
+   Only the page itself: no sidebar, top bar, pop-ups or page buttons, on white, with tables kept whole
+   per row and their headers repeated on each sheet. A page with its own printout (the SIS form, the
+   COR, reports) still uses that. */
+@media print {
+  .sidebar,
+  .shell-scrim,
+  .shell-top,
+  .Toastify,
+  .table-pager,
+  .shell-content .btn,
+  .shell-content .pub-tab:not(.pub-tab-active),
+  .shell-content .table-search {
+    display: none !important;
+  }
+
+  :root,
+  body,
+  .shell,
+  .shell-main,
+  .shell-content {
+    background: #fff !important;
+  }
+
+  .shell-content {
+    padding: 0;
+  }
+
+  .shell-content .card {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  .shell-content table {
+    width: 100%;
+  }
+
+  .shell-content thead {
+    display: table-header-group;
+  }
+
+  .shell-content tr {
+    break-inside: avoid;
+  }
+
+  /* Printing is an artefact on paper: no entrance animations half-way through. */
+  .shell-content * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

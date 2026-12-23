@@ -207,14 +207,37 @@
 
 .notif-filters {
   display: flex;
-  gap: 0.4rem;
+  gap: 0.2rem;
+  width: fit-content;
+  padding: 0.22rem;
   margin-bottom: 1rem;
+  background: var(--bg-wash);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
 }
 
 .notif-filters .chip {
-  padding: 0.5rem 0.85rem;
+  padding: 0.5rem 0.9rem;
   border: none;
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.notif-filters .chip-muted {
+  background: transparent;
+}
+
+.notif-filters .chip-muted:hover {
+  color: var(--sti-blue);
+}
+
+/* The chosen filter's pill slides between All and Unread (useTabGlide). */
+.notif-filters > .tab-glide {
+  background: var(--sti-blue-dim);
+}
+
+.notif-filters:has(> .tab-glide:not(.is-hidden)) > .chip-blue {
+  background: transparent;
 }
 
 .notif-list {

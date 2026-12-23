@@ -9,6 +9,8 @@ import { SortHeader, Pagination } from '../shell/tableControls';
 import '../registration/registration.css';
 import './enlistment.css';
 import SeatCountCheck from './SeatCountCheck';
+import UnitOverloads from './UnitOverloads';
+import EmptyState from '../shell/EmptyState';
 
 /* FR-ENL-04: the Registrar's slot-approval queue. Approving consumes a seat (capacity is
    enforced transactionally server-side — 40 per section, FR-ENL-03) and emails the student;
@@ -307,12 +309,13 @@ function ApprovalsPage() {
                         title="Approve every pending request in the active term, oldest first"
                         onClick={approveAllPending}
                     >
-                        {bulkBusy ? 'Approving…' : `Approve all ${pendingCount}`}
+                        {bulkBusy ? 'Approving…' : (pendingCount > 0 ? `Approve all ${pendingCount}` : 'Approve all')}
                     </button>
                 </div>
             </header>
 
             <SeatCountCheck refreshKey={reload} />
+            <UnitOverloads refreshKey={reload} />
 
             {selectedPending.length > 0 && (
                 <div className="enl-bulkbar">
@@ -346,7 +349,19 @@ function ApprovalsPage() {
             {loading ? (
                 <p className="reg-empty">Loading…</p>
             ) : rows.length === 0 ? (
-                <p className="reg-empty">No slot requests in this view.</p>
+                appliedSearch.trim() ? (
+                    <EmptyState icon="listcheck" title="No requests match your search">
+                        Check the name or section code, or clear the search.
+                    </EmptyState>
+                ) : status === 'Requested' ? (
+                    <EmptyState title="Nothing waiting for approval">
+                        Seat requests appear here as students make them.
+                    </EmptyState>
+                ) : (
+                    <EmptyState icon="listcheck" title="No requests in this view">
+                        Choose another status to see other requests.
+                    </EmptyState>
+                )
             ) : (
                 <div className="card reg-table-wrap">
                     <table className="reg-table">

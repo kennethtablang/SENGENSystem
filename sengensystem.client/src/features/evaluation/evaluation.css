@@ -321,8 +321,15 @@
 }
 
 /* STU-06: this term's subjects on My subjects */
-.pros-term { margin-bottom: 1rem; }
+.pros-term { margin-bottom: 1rem; overflow: hidden; }
+/* The heading and note sit inside the card's edge; the table below runs edge to edge, its first
+   and last columns lined up with the heading. */
+.pros-term > .pros-card-head { padding: 0.95rem 1rem 0.6rem; }
 .pros-term-wrap { overflow-x: auto; }
+.pros-term-table th:first-child, .pros-term-table td:first-child { padding-left: 1rem; }
+.pros-term-table th:last-child, .pros-term-table td:last-child { padding-right: 1rem; }
+.pros-term-table tbody tr:last-child td { border-bottom: 0; }
+.pros-term-table td:not(:first-child) { vertical-align: middle; font-variant-numeric: tabular-nums; }
 .pros-term-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .pros-term-table th { text-align: left; font-size: 0.75rem; color: var(--text-3); padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--line); }
 .pros-term-table td { padding: 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }

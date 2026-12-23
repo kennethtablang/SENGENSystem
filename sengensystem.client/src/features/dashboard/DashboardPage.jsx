@@ -15,6 +15,7 @@ import {
     Funnel, Heatmap, RankedBars, StackedBars
 } from './charts';
 import Tip, { TipBody } from '../shell/Tooltip';
+import { Icon } from '../shell/AppLayout';
 import '../reports/reports.css'; // LiveChip styles
 import './dashboard.css';
 
@@ -64,7 +65,7 @@ function DashHead({ controls }) {
     return (
         <div className="dash-head">
             <div>
-                <h2 className="dash-title">Welcome back, <span className="text-brand">{user.firstName}</span></h2>
+                <h2 className="dash-title">Welcome back, {user.firstName}</h2>
                 <p className="dash-sub">
                     {isStaff
                         ? 'Live, semester-scoped metrics across enrollment, enlistment, rooms, and faculty load.'
@@ -610,7 +611,7 @@ function StaffDashboard() {
                             {enlistment.sections.map(s => (
                                 <Tip
                                     as="li"
-                                    key={s.sectionCode}
+                                    key={s.id ?? s.sectionCode}
                                     content={<TipBody
                                         title={`${s.subjectCode} — ${s.subjectTitle || s.sectionCode}`}
                                         rows={[
@@ -882,7 +883,7 @@ function StudentDashboard() {
             <section className="card dash-progress" aria-label="Enrollment progress">
                 {steps.map((step, i) => (
                     <div className={`step${i === currentIndex ? ' is-current' : ''}${step.done ? ' is-done' : ''}`} key={step.title}>
-                        <span className="step-num">{step.done ? '✓' : `0${i + 1}`}</span>
+                        <span className="step-num">{step.done ? '✓' : i + 1}</span>
                         <div>
                             <h4>{step.title}</h4>
                             <small>{step.detail}</small>
@@ -893,17 +894,17 @@ function StudentDashboard() {
 
             <div className="dash-grid">
                 <Link className="card dash-tile" to="/enlistment">
-                    <div className="tile-head"><span className="tile-mark">EN</span></div>
+                    <div className="tile-head"><span className="tile-mark" aria-hidden="true"><Icon name="listcheck" /></span></div>
                     <h3>Subject enlistment</h3>
                     <p>See the subjects recommended for you this term and enroll in them.</p>
                 </Link>
                 <Link className="card dash-tile" to="/schedule">
-                    <div className="tile-head"><span className="tile-mark">MS</span></div>
+                    <div className="tile-head"><span className="tile-mark" aria-hidden="true"><Icon name="calendar" /></span></div>
                     <h3>My schedule</h3>
                     <p>Your weekly timetable, built from your approved enlistments.</p>
                 </Link>
                 <Link className="card dash-tile" to="/documents">
-                    <div className="tile-head"><span className="tile-mark">DC</span></div>
+                    <div className="tile-head"><span className="tile-mark" aria-hidden="true"><Icon name="file" /></span></div>
                     <h3>Document requirements</h3>
                     <p>Your admission checklist and its submission status.</p>
                 </Link>
@@ -940,7 +941,7 @@ function FacultyDashboard() {
             </div>
             <div className="dash-grid">
                 <Link className="card dash-tile" to="/schedule">
-                    <div className="tile-head"><span className="tile-mark">MS</span></div>
+                    <div className="tile-head"><span className="tile-mark" aria-hidden="true"><Icon name="calendar" /></span></div>
                     <h3>My schedule</h3>
                     <p>Your weekly timetable with per-section seat counts for {sched.semesterName ?? 'the active semester'}.</p>
                 </Link>
@@ -956,7 +957,7 @@ function CashierDashboard() {
     return (
         <SubsystemHome
             subsystem="clearance"
-            title={<>Welcome back, <span className="text-brand">{user.firstName}</span></>}
+            title={`Welcome back, ${user.firstName}`}
             intro="You sign first on every student clearance: check balances, post deficiencies, and record promissory notes."
         />
     );

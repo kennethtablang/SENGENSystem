@@ -16,13 +16,11 @@
   letter-spacing: -0.01em;
   color: var(--sti-blue);
   margin-bottom: 0.3rem;
-  animation: rise 0.5s ease both;
 }
 
 .dash-sub {
   color: var(--text-3);
   font-size: 0.9rem;
-  animation: rise 0.5s 0.06s ease both;
 }
 
 .dash-head-controls {
@@ -32,7 +30,6 @@
   flex-wrap: wrap;
   margin-left: auto;
   padding-top: 0.3rem;
-  animation: rise 0.5s 0.1s ease both;
 }
 
 .dash-sem-picker {
@@ -52,7 +49,6 @@
   margin-bottom: 1.75rem;
   flex-wrap: wrap;
   row-gap: 1rem;
-  animation: rise 0.5s 0.12s ease both;
 }
 
 .dash-progress .step {
@@ -77,13 +73,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font: 600 0.75rem/1 var(--mono);
+  font: 600 0.85rem/1 var(--sans);
 }
 
+/* The step to do now pulses twice to be found, then keeps still. */
 .dash-progress .step.is-current .step-num {
   background: var(--sti-yellow);
   color: var(--on-yellow);
-  animation: pulse-ring 2.2s ease-out 0.8s infinite;
+  animation: pulse-ring 2.2s ease-out 0.8s 2;
 }
 
 .dash-progress .step:not(.is-current) .step-num {
@@ -124,7 +121,6 @@
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 0.9rem;
   margin-bottom: 1.4rem;
-  animation: rise 0.5s 0.14s ease both;
 }
 
 .dash-stat {
@@ -155,7 +151,6 @@
   flex-wrap: wrap;
   padding: 0.95rem 1.2rem;
   margin-bottom: 1rem;
-  animation: rise 0.5s 0.12s ease both;
 }
 
 .dash-term-id {
@@ -189,54 +184,68 @@
 
 /* ---------- KPI band ---------- */
 
+/* The term's figures read as one ledger: a single panel divided by thin lines, not a box each.
+   Each figure's lines are drawn as shadows on its right and bottom edges; the panel clips the ones
+   on its outer edge, and a short last row leaves plain white rather than grey blocks. */
 .dash-kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
-  gap: 0.9rem;
   margin-bottom: 1rem;
-  animation: rise 0.5s 0.14s ease both;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  overflow: clip;
 }
 
-.dash-kpi {
+.dash-kpis > .dash-kpi.card {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.95rem 1.05rem 1.05rem;
-  overflow: hidden;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+  gap: 0.2rem;
+  padding: 1rem 1.15rem 1.1rem;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line);
+  transition: background-color 0.15s ease;
 }
 
-.dash-kpi::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: var(--sti-blue);
-  opacity: 0.85;
-}
-
-.dash-kpi.tone-good::before { background: var(--up); }
-.dash-kpi.tone-warn::before { background: var(--sti-yellow); }
-.dash-kpi.tone-bad::before  { background: var(--down); }
-
-.dash-kpi:hover {
-  border-color: var(--sti-blue);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
+/* The figure explains itself in a tooltip; pointing at it tints the cell, nothing moves. */
+.dash-kpis > .dash-kpi.card:hover {
+  background: var(--surface-hover);
+  transform: none;
 }
 
 .dash-kpi-label {
-  font-size: 0.73rem;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: var(--text-3);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-2);
 }
 
+/* How the figure is doing, as a small dot before its name instead of a coloured edge. */
+.dash-kpi-label::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sti-blue);
+}
+
+.dash-kpi.tone-good .dash-kpi-label::before { background: var(--up); }
+.dash-kpi.tone-warn .dash-kpi-label::before { background: var(--sti-yellow); box-shadow: 0 0 0 1px var(--amber-text); }
+.dash-kpi.tone-bad .dash-kpi-label::before  { background: var(--down); }
+
 .dash-kpi-num {
-  font: 700 1.75rem/1.1 var(--mono);
+  font: 600 1.9rem/1.1 var(--sans);
+  font-variant-numeric: tabular-nums;
   color: var(--sti-blue);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 .dash-kpi-sub {
@@ -271,7 +280,6 @@
 .dash-health {
   padding: 1.1rem 1.2rem;
   margin-bottom: 1.4rem;
-  animation: rise 0.5s 0.16s ease both;
 }
 
 .dash-health h3 {
@@ -353,7 +361,6 @@
   grid-template-columns: 1fr 1fr;
   gap: 0.9rem;
   margin-bottom: 1.4rem;
-  animation: rise 0.5s 0.16s ease both;
 }
 
 @media (max-width: 720px) {
@@ -530,7 +537,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
   gap: 0.9rem;
-  animation: rise 0.5s 0.2s ease both;
 }
 
 .dash-panel {
@@ -849,7 +855,6 @@
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   gap: 0.9rem;
   margin-top: 1.4rem;
-  animation: rise 0.5s 0.24s ease both;
 }
 
 @media (max-width: 860px) {
@@ -863,7 +868,6 @@
 .dash-transparency {
   margin-top: 1.4rem;
   min-width: 0;
-  animation: rise 0.5s 0.22s ease both;
 }
 
 .dash-transparency-stats {
@@ -967,7 +971,6 @@
   color: var(--text-3);
   font-weight: 600;
   font-size: 0.72rem;
-  text-transform: uppercase;
   letter-spacing: 0.03em;
 }
 
@@ -1099,16 +1102,9 @@ a.dash-tile {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-  animation: rise 0.5s ease both;
   transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
 
-.dash-tile:nth-child(1) { animation-delay: 0.18s; }
-.dash-tile:nth-child(2) { animation-delay: 0.24s; }
-.dash-tile:nth-child(3) { animation-delay: 0.3s; }
-.dash-tile:nth-child(4) { animation-delay: 0.36s; }
-.dash-tile:nth-child(5) { animation-delay: 0.42s; }
-.dash-tile:nth-child(6) { animation-delay: 0.48s; }
 
 .dash-tile:hover {
   border-color: var(--sti-blue);
@@ -1121,19 +1117,20 @@ a.dash-tile {
 .tile-mark {
   width: 38px;
   height: 38px;
-  border-radius: 50%;
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
-  font: 600 0.72rem/1 var(--mono);
-  letter-spacing: 0.04em;
-  color: #fff;
-  background: var(--brand-grad);
-  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  color: var(--sti-blue);
+  background: var(--sti-blue-dim);
+  transition: background-color 0.18s ease, color 0.18s ease;
 }
 
-.dash-tile:hover .tile-mark {
-  transform: scale(1.12) rotate(-6deg);
+/* The page's own sidebar icon, filling in blue when the tile is pointed at. */
+.dash-tile:hover .tile-mark,
+.dash-tile:focus-visible .tile-mark {
+  color: var(--on-blue);
+  background: var(--sti-blue-solid);
 }
 
 .dash-tile .tile-head {

@@ -66,7 +66,11 @@ export default function FacultyLoadPage() {
                         assigned units is checked against their teaching-load ceiling.
                     </p>
                 </div>
-                <TableSearch value={search} onChange={setSearch} placeholder="Filter faculty or department…" />
+            </header>
+
+            {/* The controls for the list sit together just above it: which term, then the filter,
+                then the one action. */}
+            <div className="fl-toolbar">
                 <label className="fl-semester">
                     <span>Semester</span>
                     <select value={semesterId} onChange={e => setSemesterId(e.target.value)} disabled={semesters.length === 0}>
@@ -76,11 +80,12 @@ export default function FacultyLoadPage() {
                         ))}
                     </select>
                 </label>
-                <button type="button" className="btn" disabled={!semesterId} onClick={() => setCopying(true)}
+                <TableSearch value={search} onChange={setSearch} placeholder="Filter faculty or department…" />
+                <button type="button" className="btn fl-toolbar-end" disabled={!semesterId} onClick={() => setCopying(true)}
                     title="Start from the same term last year, then adjust">
                     Copy last year&rsquo;s load
                 </button>
-            </header>
+            </div>
 
             {error && <div className="alert" role="alert">{error}</div>}
 

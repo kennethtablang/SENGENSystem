@@ -20,6 +20,7 @@ namespace SENGENSystem.Server.Domain
         TransfereeEvaluation = 13,
         Feedback = 14,
         Ojt = 15,
-        Clearance = 16
+        Clearance = 16,
+        UnitOverload = 17
     }
 }

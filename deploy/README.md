@@ -45,6 +45,7 @@ password from a server, so:
 | `AdminEmail` / `AdminPassword` | The School Admin's real email, and a strong password |
 | `Email:Password` | The Gmail app password from Step 2 |
 | `Email:ClientBaseUrl` | The site's address, e.g. `https://sengen.yourschool.edu.ph` (used in emailed links) |
+| `Owlie:ApiKey` | Optional. A Claude API key from the Claude Console (console.anthropic.com), for the Owlie AI help assistant. Leave it `""` and Owlie tells people it isn't set up. Owlie stays hidden until the Super Admin turns it on under **Settings > Owlie AI** |
 
 This file holds the passwords, so **git ignores it**. It never goes into the repository.
 

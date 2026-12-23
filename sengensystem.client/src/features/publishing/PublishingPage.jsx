@@ -18,8 +18,13 @@ const dayOrder = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satur
 function FlatTable({ rows, showDay = true }) {
     // Opens in timetable order — day, then time, then block — which is how a published schedule is
     // read; any column can be taken over from there (all the rooms one faculty member is in, every
-    // class in one room) without losing the default.
-    const table = useTableControls(rows, {
+    // class in one room) without losing the default. The sort is by one column and keeps the order
+    // it is given for ties, so the rows come in timetable order first: within a day, by time.
+    const ordered = useMemo(() => [...rows].sort((a, b) =>
+        dayOrder.indexOf(a.day) - dayOrder.indexOf(b.day)
+        || a.startMinutes - b.startMinutes
+        || String(a.cohortKey).localeCompare(String(b.cohortKey))), [rows]);
+    const table = useTableControls(ordered, {
         columns: {
             day: r => dayOrder.indexOf(r.day),
             time: r => r.startMinutes,

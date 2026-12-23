@@ -61,11 +61,16 @@ namespace SENGENSystem.Server.Domain
         /// </summary>
         public bool TermActivationOpen { get; set; } = true;
 
+        /// <summary>The unit limit a new installation starts with (FR-ENL-09).</summary>
+        public const int DefaultMaxEnlistmentUnits = 25;
+
         /// <summary>
         /// The most subject units a single student may hold across their requested/approved sections
-        /// in a term (FR-ENL). 0 means no institutional ceiling — only per-section capacity applies.
+        /// in a term (FR-ENL-09), 25 by default. 0 means no institutional ceiling — only per-section
+        /// capacity applies. The Registrar can let one student go over it for a term with a
+        /// <see cref="UnitOverload"/>.
         /// </summary>
-        public int MaxEnlistmentUnitsPerStudent { get; set; }
+        public int MaxEnlistmentUnitsPerStudent { get; set; } = DefaultMaxEnlistmentUnits;
 
         /// <summary>
         /// The smallest enrollment a section should reach to be viable to run. Advisory: sections
@@ -91,6 +96,13 @@ namespace SENGENSystem.Server.Domain
         /// recorded by hand.
         /// </summary>
         public bool CloseTermEnabled { get; set; }
+
+        /// <summary>
+        /// Shows Owlie AI, the help assistant, to everyone signed in (FR-HELP-01). Off by default: each question
+        /// is sent to an outside AI service, so the Super Admin turns it on from Settings once the school has
+        /// agreed to that and the server has a key.
+        /// </summary>
+        public bool OwlieEnabled { get; set; }
 
         // ---- Scheduling engine budgets (FR-SCHED-07) ----
 

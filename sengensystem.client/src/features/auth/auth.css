@@ -124,7 +124,7 @@
 }
 
 .auth-pipeline li i {
-  font: 600 0.68rem/1 var(--mono);
+  font: 700 0.74rem/1 var(--sans);
   font-style: normal;
   color: var(--on-yellow);
   background: var(--sti-yellow);

@@ -461,6 +461,28 @@ section made full, and one that overlaps a class the student holds.
 
 Server tests: 1 new (the SIS answer says whether each email went, with and without mail).
 
+## Round 10 (Dec 23): imports, printing, notices and the timetable check
+
+The same copy the user tests on. Two results added by the first upload were removed again afterwards.
+
+| Part | Check | Result |
+|---|---|---|
+| 3 | Results file uploaded twice: the second reports 2 unchanged and adds nothing | PASS |
+| 3 | Checklist import: a row with only the Student ID, and a row with only the name, are both matched; the preview saves nothing | PASS |
+| 3 | After the term is closed: one result Failed by hand, one Dropped by Excel import; closing again keeps both (server test) | PASS |
+| 1 | Help & about against the system | **FAIL → fixed** (problem 21) |
+| 5 | Print the published schedule: the page alone, every row, in time order | **FAIL → fixed** (problem 19) |
+| 6 | Generate with a block offered a subject but not its co-requisite → refused with the reason (server test) | PASS |
+| 6 | Finalize or publish a timetable with a room or teacher booked twice | **FAIL → fixed** (problem 20) |
+| 7 | Emails queued: schedule published (student and teacher), document reminder naming the paper (server tests) | PASS |
+| 7 | Bell notices: seat released with the reason, credit evaluation completed (server tests) | PASS |
+
+Server tests: 7 new (results kept on re-closing, schedule-published, reminder and seat-released notices, the
+co-requisite refusal, and the clash check at finalize and at publish), and one test extended (the evaluation notice).
+
+The clash check found 13 double-bookings among the classes already published in the local SENGEN database, placed in
+July by an earlier version. They are not changed: they do not block a new draft, and they are moved apart on the board.
+
 ## Not covered by this run
 
 Everything else in the checklist, notably: the emails themselves (wording and arrival, with real mail), the contents

@@ -6,7 +6,6 @@
   grid-template-columns: 248px minmax(0, 1fr);
   gap: 1.25rem;
   align-items: start;
-  animation: rise 0.4s ease both;
 }
 
 @media (max-width: 860px) {
@@ -35,8 +34,6 @@
 
 .curr-rail-head h2 {
   font: 600 0.72rem/1 var(--sans);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 
@@ -336,8 +333,6 @@
 .curr-prereq-label {
   display: block;
   font: 600 0.72rem/1 var(--sans);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--sti-blue);
   margin-bottom: 0.55rem;
 }
@@ -507,9 +502,7 @@
 }
 
 .curr-delivery legend {
-  font: 700 0.68rem/1 var(--sans);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font: 700 0.75rem/1 var(--sans);
   color: var(--text-3);
   padding: 0 0.35rem;
 }

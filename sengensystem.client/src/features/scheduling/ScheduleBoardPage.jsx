@@ -436,7 +436,7 @@ export default function ScheduleBoardPage() {
             {loading ? (
                 <p className="board-empty">Loading board…</p>
             ) : (
-                <div className="board-grid" style={{ '--board-cal-h': `${calendarHeight}px` }}>
+                <div className={`board-grid${allRooms ? ' is-all-rooms' : ''}`} style={{ '--board-cal-h': `${calendarHeight}px` }}>
                     <aside className="board-side">
                         <section className="board-panel">
                             <h3 className="board-panel-title">Filters</h3>
@@ -532,7 +532,7 @@ export default function ScheduleBoardPage() {
                                 headerToolbar={false}
                                 hiddenDays={[0]}
                                 allDaySlot={false}
-                                dayHeaderFormat={{ weekday: 'long' }}
+                                dayHeaderFormat={{ weekday: 'short' }}
                                 slotMinTime={`${String(Math.floor(classStartMinutes / 60)).padStart(2, '0')}:${String(classStartMinutes % 60).padStart(2, '0')}:00`}
                                 slotMaxTime={calendarEnd(entries)}
                                 slotDuration="00:30:00"

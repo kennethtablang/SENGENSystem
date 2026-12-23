@@ -254,6 +254,15 @@ namespace SENGENSystem.Server.Domain
         OjtCoordinatorChanged = 126,
 
         /// <summary>The Registrar moved a student to another course (a shiftee, FR-SIS-22).</summary>
-        ProgramShifted = 127
+        ProgramShifted = 127,
+
+        /// <summary>The Registrar let a student go over the unit limit for a term, or changed that overload (FR-ENL-26).</summary>
+        UnitOverloadGranted = 128,
+
+        /// <summary>The Registrar removed a student's unit overload (FR-ENL-26).</summary>
+        UnitOverloadRemoved = 129,
+
+        /// <summary>The Super Admin turned Owlie AI on or off (FR-HELP-01).</summary>
+        OwlieSettingsChanged = 130
     }
 }

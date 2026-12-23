@@ -1,0 +1,418 @@
+/* Owlie AI: the round button at the bottom right and the chat panel that opens above it.
+   The button is a gold owl on STI blue, ringed in gold like a seal. The panel is quiet: white,
+   one line of header, the person's messages in blue, Owlie's on the pale wash. */
+
+.owlie {
+  --owlie-size: 3.5rem;
+  --owlie-gap: 1.25rem;
+}
+
+/* ---------- The button ---------- */
+
+.owlie-launch {
+  position: fixed;
+  right: var(--owlie-gap);
+  bottom: var(--owlie-gap);
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  width: var(--owlie-size);
+  height: var(--owlie-size);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--sti-blue-solid);
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--sti-yellow), var(--shadow-md);
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.owlie-launch:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--sti-yellow), var(--shadow-lg);
+}
+
+.owlie-launch:active {
+  transform: scale(0.96);
+}
+
+.owlie-launch:focus-visible {
+  outline: 3px solid var(--sti-blue-bright);
+  outline-offset: 7px;
+}
+
+.owlie-launch.is-open {
+  transform: scale(0.92);
+}
+
+.owlie-launch .owlie-mark {
+  width: 2.35rem;
+  height: 2.35rem;
+}
+
+/* ---------- The mark ---------- */
+
+.owlie-mark-head { fill: var(--sti-yellow); }
+.owlie-mark-disc { fill: #fff2a8; }
+.owlie-mark-brow { fill: none; stroke: #b38f00; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.owlie-mark-eye { fill: #ffffff; }
+.owlie-mark-pupil { fill: #002270; }
+.owlie-mark-glint { fill: #ffffff; }
+.owlie-mark-beak { fill: #002270; }
+
+.owlie-mark-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.owlie-launch:hover .owlie-mark-eyes,
+.owlie-launch:focus-visible .owlie-mark-eyes {
+  animation: owlie-blink 0.5s ease 1;
+}
+
+@keyframes owlie-blink {
+  0%, 100% { transform: scaleY(1); }
+  45%, 55% { transform: scaleY(0.12); }
+}
+
+/* ---------- The panel ---------- */
+
+.owlie-panel {
+  position: fixed;
+  right: var(--owlie-gap);
+  bottom: calc(var(--owlie-gap) + var(--owlie-size) + 0.9rem);
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  width: min(24rem, calc(100vw - 2rem));
+  height: min(36rem, calc(100vh - 8.5rem));
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  transform-origin: calc(100% - 1.75rem) 100%;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px) scale(0.96);
+  transition: opacity 0.16s ease, transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.22s;
+}
+
+.owlie-panel.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 0.16s ease, transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
+}
+
+.owlie-head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.8rem 0.8rem 0.8rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.owlie-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--sti-blue-solid);
+}
+
+.owlie-avatar .owlie-mark {
+  width: 1.55rem;
+  height: 1.55rem;
+}
+
+.owlie-head-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.owlie-head-text h2 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--text-1);
+  line-height: 1.25;
+}
+
+.owlie-head-text p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-3);
+}
+
+.owlie-head-btn {
+  flex: none;
+  padding: 0.32rem 0.65rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--sti-blue);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.owlie-head-btn:hover {
+  background: var(--sti-blue-dim);
+}
+
+.owlie-icon-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.owlie-icon-btn:hover {
+  background: var(--sti-blue-dim);
+  color: var(--text-1);
+}
+
+.owlie-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem;
+  overscroll-behavior: contain;
+}
+
+.owlie-welcome {
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+
+.owlie-welcome p {
+  margin: 0 0 0.55rem;
+}
+
+.owlie-hello {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.owlie-starters {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.9rem;
+}
+
+.owlie-starter {
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-1);
+  font: inherit;
+  font-size: 0.86rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.owlie-starter:hover {
+  background: var(--sti-blue-dim);
+  border-color: var(--sti-blue);
+}
+
+.owlie-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.owlie-msg {
+  max-width: 88%;
+  padding: 0.55rem 0.8rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.owlie-msg p,
+.owlie-msg ul,
+.owlie-msg ol {
+  margin: 0;
+}
+
+.owlie-msg > :is(p, ul, ol) + :is(p, ul, ol) {
+  margin-top: 0.5rem;
+}
+
+.owlie-msg ul,
+.owlie-msg ol {
+  padding-left: 1.2rem;
+}
+
+.owlie-msg li + li {
+  margin-top: 0.2rem;
+}
+
+.owlie-msg.is-person {
+  align-self: flex-end;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--sti-blue-solid);
+  color: #ffffff;
+  white-space: pre-wrap;
+}
+
+.owlie-msg.is-owlie {
+  align-self: flex-start;
+  border-radius: 14px 14px 14px 4px;
+  background: var(--surface-2);
+  color: var(--text-1);
+}
+
+.owlie-msg.is-owlie a {
+  color: var(--sti-blue);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.owlie-typing {
+  display: flex;
+  gap: 0.3rem;
+  padding: 0.75rem 0.9rem;
+}
+
+.owlie-typing i {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: var(--text-3);
+  animation: owlie-dot 1.1s ease-in-out infinite;
+}
+
+.owlie-typing i:nth-child(2) { animation-delay: 0.15s; }
+.owlie-typing i:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes owlie-dot {
+  0%, 70%, 100% { opacity: 0.35; transform: none; }
+  35% { opacity: 1; transform: translateY(-3px); }
+}
+
+.owlie-failure {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--down-dim);
+  color: var(--down-ink);
+  font-size: 0.85rem;
+}
+
+.owlie-failure p {
+  flex: 1;
+  margin: 0;
+}
+
+.owlie-compose {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.7rem 0.8rem 0.3rem;
+  border-top: 1px solid var(--line);
+}
+
+.owlie-compose textarea {
+  flex: 1;
+  min-height: 2.5rem;
+  max-height: 7.5rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-1);
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  resize: none;
+  field-sizing: content;
+}
+
+.owlie-compose textarea:focus {
+  outline: none;
+  border-color: var(--sti-blue);
+  box-shadow: 0 0 0 3px var(--sti-blue-dim-2);
+}
+
+.owlie-send {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--sti-blue-solid);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.owlie-send:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.owlie-note {
+  margin: 0;
+  padding: 0 0.9rem 0.65rem;
+  font-size: 0.72rem;
+  color: var(--text-3);
+}
+
+/* Pop-up notices share the corner: lift them above the button while it shows. */
+:root[data-owlie='on'] .Toastify__toast-container--bottom-right {
+  bottom: calc(1.25rem + 3.5rem + 0.9rem);
+}
+
+@media (max-width: 600px) {
+  .owlie {
+    --owlie-size: 3.25rem;
+    --owlie-gap: 1rem;
+  }
+
+  .owlie-panel {
+    right: 0.5rem;
+    left: 0.5rem;
+    width: auto;
+    height: min(34rem, calc(100dvh - 6.5rem));
+  }
+}
+
+:root[data-motion='reduced'] .owlie-panel,
+:root[data-motion='reduced'] .owlie-launch {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .owlie-panel,
+  .owlie-launch { transition: none; }
+  .owlie-typing i,
+  .owlie-launch .owlie-mark-eyes { animation: none; }
+}
+
+@media print {
+  .owlie { display: none; }
+}

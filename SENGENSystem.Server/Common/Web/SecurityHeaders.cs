@@ -31,6 +31,13 @@ namespace SENGENSystem.Server.Common.Web
         /// self-contained build). <c>frame-ancestors 'none'</c> is the clickjacking defence and is
         /// the modern replacement for X-Frame-Options, which is sent alongside it for older browsers.
         /// </para>
+        ///
+        /// <para>
+        /// <c>frame-src 'self' blob:</c> lets the PDF preview dialog (PdfPreviewModal) show a PDF the
+        /// page has just fetched from this server, as a <c>blob:</c> address the page made itself.
+        /// It opens nothing from another site, and it does not let anyone frame SEN-GEN
+        /// (that is <c>frame-ancestors</c>, still <c>'none'</c>).
+        /// </para>
         /// </summary>
         private const string ContentSecurityPolicy =
             "default-src 'self'; " +
@@ -39,6 +46,7 @@ namespace SENGENSystem.Server.Common.Web
             "img-src 'self' data: blob:; " +
             "font-src 'self' data:; " +
             "connect-src 'self'; " +
+            "frame-src 'self' blob:; " +
             "object-src 'none'; " +
             "base-uri 'self'; " +
             "form-action 'self'; " +

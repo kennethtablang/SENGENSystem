@@ -64,6 +64,12 @@ namespace SENGENSystem.Server.Features.Scheduling.Finalize
                 });
             }
 
+            // Signing off is a statement that the draft keeps the hard constraints (FR-PUB-01).
+            if (ScheduleClashes.Refusal(await ScheduleClashes.InDraftAsync(db, semester.Id, ct), "finalize") is { } clash)
+            {
+                return Results.Conflict(new { message = clash });
+            }
+
             var toFinalize = draft.Where(a => !a.IsFinalized).ToList();
             var now = DateTime.UtcNow;
             foreach (var a in toFinalize)

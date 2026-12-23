@@ -14,8 +14,7 @@ function AuthLayout({ children }) {
                 </Link>
                 <div className="auth-brand-body">
                     <h2>
-                        Your enrollment at STI Alaminos,{' '}
-                        <span className="text-brand">all in one place</span>.
+                        Your enrollment at STI Alaminos, all in one place.
                     </h2>
                     <p>
                         Track your requirements, choose your subjects, and get a class
@@ -25,9 +24,9 @@ function AuthLayout({ children }) {
                 </div>
                 {/* Same order as the enrollment stages (Registration → Documents → Enlistment). */}
                 <ol className="auth-pipeline" aria-label="Enrollment steps">
-                    <li><i>01</i> Register</li>
-                    <li><i>02</i> Submit documents</li>
-                    <li><i>03</i> Enlist subjects</li>
+                    <li><i>1</i> Register</li>
+                    <li><i>2</i> Submit documents</li>
+                    <li><i>3</i> Enlist subjects</li>
                 </ol>
             </aside>
             <div className="auth-main">

@@ -13,6 +13,7 @@ export const kindIcons = {
     SectionFull: 'users',
     Survey: 'star',
     Feedback: 'bug',
+    UnitOverload: 'listcheck',
     General: 'bell'
 };
 

@@ -11,12 +11,12 @@ const steps = [
     {
         icon: 'idcard',
         title: 'Register',
-        text: 'New students and transferees fill out the digital Student Information Sheet — no account needed — and receive an official student number. Returning students simply request term activation with their student number.'
+        text: 'New students and transferees fill out the digital Student Information Sheet — no account needed — and receive a student number. The Admission Office assigns the official Student ID later. Returning students simply request term activation with their student number.'
     },
     {
         icon: 'file',
         title: 'Hand in & track documents',
-        text: 'Bring Form 137, your PSA birth certificate, and a certificate of good moral character to the Admission Office in person — nothing is uploaded online. Staff record each paper as it arrives, so you can track your checklist here and get reminders for anything still missing.'
+        text: 'Bring the papers on your checklist, such as your Form 138 and PSA birth certificate, to the Admission Office in person — nothing is uploaded online. Staff record each paper as it arrives, so you can track your checklist here and get reminders for anything still missing.'
     },
     {
         icon: 'check',
@@ -97,7 +97,7 @@ const roles = [
     },
     {
         name: 'School Admin',
-        text: 'Oversees everything: school years, buildings and rooms, curricula, schedules, reports, and the audit trail. User accounts, system parameters, and the rating survey belong to the Super Admin.'
+        text: 'Oversees everything: school years, buildings and rooms, curricula, schedules, reports, the audit trail, and the clearance’s final approval. User accounts, system parameters, and the rating survey belong to the Super Admin; OJT Monitoring to the Academic Head, the OJT Coordinators and the Super Admin.'
     }
 ];
 
@@ -128,11 +128,15 @@ const faqs = [
     },
     {
         q: 'Am I a regular or an irregular student?',
-        a: 'You are irregular if you transferred from another school. The Registrar evaluates your previous subjects, credits the ones that count here, and you take the rest. Your list can then mix subjects and blocks of different years. Every other student is regular. The enlistment page says which one you are.'
+        a: 'You are irregular if you transferred from another school or moved to another course here. The Registrar evaluates your previous subjects, credits the ones that count in your course, and you take the rest. Your list can then mix subjects and blocks of different years. Every other student is regular. The enlistment page says which one you are.'
     },
     {
         q: 'Why can’t I request a slot in a section?',
-        a: 'Three common reasons: you’re not yet pre-authorized (registration or documents incomplete), the section is full, or the section overlaps a slot you already hold. The enlistment page tells you which one applies.'
+        a: 'Common reasons: you’re not yet pre-authorized (registration or documents incomplete), your credit evaluation is not finished (transferees and students who moved to another course), an earlier clearance is unfinished, the section is full, it overlaps a slot you already hold, or it is not one of your subjects. The enlistment page tells you which one applies.'
+    },
+    {
+        q: 'I want to move to another course. What happens?',
+        a: 'Ask the Registrar, who moves you with Shift course. Subjects you passed that the new course also has carry over; the Registrar rules on the rest, as for a transferee, and you enlist once that is done. Your results in the old course stay on file.'
     },
     {
         q: 'For staff: can I do the same thing for many students at once?',
@@ -140,7 +144,7 @@ const faqs = [
     },
     {
         q: 'For staff: where do I see what is waiting for me?',
-        a: 'On your dashboard, under Your work today. Each line opens the page where it is done.'
+        a: 'On your dashboard, under Your work today. Each line opens the page where it is done. OJT and clearance work is on their own overviews instead: OJT overview at the top of OJT Monitoring, and Clearance overview at the top of Student Clearance.'
     },
     {
         q: 'For the Registrar: where is Close the term?',
@@ -218,8 +222,8 @@ function HelpPage() {
             </section>
 
             <section className="help-section rise rise-2">
-                <h3>OJT and clearance</h3>
-                <p className="help-section-sub">What to do, in order.</p>
+                <h3>OJT Monitoring and Student Clearance</h3>
+                <p className="help-section-sub">Two subsystems beside enrollment, each with its own pages in the sidebar. What to do, in order.</p>
                 <div className="help-roles">
                     {subsystems.map(s => (
                         <div className="card help-role" key={s.title}>

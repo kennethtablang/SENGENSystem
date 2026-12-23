@@ -102,6 +102,12 @@ namespace SENGENSystem.Server.Tests.Integration
             Assert.True(save.IsSuccessStatusCode, $"{(int)save.StatusCode}: {await save.Content.ReadAsStringAsync()}");
             var complete = await registrar.PostAsJsonAsync($"/api/transferee-evaluations/{student.Id}/complete", new { remarks = "Done" });
             Assert.True(complete.IsSuccessStatusCode, $"{(int)complete.StatusCode}: {await complete.Content.ReadAsStringAsync()}");
+            // Checklist STU-13: the student is told on the bell, in the words of their own move.
+            await using (var scope = app.Scope(out var db))
+            {
+                var notice = await db.Notifications.SingleAsync(n => n.UserId == student.UserId && n.Title == "Your credit evaluation is complete");
+                Assert.Contains("from your ITP subjects toward HRS", notice.Body);
+            }
             // No longer held back by the evaluation (this test's class is simply not published).
             var after = await studentClient.PostAsJsonAsync("/api/enlistment/requests", new { sectionId = section.Id });
             Assert.DoesNotContain("count in HRS", await after.Content.ReadAsStringAsync());

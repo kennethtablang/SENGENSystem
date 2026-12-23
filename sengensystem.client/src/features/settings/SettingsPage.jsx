@@ -3,7 +3,8 @@ import { useAuth } from '../auth/useAuth';
 import { Icon } from '../shell/AppLayout';
 import { searchableItems } from '../shell/nav';
 import { defaultPrefs, getPrefs, savePrefs, exportPrefs } from './prefs';
-import { notifyNotice, notifySuccess } from '../shell/notify';
+import { notifyError, notifyNotice, notifySuccess } from '../shell/notify';
+import { owlieSettings, saveOwlieSettings, OWLIE_CHANGED } from '../owlie/api';
 import { confirmAction } from '../shell/confirm';
 import { askForDesktopAlerts, desktopAlertPermission, playChime } from '../notifications/alerts';
 import './settings.css';
@@ -62,8 +63,86 @@ const TABS = [
     { id: 'behavior', label: 'Behavior', icon: 'bolt' },
     { id: 'notifications', label: 'Notifications', icon: 'bell' },
     { id: 'schedule', label: 'Schedule', icon: 'calendar' },
-    { id: 'device', label: 'This device', icon: 'gear' }
+    { id: 'device', label: 'This device', icon: 'gear' },
+    // System-wide, not per device: only the Super Admin sees it (FR-HELP-01).
+    { id: 'owlie', label: 'Owlie AI', icon: 'help', superAdminOnly: true }
 ];
+
+/* The Super Admin's switch for Owlie AI. Off by default; turning it on shows the Owlie button to
+   everyone signed in, and their questions go to the AI service the server is set up with. */
+function OwlieSwitch() {
+    const [state, setState] = useState(null);
+    const [saving, setSaving] = useState(false);
+    const [loadError, setLoadError] = useState('');
+
+    useEffect(() => {
+        let active = true;
+        owlieSettings()
+            .then(s => { if (active) setState(s); })
+            .catch(err => { if (active) setLoadError(err.message); });
+        return () => { active = false; };
+    }, []);
+
+    const flip = async () => {
+        const turnOn = !state.enabled;
+        if (turnOn) {
+            const ok = await confirmAction({
+                title: 'Turn on Owlie AI?',
+                message: 'Everyone signed in will see the Owlie button. What they type to Owlie is sent to Anthropic’s Claude AI service to be answered, '
+                    + 'along with their role, first name and the page they are on. Owlie never sees student records.',
+                confirmLabel: 'Turn on Owlie'
+            });
+            if (!ok) return;
+        }
+        setSaving(true);
+        try {
+            const result = await saveOwlieSettings(turnOn);
+            setState(current => ({ ...current, enabled: result.enabled }));
+            window.dispatchEvent(new Event(OWLIE_CHANGED));
+            notifySuccess(result.message);
+        } catch (err) {
+            notifyError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <section className="card settings-card">
+            <h3>Owlie AI</h3>
+            <p className="settings-card-sub">
+                The help assistant behind the round button at the bottom right of every page. This applies to
+                everyone signed in, not only this device.
+            </p>
+            {loadError && <p className="alert" role="alert">{loadError}</p>}
+            {state && (
+                <>
+                    <SettingRow
+                        title="Show Owlie AI"
+                        desc={state.enabled
+                            ? 'On. Students and staff can ask Owlie how to use SEN-GEN.'
+                            : 'Off. Nobody sees the Owlie button, and nothing is sent to the AI service.'}
+                    >
+                        <Toggle label="Show Owlie AI" checked={state.enabled} onChange={saving ? () => {} : flip} />
+                    </SettingRow>
+                    <SettingRow
+                        title="AI service key"
+                        desc={state.hasKey
+                            ? `Found on the server. Owlie answers with ${state.model}.`
+                            : 'None found on the server. Add Owlie:ApiKey to the server settings, or set ANTHROPIC_API_KEY, before turning Owlie on; until then Owlie tells people it isn’t set up.'}
+                    >
+                        <span className={`chip ${state.hasKey ? 'chip-blue' : 'chip-yellow'}`}>{state.hasKey ? 'Ready' : 'Not set'}</span>
+                    </SettingRow>
+                    <p className="settings-card-sub">
+                        Owlie answers from SEN-GEN’s help guide and knows only the person’s role, first name, the page they are on
+                        and the pages they can open. Conversations are not saved on the server. Each person can ask up
+                        to {state.questionsPerWindow} questions every {state.windowMinutes} minutes.
+                    </p>
+                </>
+            )}
+        </section>
+    );
+}
 
 function SettingsPage() {
     const { user } = useAuth();
@@ -138,7 +217,7 @@ function SettingsPage() {
 
             <div className="settings-layout rise rise-1">
                 <nav className="settings-tabs" aria-label="Settings sections">
-                    {TABS.map(t => (
+                    {TABS.filter(t => !t.superAdminOnly || user.role === 'SuperAdmin').map(t => (
                         <button
                             key={t.id}
                             type="button"
@@ -659,6 +738,8 @@ function SettingsPage() {
                             </SettingRow>
                         </section>
                     )}
+
+                    {tab === 'owlie' && user.role === 'SuperAdmin' && <OwlieSwitch />}
 
                     {tab === 'device' && (
                         <section className="card settings-card">

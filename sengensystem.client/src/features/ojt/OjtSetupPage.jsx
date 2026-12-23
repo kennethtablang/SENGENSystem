@@ -4,6 +4,7 @@ import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 import { fmtWhen } from './format';
 import CoordinatorsCard from './CoordinatorsCard';
+import PdfPreviewModal from '../shell/PdfPreviewModal';
 import '../registration/registration.css';
 import './ojt.css';
 
@@ -195,6 +196,8 @@ function MoaTemplateCard() {
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
     const [reload, setReload] = useState(0);
+    // The sample MOA built from the wording on screen (saved or not), shown before any download.
+    const [preview, setPreview] = useState(null);
     const area = useRef(null);
 
     useEffect(() => {
@@ -283,10 +286,17 @@ function MoaTemplateCard() {
             </div>
             <div className="sx-actions">
                 <button type="button" className="btn btn-primary" disabled={busy || !dirty} onClick={save}>Save wording</button>
-                <button type="button" className="btn" disabled={busy} onClick={() => run(() => previewMoaTemplate(text))}>Preview PDF</button>
+                <button type="button" className="btn" disabled={busy} onClick={() => run(async () => setPreview(await previewMoaTemplate(text)))}>Preview PDF</button>
                 {dirty && <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setText(template.text)}>Discard changes</button>}
                 {!template.isDefault && <button type="button" className="btn btn-ghost" disabled={busy} onClick={restore}>Restore STI’s wording</button>}
             </div>
+            {preview && (
+                <PdfPreviewModal
+                    title={dirty ? 'MOA preview (unsaved wording)' : 'MOA preview'}
+                    blob={preview}
+                    fileName="moa-preview.pdf"
+                    onClose={() => setPreview(null)} />
+            )}
         </section>
     );
 }

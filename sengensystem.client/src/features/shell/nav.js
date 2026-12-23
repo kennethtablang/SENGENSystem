@@ -442,7 +442,7 @@ export const navGroups = [
                 label: 'Clearance status',
                 icon: 'chart',
                 roles: CLEARANCE_STAFF,
-                desc: 'Every student’s clearance this term, where it stands, and open deficiencies.'
+                desc: 'Every student’s clearance this term. Search a student to see what they still have to do and each office’s notes.'
             },
             {
                 to: '/clearance/setup',

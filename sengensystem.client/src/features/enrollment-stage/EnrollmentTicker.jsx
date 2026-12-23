@@ -31,32 +31,61 @@ export default function EnrollmentTicker() {
     if (!info.semesterId) {
         return (
             <div className="shell-ticker">
-                <span className="tick">Semester <b>None active</b></span>
+                <span className="term-rail-name">No active term</span>
             </div>
         );
     }
 
+    // The term rail: the term, then its enrollment stages as a short track with the current one in
+    // gold, so anyone can see where the term is at a glance. For the Academic Head and School Admin
+    // the rail is the button that opens the stage control.
+    const stages = info.stages ?? [];
+    const current = stages.findIndex(s => s.value === info.stage);
+    // Short enough to stay whole beside the search box; the full name is in the tooltip.
+    const shortName = info.semesterName
+        .replace(/\s*First Semester$/i, ', 1st sem')
+        .replace(/\s*Second Semester$/i, ', 2nd sem');
+    const rail = (
+        <>
+            <span className="term-rail-name" title={info.semesterName}>{shortName}</span>
+            {stages.length > 0 && (
+                <span className="term-rail-track" aria-hidden="true">
+                    {stages.map((s, i) => (
+                        <i
+                            key={s.value}
+                            className={i < current ? 'is-done' : i === current ? 'is-now' : undefined}
+                            style={{ '--i': i }}
+                        />
+                    ))}
+                </span>
+            )}
+            <span className="term-rail-stage">
+                {info.stageLabel}
+                {current >= 0 && <span className="sr-only">, stage {current + 1} of {stages.length}</span>}
+            </span>
+        </>
+    );
+
     return (
         <>
             <div className="shell-ticker">
-                <span className="tick">Semester <b>{info.semesterName}</b></span>
                 {info.canChange ? (
                     <button
                         type="button"
-                        className="tick tick-action"
+                        className="term-rail term-rail-action"
                         onClick={() => setOpen(true)}
                         title={info.nextStageLabel
-                            ? `Change the enrollment stage — next: ${info.nextStageLabel}`
+                            ? `Change the enrollment stage. Next: ${info.nextStageLabel}`
                             : 'Change the enrollment stage'}
                     >
-                        Enrollment stage <b>{info.stageLabel}</b>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        {rail}
+                        <svg className="term-rail-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                             strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                             <path d="m9 18 6-6-6-6" />
                         </svg>
                     </button>
                 ) : (
-                    <span className="tick">Enrollment stage <b>{info.stageLabel}</b></span>
+                    <div className="term-rail">{rail}</div>
                 )}
             </div>
 

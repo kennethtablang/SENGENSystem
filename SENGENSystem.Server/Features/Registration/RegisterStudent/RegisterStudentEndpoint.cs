@@ -253,7 +253,7 @@ namespace SENGENSystem.Server.Features.Registration.RegisterStudent
             var staffIds = await NotificationRecipients.StaffUserIdsAsync(db, cancellationToken);
             notifier.NotifyMany(staffIds, NotificationKind.Registration,
                 "New student registration",
-                $"{registration.FullName} ({registration.StudentNumber}) submitted a {registration.Program} SIS registration.",
+                $"{registration.FullName} ({registration.StudentNumber}) submitted an SIS registration for {registration.Program}.",
                 "/registrations");
 
             await db.SaveChangesAsync(cancellationToken);

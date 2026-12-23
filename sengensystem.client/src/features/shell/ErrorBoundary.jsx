@@ -73,6 +73,14 @@ export default class ErrorBoundary extends Component {
                                 Reload SEN-GEN
                             </button>
                         </div>
+                        {/* While developing, say which file failed and why (a stopped or restarting dev
+                            server, a module that did not compile), so it can be fixed rather than guessed. */}
+                        {import.meta.env.DEV && error.cause && (
+                            <details className="crash-detail" open>
+                                <summary>Why (shown while developing)</summary>
+                                <pre>{String(error.cause?.message || error.cause)}</pre>
+                            </details>
+                        )}
                     </div>
                 </div>
             );

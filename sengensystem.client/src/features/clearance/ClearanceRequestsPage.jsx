@@ -108,7 +108,7 @@ export default function ClearanceRequestsPage() {
                     </thead>
                     <tbody>
                         {!data && <tr><td colSpan={6} className="reg-empty">Loading…</td></tr>}
-                        {data && rows.length === 0 && <tr><td colSpan={6} className="reg-empty">Nothing here.</td></tr>}
+                        {data && rows.length === 0 && <tr><td colSpan={6} className="reg-empty">No clearance requests with this status.</td></tr>}
                         {rows.map(r => (
                             <tr key={r.id}>
                                 {status === 'Requested' && (

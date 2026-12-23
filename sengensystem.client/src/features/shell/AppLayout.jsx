@@ -5,12 +5,16 @@ import Wordmark from './Wordmark';
 import NotificationsBell from '../notifications/NotificationsBell';
 import EnrollmentTicker from '../enrollment-stage/EnrollmentTicker';
 import { confirmAction } from './confirm';
+import OwlieWidget from '../owlie/OwlieWidget';
 import { iconPaths, searchableItems, visibleGroups, visibleMinor } from './nav';
 import { useNavBadges } from './useNavBadges';
 import { confirmsSignout, showsBadges, usesShortcuts } from '../settings/prefs';
 import './shell.css';
 import { readItem, writeItem } from './storage';
 import Avatar from './Avatar';
+import { useNavGlide } from './useNavGlide';
+import { usePageEntrance } from './usePageEntrance';
+import { useGlideGroups } from './useTabGlide';
 
 const roleLabels = {
     Student: 'Student',
@@ -251,6 +255,10 @@ function AppLayout() {
     // The numbered pill a nav item shows when its role has outstanding work — suppressed
     // entirely when the "Show number badges" preference is off.
     const badgesOn = showsBadges();
+    const glide = useNavGlide(sidebarRef, [pathname, collapsed, groups.length, minor.length]);
+    const contentRef = useRef(null);
+    usePageEntrance(contentRef, pathname);
+    useGlideGroups(contentRef);
     const badgeFor = item => {
         const count = item.badge ? badges[item.badge] : 0;
         if (!count || !badgesOn) return null;
@@ -261,7 +269,12 @@ function AppLayout() {
         <div className="shell">
             {navOpen && <div className="shell-scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />}
 
-            <aside ref={sidebarRef} className={`sidebar${navOpen ? ' open' : ''}${collapsed ? ' collapsed' : ''}`}>
+            <aside ref={sidebarRef} className={`sidebar has-glide${navOpen ? ' open' : ''}${collapsed ? ' collapsed' : ''}`}>
+                <span
+                    className={`nav-glide${glide ? '' : ' is-hidden'}${glide?.moving ? ' is-moving' : ''}`}
+                    style={glide ? { transform: `translate(${glide.left}px, ${glide.top}px)`, width: glide.width, height: glide.height } : undefined}
+                    aria-hidden="true"
+                />
                 <div className="sidebar-brand">
                     <Wordmark light />
                     <button
@@ -341,13 +354,15 @@ function AppLayout() {
                     </div>
                 </header>
 
-                <main className="shell-content">
+                <main className="shell-content" ref={contentRef}>
                     {/* Pages are lazy-loaded (App.jsx); keep the shell up while one arrives. */}
                     <Suspense fallback={<p className="route-loading" role="status">Loading…</p>}>
                         <Outlet context={badges} />
                     </Suspense>
                 </main>
             </div>
+
+            <OwlieWidget user={user} />
         </div>
     );
 }

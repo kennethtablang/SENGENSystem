@@ -1,7 +1,6 @@
 /* Schedule board — calendar-based, drag-and-drop schedule building (FR-SCHED-02, FR-FAC-02). */
 
 .board-page {
-  animation: rise 0.4s ease both;
 }
 
 .board-head {
@@ -35,9 +34,7 @@
   display: inline-flex;
   flex-direction: column;
   gap: 0.25rem;
-  font: 600 0.68rem/1 var(--sans);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font: 600 0.75rem/1 var(--sans);
   color: var(--text-3);
 }
 
@@ -123,6 +120,31 @@
   }
 }
 
+/* All rooms shows every room's classes at once, so classes that share a time sit side by side and
+   need the width. The tracker moves under the timetable (its rows in columns, a few rows tall) and
+   the timetable takes the space it leaves; the subject list stays beside it to drag from. */
+.board-grid.is-all-rooms {
+  grid-template-columns: 288px minmax(0, 1fr);
+}
+
+.board-grid.is-all-rooms .board-track-side {
+  grid-column: 1 / -1;
+  max-height: none;
+}
+
+.board-grid.is-all-rooms .board-tracker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  align-items: start;
+  max-height: 24rem;
+}
+
+@media (max-width: 900px) {
+  .board-grid.is-all-rooms {
+    grid-template-columns: 1fr;
+  }
+}
+
 .board-side,
 .board-track-side {
   display: flex;
@@ -159,8 +181,6 @@
   align-items: center;
   gap: 0.5rem;
   font: 700 0.72rem/1 var(--sans);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--text-3);
   margin-bottom: 0.7rem;
 }
@@ -184,9 +204,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  font: 600 0.66rem/1 var(--sans);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font: 600 0.75rem/1 var(--sans);
   color: var(--text-3);
   margin-bottom: 0.6rem;
 }
@@ -295,9 +313,7 @@
    chips too (the Rooms table showed "COMPUTER LABORATORY" next to "Lecture room"). */
 .board-page .chip-lab,
 .board-page .chip-muted {
-  font: 700 0.6rem/1 var(--sans);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font: 700 0.75rem/1 var(--sans);
   border-radius: var(--radius-pill);
   padding: 0.15rem 0.4rem;
 }
@@ -487,8 +503,6 @@
 
 .board-cal .fc .fc-col-header-cell-cushion {
   font: 700 0.72rem/1 var(--sans);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--text-2);
   padding: 0.5rem 0;
 }
@@ -597,9 +611,7 @@
   margin-left: auto;
   padding: 0.1rem 0.45rem;
   border-radius: var(--radius-pill);
-  font: 700 0.6rem/1.3 var(--sans);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: 700 0.75rem/1.3 var(--sans);
 }
 
 .board-tooltip-tag.is-published {
@@ -632,9 +644,7 @@
 }
 
 .board-tooltip-grid dt {
-  font: 600 0.66rem/1.3 var(--sans);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: 600 0.75rem/1.3 var(--sans);
   color: var(--text-3);
 }
 

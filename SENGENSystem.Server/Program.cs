@@ -32,6 +32,7 @@ using SENGENSystem.Server.Features.Documents.Reminders;
 using SENGENSystem.Server.Features.Documents.Transfer;
 using SENGENSystem.Server.Features.Documents.Requirements;
 using SENGENSystem.Server.Features.Enlistment.Approvals;
+using SENGENSystem.Server.Features.Enlistment.Overloads;
 using SENGENSystem.Server.Features.Enlistment.SeatCounts;
 using SENGENSystem.Server.Features.Enlistment.Browse;
 using SENGENSystem.Server.Features.Enlistment.MyEnlistment;
@@ -86,6 +87,7 @@ using SENGENSystem.Server.Features.Scheduling.GetSchedule;
 using SENGENSystem.Server.Features.Scheduling.SoftConstraints;
 using SENGENSystem.Server.Features.Scheduling.MySchedule;
 using SENGENSystem.Server.Features.UserManagement.CreateUser;
+using SENGENSystem.Server.Features.UserManagement.ListDepartments;
 using SENGENSystem.Server.Features.UserManagement.ListUsers;
 using SENGENSystem.Server.Features.UserManagement.ResetUserPassword;
 using SENGENSystem.Server.Features.UserManagement.SetUserActive;
@@ -209,6 +211,10 @@ namespace SENGENSystem.Server
             builder.Services.AddSingleton<ReportsBroadcaster>();
             builder.Services.AddSingleton<JwtTokenService>();
             builder.Services.AddSingleton<CspScheduler>();
+            // Owlie AI (FR-HELP-01): the key stays on the server, in Owlie:ApiKey or ANTHROPIC_API_KEY.
+            builder.Services.Configure<SENGENSystem.Server.Features.Owlie.OwlieOptions>(builder.Configuration.GetSection(SENGENSystem.Server.Features.Owlie.OwlieOptions.Section));
+            builder.Services.AddSingleton<SENGENSystem.Server.Features.Owlie.IOwlieModel, SENGENSystem.Server.Features.Owlie.ClaudeOwlieModel>();
+            builder.Services.AddSingleton<SENGENSystem.Server.Features.Owlie.OwlieQuota>();
             builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 
             var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>()
@@ -477,6 +483,7 @@ namespace SENGENSystem.Server
             app.MapRequestSlot();
             app.MapMyEnlistment();
             app.MapEnlistmentApprovals();
+            app.MapUnitOverloads();
             app.MapSeatCounts();
 
             // Enrollment cycle slice — the active term's stage banner; Registrar advances it
@@ -506,6 +513,7 @@ namespace SENGENSystem.Server
             app.MapListUsers();
             app.MapCreateUser();
             app.MapUpdateUser();
+            app.MapListDepartments();
             app.MapSetUserActive();
             app.MapResetUserPassword();
             SENGENSystem.Server.Features.RoleAccess.RoleAccessEndpoints.MapRoleAccess(app);
@@ -551,6 +559,7 @@ namespace SENGENSystem.Server
             app.MapOjtAgencyMoa();
             app.MapSubsystemCards();
             app.MapFileBackups();
+            SENGENSystem.Server.Features.Owlie.OwlieEndpoints.MapOwlie(app);
 
             // Student Clearance subsystem — request, approval, ordered signing through each office's
             // digital queue, holds and deficiencies, Fully Cleared, certificate and its QR check (CLR-*)
@@ -559,6 +568,7 @@ namespace SENGENSystem.Server
             app.MapClearanceStaff();
             app.MapClearanceSetup();
             app.MapClearanceOverview();
+            app.MapClearanceProgress();
             app.MapClearanceDeficiencyImport();
 
             // Audit trail slice (FR-AUD)

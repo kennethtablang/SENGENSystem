@@ -115,7 +115,7 @@ export function formatPHT(iso) {
     if (Number.isNaN(d.getTime())) return iso;
     return d.toLocaleString('en-PH', {
         timeZone: 'Asia/Manila',
-        year: 'numeric', month: 'short', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', hour12: true, timeZoneName: 'short'
+        year: 'numeric', month: 'short', day: 'numeric',
+        hour: 'numeric', minute: '2-digit', hour12: true
     });
 }

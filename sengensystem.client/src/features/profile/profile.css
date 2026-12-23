@@ -9,7 +9,6 @@
   align-items: center;
   gap: 1rem;
   margin-bottom: 1.6rem;
-  animation: rise 0.45s ease both;
 }
 
 .profile-avatar {
@@ -167,7 +166,6 @@
 
 .profile-card {
   padding: 1.5rem;
-  animation: rise 0.5s ease both;
 }
 
 .profile-card:nth-child(2) {
@@ -203,9 +201,7 @@
 }
 
 .profile-facts dt {
-  font: 600 0.7rem/1 var(--sans);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font: 600 0.75rem/1 var(--sans);
   color: var(--text-3);
   margin-bottom: 0.3rem;
 }

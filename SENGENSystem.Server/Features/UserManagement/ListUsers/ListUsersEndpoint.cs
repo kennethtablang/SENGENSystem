@@ -77,7 +77,11 @@ namespace SENGENSystem.Server.Features.UserManagement.ListUsers
             var result = await ordered.ThenBy(u => u.Id)
                 .ToPagedAsync(PageSpec.From(page, pageSize), cancellationToken);
 
-            return Results.Ok(result.Select(UserDto.From).ToResponse("users"));
+            var profiles = await FacultyDepartments.ForUsersAsync(
+                db, result.Items.Select(u => u.Id).ToList(), cancellationToken);
+            return Results.Ok(result
+                .Select(u => UserDto.From(u, profiles.GetValueOrDefault(u.Id)))
+                .ToResponse("users"));
         }
     }
 }

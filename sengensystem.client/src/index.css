@@ -551,6 +551,8 @@ select option {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  /* A status reads as one pill; split over two lines on a phone it looks broken. */
+  white-space: nowrap;
   font: 600 0.74rem/1 var(--sans);
   padding: 0.34rem 0.75rem;
   border-radius: var(--radius-pill);
@@ -1142,6 +1144,13 @@ input[type='file']::file-selector-button {
   background: var(--bg-wash);
 }
 
+/* A grey chip is the same grey as a striped row; on those rows it turns white with a fine edge so
+   the status still shows. */
+:root[data-stripes='on'] table tbody tr:nth-child(even) .chip-muted {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
 /* Sticky table headers (Settings → Appearance): keep column labels while scrolling. */
 :root[data-sticky='on'] table thead th {
   position: sticky;
@@ -1174,6 +1183,39 @@ input[type='file']::file-selector-button {
 :root[data-links='underline'] .link-btn {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* Question lists (landing page, Help & about) open and close smoothly instead of snapping: the
+   answer's height eases between 0 and its own size. Browsers without ::details-content just snap,
+   as before, and the reduced-motion rules below turn it off. */
+:is(.landing-faq-list, .help-faq) details {
+  interpolate-size: allow-keywords;
+}
+
+:is(.landing-faq-list, .help-faq) details::details-content {
+  block-size: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: block-size 0.26s cubic-bezier(0.22, 0.9, 0.3, 1), opacity 0.2s ease,
+    content-visibility 0.26s allow-discrete;
+}
+
+:is(.landing-faq-list, .help-faq) details[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+}
+
+/* The reduced-motion rules below cover elements, ::before and ::after only, so the answer's box is
+   named here. Kept as separate rules: an older browser drops a rule whose selector it does not
+   know, and these must not take the general rules down with them. */
+:root[data-motion='reduced'] :is(.landing-faq-list, .help-faq) details::details-content {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.landing-faq-list, .help-faq) details::details-content {
+    transition: none;
+  }
 }
 
 /* Settings-page opt-out mirrors the prefers-reduced-motion media query below. */

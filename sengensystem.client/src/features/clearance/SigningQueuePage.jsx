@@ -536,7 +536,7 @@ function Deficiencies({ office, onChanged }) {
                     <thead><tr><th>Student</th><th>Deficiency</th><th>Amount</th><th>Due</th><th>Status</th><th /></tr></thead>
                     <tbody>
                         {!rows && <tr><td colSpan={6} className="reg-empty">Loading…</td></tr>}
-                        {rows && rows.length === 0 && <tr><td colSpan={6} className="reg-empty">Nothing here.</td></tr>}
+                        {rows && rows.length === 0 && <tr><td colSpan={6} className="reg-empty">No deficiencies with this status.</td></tr>}
                         {(rows ?? []).map(({ deficiency: d, promissoryNote: pn }) => (
                             <tr key={d.id}>
                                 <td data-label="Student"><strong>{d.student?.name}</strong><span className="reg-when">{d.student?.studentNumber}</span></td>

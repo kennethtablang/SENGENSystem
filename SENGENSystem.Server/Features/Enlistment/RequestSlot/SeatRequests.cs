@@ -122,16 +122,20 @@ namespace SENGENSystem.Server.Features.Enlistment.RequestSlot
                               $"{section.Subject?.Code} in section {sameSubject.Section?.SectionCode}.");
             }
 
-            // Institutional per-student unit ceiling (FR-ENL, System Parameters): 0 means no limit.
-            if (settings.MaxEnlistmentUnitsPerStudent > 0)
+            // FR-ENL-09/26: the per-student unit limit (Parameters, 25 by default; 0 = none), or the
+            // Registrar's overload for this student this term.
+            var limit = await UnitLimits.ForStudentAsync(db, settings, registration.Id, semester.Id, cancellationToken);
+            if (limit.MaxUnits is { } maxUnits)
             {
                 var currentUnits = active.Sum(r => r.Section?.Subject?.Units ?? 0);
                 var thisUnits = section.Subject?.Units ?? 0;
-                if (currentUnits + thisUnits > settings.MaxEnlistmentUnitsPerStudent)
+                if (currentUnits + thisUnits > maxUnits)
                 {
                     return Refused(StatusCodes.Status409Conflict,
-                        $"This would put you at {currentUnits + thisUnits} units, over the " +
-                                  $"{settings.MaxEnlistmentUnitsPerStudent}-unit enlistment ceiling. Drop a subject first.");
+                        $"This would put you at {currentUnits + thisUnits} units, over your {maxUnits}-unit limit for this term. " +
+                        (limit.IsOverload
+                            ? "That is the overload the Registrar allowed. Drop a subject first, or ask the Registrar."
+                            : "Drop a subject first, or ask the Registrar for an overload."));
                 }
             }
 

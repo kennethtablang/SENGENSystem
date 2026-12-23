@@ -150,6 +150,46 @@ namespace SENGENSystem.Server.Tests.Integration
             Assert.Equal(SubjectVerdict.Failed, verdicts[subjects[1].Id]);
         }
 
+        /// <summary>
+        /// Checklist, Close the term: after closing, one result changed to Failed by hand and one to Dropped by
+        /// an Excel import both stay when the term is closed again.
+        /// </summary>
+        [SqlFact]
+        public async Task Results_changed_after_closing_by_hand_or_by_import_stay_when_closed_again()
+        {
+            await using var on = await WithAsync(closing: true);
+            var term = await scenario.PastTermAsync();
+            var subjects = await scenario.SubjectsAsync(term, 2);
+            var (student, _) = await scenario.StudentAsync(term);
+            foreach (var subject in subjects)
+            {
+                await scenario.RequestAsync(student, await scenario.SectionAsync(subject, term), SlotRequestStatus.Approved);
+            }
+            var registrar = await app.SignedInAsync(Registrar, StaffPassword);
+            Assert.Equal(2, (await JsonAsync(await registrar.PostAsJsonAsync("/api/academic-records/close-term", new { semesterId = term.Id }))).GetProperty("passed").GetInt32());
+
+            var byHand = new { semesterId = term.Id, items = new[] { new { subjectId = subjects[0].Id, verdict = "Failed", remarks = "Corrected by hand" } } };
+            Assert.Equal(HttpStatusCode.OK, (await registrar.PutAsJsonAsync($"/api/academic-records/{student.Id}", byHand)).StatusCode);
+            using var book = new XLWorkbook();
+            book.AddWorksheet().Cell(1, 1).InsertData(new[]
+            {
+                new[] { "StudentNumber", "SubjectCode", "Term", "Verdict" },
+                [student.StudentNumber, subjects[1].Code, term.Name, "Dropped"]
+            });
+            using var stream = new MemoryStream();
+            book.SaveAs(stream);
+            using var form = new MultipartFormDataContent { { new ByteArrayContent(stream.ToArray()), "file", "results.xlsx" } };
+            Assert.Equal(1, (await JsonAsync(await registrar.PostAsync("/api/academic-records/import", form))).GetProperty("updated").GetInt32());
+
+            var preview = (await JsonAsync(await registrar.GetAsync($"/api/academic-records/close-term?semesterId={term.Id}"))).GetProperty("term");
+            Assert.Equal(0, preview.GetProperty("toPass").GetInt32());
+            Assert.Equal(0, (await JsonAsync(await registrar.PostAsJsonAsync("/api/academic-records/close-term", new { semesterId = term.Id }))).GetProperty("passed").GetInt32());
+            await using var check = app.Scope(out var read);
+            var verdicts = await read.StudentSubjectRecords.Where(r => r.StudentRegistrationId == student.Id).ToDictionaryAsync(r => r.SubjectId, r => r.Verdict);
+            Assert.Equal(SubjectVerdict.Failed, verdicts[subjects[0].Id]);
+            Assert.Equal(SubjectVerdict.Dropped, verdicts[subjects[1].Id]);
+        }
+
         [SqlFact]
         public async Task A_result_for_a_subject_code_shared_by_programs_goes_to_the_students_own_subject()
         {

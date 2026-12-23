@@ -198,7 +198,7 @@ export default function AcademicRecordsPage() {
                                     <td className="reg-mono">
                                         {row.officialStudentNumber || row.studentNumber}
                                         {!row.officialStudentNumber && (
-                                            <span className="reg-when reg-wrap">Registration no.; student no. not yet issued</span>
+                                            <span className="reg-provisional" title="A registration number. The official Student ID has not been issued yet.">Reg. no.</span>
                                         )}
                                     </td>
                                     <td><strong>{row.fullName}</strong></td>

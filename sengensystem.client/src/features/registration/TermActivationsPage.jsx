@@ -8,6 +8,7 @@ import { confirmAction, askText } from '../shell/confirm';
 import { useBulkSelection, namesOf, bulkAlert } from '../shell/useBulkSelection';
 import { BulkBar, BulkHeadCell, BulkCell, BulkResult } from '../shell/BulkBar';
 import './registration.css';
+import EmptyState from '../shell/EmptyState';
 
 /* The sortable columns now live on the server (ListTermActivationsEndpoint) — including the rule
    this list used to encode, that the student is sorted on the number they actually identify
@@ -161,7 +162,15 @@ function TermActivationsPage() {
             {loading ? (
                 <p className="reg-empty">Loading…</p>
             ) : activations.length === 0 ? (
-                <p className="reg-empty">No {filter === 'All' ? '' : filter.toLowerCase()} requests.</p>
+                filter === 'Pending' ? (
+                    <EmptyState title="No requests waiting">
+                        Returning students' requests to activate this term appear here.
+                    </EmptyState>
+                ) : (
+                    <EmptyState icon="listcheck" title={`No ${filter === 'All' ? '' : `${filter.toLowerCase()} `}requests`}>
+                        Choose another status to see other requests.
+                    </EmptyState>
+                )
             ) : (
                 <div className="card reg-table-wrap">
                     <table className="reg-table">
@@ -185,7 +194,7 @@ function TermActivationsPage() {
                                     <td className="reg-mono">
                                         {a.officialStudentNumber || a.registrationNumber}
                                         {!a.officialStudentNumber && (
-                                            <span className="reg-when reg-wrap">Registration no.; student no. not yet issued</span>
+                                            <span className="reg-provisional" title="A registration number. The official Student ID has not been issued yet.">Reg. no.</span>
                                         )}
                                     </td>
                                     <td>

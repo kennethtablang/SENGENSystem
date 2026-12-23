@@ -103,7 +103,8 @@ Keep the passwords out of this file.
 - [x] Switch light / dark theme → every card, table, dialog and form follows; nothing stays bright white in dark theme. _(Claude, Dec 22)_
   - Dec 22: the registration drawer, Edit details fields, and the Shift course dialog and its select are dark too.
 - [x] Change density, motion, 12/24-hour time and table stripes → each takes effect at once and stays after a reload. _(Claude, Dec 22)_
-- [ ] Help & about: the steps, the roles and the questions match what the system does.
+- [x] Help & about: the steps, the roles and the questions match what the system does. _(Claude, Dec 23)_
+  - Fixed by Claude, Dec 23: the register step said nothing of the student number and the later Student ID; the papers were not named; the School Admin's clearance approval was missing and OJT Monitoring was not said to be the Academic Head's, the coordinators' and the Super Admin's; shifting course, the OJT and Clearance overviews and more reasons a slot cannot be requested were not explained.
 - [x] Help & about → What's new lists this version's changes. Students see no *Staff* section. _(Claude, Dec 21)_
 
 ### ALL-07 Evaluation survey
@@ -196,8 +197,8 @@ Keep the passwords out of this file.
 - [x] Rename, reorder, mark "required for pre-authorization", allow a certificate of grades. _(Claude, Dec 22)_
   - Fixed by Claude, Dec 22: there was no way to reorder; ↑ and ↓ buttons now move a requirement one place, and the move is audited.
 - [x] Archive one → it leaves new checklists; old checklists keep their history. _(Claude, Dec 21)_
-- [ ] Import a checklist from .xlsx or .csv → students are matched by Student ID first, then by name; unmatched rows are listed.
-  - Partly checked by Claude, Dec 21: matched by registration number; an unknown name is listed and left out; a paper is not lowered unless "allow lowering" is chosen; only the chosen rows are saved. Matching by Student ID or by name alone was not tried.
+- [x] Import a checklist from .xlsx or .csv → students are matched by Student ID first, then by name; unmatched rows are listed. _(Claude, Dec 23)_
+  - Dec 23: a row with only the Student ID matched by Student ID, a row with only the name matched by name, and the preview saved nothing. The registration number is tried before the Student ID. Dec 21: an unknown name is listed and left out.
 - [x] Export the checklists → the file opens in Excel. _(Claude, Dec 21)_
 
 ### ADM-02 Record document submissions
@@ -264,8 +265,8 @@ Keep the passwords out of this file.
 
 ### REG-02 Pre-enrollment import
 - [x] Download the template, fill in 5 rows with 1 bad row and 1 duplicate, upload → a row-by-row report; good rows are loaded. _(Claude, Dec 21)_
-- [ ] Upload the same file again → nothing new is created.
-  - Partly checked by Claude, Dec 21: the same results file again adds nothing; the rows are reported as Updated rather than unchanged.
+- [x] Upload the same file again → nothing new is created. _(Claude, Dec 23)_
+  - Dec 23: uploaded twice: the second time reports 2 unchanged and adds nothing (12 records before and after).
 
 ### REG-04 Evaluate a transferee (student B)
 - [x] Open the transferee → the curriculum in terms, every subject undecided. _(Claude, Dec 21)_
@@ -280,8 +281,8 @@ Keep the passwords out of this file.
 ### REG-05 Publish the schedule
 - [x] Before the Academic Head finalizes: publishing is refused. _(Claude, Dec 21)_
 - [x] After: the preview shows the classes, faculty and students to be told; confirm → published, emails in the outbox. _(Claude, Dec 21)_
-- [ ] View the schedule by class, by week and by day, and print each.
-  - Partly checked by Claude, Dec 22: the three views open with the classes (51 by class); printing was not tried.
+- [x] View the schedule by class, by week and by day, and print each. _(Claude, Dec 23)_
+  - Fixed by Claude, Dec 23: printing showed the sidebar, top bar and page buttons, and only the 50 rows on screen; "By week" listed a day's classes out of time order. Now a printout is the page alone with every row (56 of 56), in time order. Checked in Chrome's print view; not printed on paper.
 
 ### REG-06 Decide seat requests
 - [x] Enlistment approvals shows this term's requests; filter and sort by student, subject and seats left. _(Claude, Dec 22)_
@@ -334,8 +335,8 @@ Keep the passwords out of this file.
 - [x] Turn it on, open the card while the term is still enlisting → refused: "Move the term to Enrollment closed first." _(Claude, Dec 21)_
 - [x] Set the stage to Enrollment closed → the preview counts what will be recorded as Passed, what is already on file, and OJT left out. _(Claude, Dec 21)_
 - [x] Record → every approved subject with no result is Passed. Results already on file are unchanged. _(Claude, Dec 21)_
-- [ ] Change one to Failed by hand and one to Dropped by Excel import → both stay.
-  - Partly checked by Claude, Dec 21: a Failed result recorded by hand stayed Failed; Dropped by Excel import was not tried.
+- [x] Change one to Failed by hand and one to Dropped by Excel import → both stay. _(Claude, Dec 23)_
+  - Dec 23: server test: after the term is closed, one result changed to Failed by hand and one to Dropped by an Excel import; closing again passes none and both stay.
 - [x] Open the card again → "Nothing left to record". _(Claude, Dec 21)_
 
 ### REG-14 Term-activation window
@@ -391,7 +392,8 @@ Use a confirmed student with results on file, for example student A after REG-13
 - [x] Generate → a schedule with no room, teacher or block overlap; labs in labs; the score and arrangement number shown. _(Claude, Dec 21)_
 - [x] Generate again with the same arrangement number → the same schedule. _(Claude, Dec 21)_
 - [x] Generate when a schedule is already published → it asks first and says what will be replaced. _(Claude, Dec 21)_
-- [ ] A co-requisite not offered to a block → refused with the reason.
+- [x] A co-requisite not offered to a block → refused with the reason. _(Claude, Dec 23)_
+  - Dec 23: server test: generating with a block offered a subject but not its same-term co-requisite is refused with "Block … is offered … but not its same-term co-requisite … add a … section for that block", and nothing is placed.
 
 ### AH-06 Adjust the schedule by hand
 - [ ] On the board, drag a subject from the pool, move and resize a class, pick a room.
@@ -402,6 +404,8 @@ Use a confirmed student with results on file, for example student A after REG-13
 
 ### AH-07 Finalize or reopen
 - [x] Finalize → the board and generator are locked; Reopen → editable again. _(Claude, Dec 21)_
+- [x] A room or teacher booked twice in the draft → Finalize and Publish are refused, and the message names each clash. _(Claude, Dec 23)_
+  - Dec 23: server test. By hand: the local database has 13 such clashes among classes already published in July; they do not block a new draft, and are moved apart on the board.
 
 ### AH-08 Enrollment stage
 - [x] Advance the stage one step at a time → every role sees the change; the SIS and enlistment open and close with it. _(Claude, Dec 21)_
@@ -485,7 +489,7 @@ evaluated; student C has a failed subject on record.
 - [x] With every possible subject approved → the student shows Enrolled; download the COR. _(Claude, Dec 21)_
 - [x] My schedule shows the week with room, teacher and amended marks. _(Claude, Dec 21)_
 - [ ] The student received emails and bell notices for: login details, SIS confirmed, reminders, evaluation completed, seat approved / rejected / released, schedule published, class moved.
-  - Partly checked by Claude, Dec 21: bell notices for seat approved and seat released arrived; the others and the emails were not checked.
+  - Partly checked by Claude, Dec 23: emails are queued for the login details, SIS confirmed, document reminders, seat approved, seat rejected, schedule published and class moved, each checked by a server test. Evaluation completed and seat released are bell notices only (no email), also checked by tests. Whether they reach a real inbox needs mail turned on.
 
 ---
 
@@ -613,6 +617,9 @@ and late adds, AH-P1 dissolve a section, AH-P2 forecast demand.
 | 16 | ADM-01 Reorder | Requirements could not be reordered | Requirements → change the order | Admission Officer | Low | Fixed by Claude on Dec 22, not yet in a version |
 | 17 | REG-15 Shiftee evaluation | Saving a shiftee's evaluation sheet failed with a server error once the other subjects were decided | Shift a student, then decide the rest of their sheet and save | Registrar | High | Fixed by Claude on Dec 22, not yet in a version |
 | 18 | GST-01 / GST-02 | After submitting an SIS or a term activation, the page said the email (with the sign-in details) or the receipt was on its way, even when it could not be sent | Turn mail off and submit an SIS or request a term activation | Guest | Medium | Fixed by Claude on Dec 22, not yet in a version |
+| 19 | REG-05 Printing | Printing a page showed the sidebar, top bar and page buttons, and only the rows on screen; "By week" listed classes out of time order | Publishing → By week → Ctrl+P | Registrar | Low | Fixed by Claude on Dec 23, not yet in a version |
+| 20 | AH-07 / REG-05 | A timetable with a room or teacher booked twice could still be finalized and published. The local database has 13 such clashes among its published classes, left from July | Finalize or publish a timetable that has a clash | Academic Head, Registrar | High | Fixed by Claude on Dec 23, not yet in a version: finalize and publish now refuse and name each clash. The 13 already published stay until moved on the board |
+| 21 | ALL-06 Help & about | Help & about left out or misdescribed several steps and roles | Help & about | All | Low | Fixed by Claude on Dec 23, not yet in a version |
 
 ## Summary
 

@@ -266,8 +266,6 @@
 
 .reg-section legend {
   font: 600 0.72rem/1 var(--sans);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
   color: var(--sti-blue);
   padding: 0;
 }
@@ -305,8 +303,6 @@
 
 .reg-number-card span {
   font-size: 0.74rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--text-3);
 }
 
@@ -423,9 +419,7 @@
 }
 
 .reg-control-facts dt {
-  font: 600 0.7rem/1 var(--sans);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font: 600 0.75rem/1 var(--sans);
   color: var(--text-3);
   margin-bottom: 0.3rem;
 }
@@ -443,7 +437,6 @@
 /* ---------- Management pages (Registrar / Admission Officer) ---------- */
 
 .reg-page {
-  animation: rise 0.4s ease both;
 }
 
 .reg-head {
@@ -506,6 +499,12 @@
 
 /* ---------- Tables ---------- */
 
+/* A name or "New student" on two lines made every row twice as tall. The table scrolls sideways
+   on a narrow screen instead. */
+.reg-table td.reg-nowrap {
+  white-space: nowrap;
+}
+
 .reg-table-wrap {
   padding: 0.4rem 0.2rem;
   overflow-x: auto;
@@ -520,8 +519,6 @@
 .reg-table th {
   text-align: left;
   font: 600 0.72rem/1 var(--sans);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--text-3);
   padding: 0.6rem 0.9rem;
   border-bottom: 1px solid var(--line);
@@ -647,10 +644,26 @@ td.reg-actions > * + * { margin-left: 0.4rem; }
   max-height: min(88svh, 52rem);
 }
 
-/* Every detail shown in the record reads in all-caps (FR-AUTH-03 house style). */
+/* Every detail of the student shown in the record reads in all-caps (FR-AUTH-03 house style). The
+   dialog's own words (field labels, section titles, requirement names, the status, hints) read in
+   sentence case, like the rest of SEN-GEN, so the student's details stand out from them. */
 .reg-record-head,
 .reg-record-body {
   text-transform: uppercase;
+}
+
+.reg-record-head .chip,
+.reg-record-body .reg-detail-grid > div > span:first-child,
+.reg-record-body .reg-detail-title,
+.reg-record-body .reg-doc-label,
+.reg-record-body :is(p, small, .btn, .chip, .reg-empty) {
+  text-transform: none;
+}
+
+/* Each part of the record starts clear of the one above it. */
+.reg-record-body > section + section,
+.reg-record-body > section + .reg-detail-grid {
+  margin-top: 1.5rem;
 }
 
 .reg-record-head {
@@ -688,9 +701,7 @@ td.reg-actions > * + * { margin-left: 0.4rem; }
 }
 
 .reg-detail-grid span {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 0.78rem;
   color: var(--text-3);
 }
 
@@ -702,9 +713,7 @@ td.reg-actions > * + * { margin-left: 0.4rem; }
 }
 
 .reg-detail-title {
-  font: 600 0.72rem/1 var(--sans);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font: 600 0.85rem/1.2 var(--sans);
   color: var(--sti-blue);
   margin-bottom: 0.7rem;
 }

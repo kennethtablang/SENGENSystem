@@ -29,7 +29,10 @@ namespace SENGENSystem.Server.Features.Enlistment.Recommended
     public sealed record RecommendationDto(
         bool Irregular, bool WaitingForEvaluation, int CreditedSubjects, int CreditedUnits,
         string? Block, IReadOnlyList<BlockOptionDto> Blocks,
-        IReadOnlyList<RecommendedSubjectDto> Subjects, IReadOnlyList<string> NoResult);
+        IReadOnlyList<RecommendedSubjectDto> Subjects, IReadOnlyList<string> NoResult,
+        // FR-ENL-09/26: the student's unit limit this term (null = none), whether it is the Registrar's
+        // overload, and the units they already hold.
+        int? UnitLimit = null, bool UnitOverload = false, int HeldUnits = 0);
 
     /// <summary>
     /// FR-ENL-24: what a student should enroll in this term, and in which class. The subjects are the
@@ -129,9 +132,9 @@ namespace SENGENSystem.Server.Features.Enlistment.Recommended
                 .ToList();
             var heldClasses = held.Where(s => published.ContainsKey(s.SectionId)).Select(s => published[s.SectionId]).ToList();
             var heldMeetings = heldClasses.SelectMany(c => c.Meetings).ToList();
-            int? unitsLeft = settings.MaxEnlistmentUnitsPerStudent > 0
-                ? Math.Max(0, settings.MaxEnlistmentUnitsPerStudent - held.Sum(s => s.Units))
-                : null;
+            var limit = await UnitLimits.ForStudentAsync(db, settings, student.Id, semester.Id, ct);
+            var heldUnits = held.Sum(s => s.Units);
+            int? unitsLeft = limit.MaxUnits is { } max ? Math.Max(0, max - heldUnits) : null;
 
             // A subject taken together with one that could not be placed has to go as well, which may free a time
             // for another. Each round drops at least one subject, so this ends.
@@ -167,7 +170,7 @@ namespace SENGENSystem.Server.Features.Enlistment.Recommended
                 if (free.Count == 0) return ("Conflict", "It is during your OJT duty. Request it below if your agency releases you for it.");
                 if (free.Any(c => !TimetablePicker.Clashes(c.Meetings, taken)))
                 {
-                    return ("OverUnits", $"It would put you over the {settings.MaxEnlistmentUnitsPerStudent}-unit limit.");
+                    return ("OverUnits", $"It would put you over your {limit.MaxUnits}-unit limit. The Registrar can allow an overload.");
                 }
                 var with = chosen.Where(c => free.Any(f => TimetablePicker.Clashes(f.Meetings, c.Meetings)))
                     .Select(c => c.Section.Subject!.Code).Distinct().Order();
@@ -196,7 +199,8 @@ namespace SENGENSystem.Server.Features.Enlistment.Recommended
             var options = blocks.Where(b => own is null || irregular || b == own).Order()
                 .Select(b => new BlockOptionDto(b, $"{plan.ProgramCode} {plan.YearLevel}-{b}")).ToList();
             return new(irregular, false, credited.Count, credited.Sum(), block, options, subjects,
-                irregular || history.RecordCount == 0 ? [] : await NoResultAsync(db, plan, history, heldSubjects, ct));
+                irregular || history.RecordCount == 0 ? [] : await NoResultAsync(db, plan, history, heldSubjects, ct),
+                limit.MaxUnits, limit.IsOverload, heldUnits);
         }
 
         private static string Reason(PlannedSubject subject, EnlistmentPlan plan, bool irregular) =>

@@ -75,6 +75,8 @@ function overviewQuery({ semesterId, status, q } = {}) {
     return params.toString() ? `?${params}` : '';
 }
 export const clearanceOverview = (filters) => apiFetch(`/api/clearance/staff/overview${overviewQuery(filters)}`);
+// One student's clearance in full: what is left, each office's step and hold note, every deficiency.
+export const clearanceProgress = (clearanceId) => apiFetch(`/api/clearance/staff/overview/${clearanceId}/progress`);
 export const exportClearanceOverview = (filters) =>
     apiDownload(`/api/clearance/staff/overview/export${overviewQuery(filters)}`, 'clearance-status.xlsx');
 /** A proof file, for openFile. */

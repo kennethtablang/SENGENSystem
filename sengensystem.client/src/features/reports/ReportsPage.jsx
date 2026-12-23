@@ -27,7 +27,8 @@ export function LiveChip({ state, updatedAt }) {
     const label = state === 'live' ? 'Live' : state === 'reconnecting' ? 'Reconnecting…' : 'Offline';
     return (
         <span className={`chip live-chip ${state === 'live' ? 'on' : ''}`} title="Real-time updates via SignalR">
-            <span className="live-dot" aria-hidden="true" />
+            {/* Keyed on the update time, so the dot pulses once each time new figures arrive. */}
+            <span className="live-dot" aria-hidden="true" key={updatedAt ? updatedAt.getTime() : 0} />
             {label}
             {updatedAt && state === 'live' && (
                 <small>· updated {updatedAt.toLocaleTimeString()}</small>
@@ -83,7 +84,7 @@ function ReportTable({ headers, rows }) {
                             {table.pageRows.map((row, i) => (
                                 <tr key={i}>
                                     {row.map((cell, j) => (
-                                        <td key={j} style={{ whiteSpace: j === row.length - 1 ? 'normal' : undefined }}>
+                                        <td key={j} style={{ whiteSpace: j === 0 ? 'nowrap' : j === row.length - 1 ? 'normal' : undefined }}>
                                             {String(cell)}
                                         </td>
                                     ))}

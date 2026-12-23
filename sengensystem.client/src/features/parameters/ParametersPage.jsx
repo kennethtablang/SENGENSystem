@@ -337,7 +337,7 @@ function EnrollmentRulesCard({ data, onChanged }) {
                     <label htmlFor="max-units">Max units per student</label>
                     <input id="max-units" type="number" min="0" max={data.maxEnlistmentUnitsCeiling}
                         value={maxUnits} onChange={e => setMaxUnits(e.target.value)} />
-                    <p className="field-hint">0 means no institutional ceiling — only per-section capacity applies.</p>
+                    <p className="field-hint">How many units a student may take in a term; 25 by default. The Registrar can allow one student more under Enlistment approvals → Unit overloads. 0 means no limit.</p>
                     {fieldErrors.maxEnlistmentUnitsPerStudent && (
                         <p className="field-error">{fieldErrors.maxEnlistmentUnitsPerStudent[0]}</p>
                     )}

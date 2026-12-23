@@ -26,7 +26,7 @@
 
 .live-chip.on .live-dot {
   background: var(--up);
-  animation: pulse-ring 1.8s ease-out infinite;
+  animation: pulse-ring 1.8s ease-out 1;
 }
 
 /* ---------- Faculty load reports ---------- */

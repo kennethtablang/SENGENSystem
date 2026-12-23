@@ -54,6 +54,7 @@ namespace SENGENSystem.Server.Common.Persistence
 
         public DbSet<TransfereeEvaluation> TransfereeEvaluations => Set<TransfereeEvaluation>();
         public DbSet<ProgramShift> ProgramShifts => Set<ProgramShift>();
+        public DbSet<UnitOverload> UnitOverloads => Set<UnitOverload>();
 
         public DbSet<TransfereeEvaluationItem> TransfereeEvaluationItems => Set<TransfereeEvaluationItem>();
 
@@ -301,7 +302,8 @@ namespace SENGENSystem.Server.Common.Persistence
                 // Enrollment/enlistment + engine-budget parameters default to the previous behaviour.
                 settings.Property(s => s.EnlistmentOpen).HasDefaultValue(true);
                 settings.Property(s => s.TermActivationOpen).HasDefaultValue(true);
-                settings.Property(s => s.MaxEnlistmentUnitsPerStudent).HasDefaultValue(0);
+                // FR-ENL-09: 25 units a term unless the Parameters page says otherwise (0 = no limit).
+                settings.Property(s => s.MaxEnlistmentUnitsPerStudent).HasDefaultValue(Domain.SystemSettings.DefaultMaxEnlistmentUnits);
                 settings.Property(s => s.MinSectionEnrollment).HasDefaultValue(15);
                 settings.Property(s => s.ScheduleTimeBudgetSeconds).HasDefaultValue(20);
                 settings.Property(s => s.ScheduleMaxStepsThousands).HasDefaultValue(2000);
@@ -632,6 +634,18 @@ namespace SENGENSystem.Server.Common.Persistence
                 // A term a student shifted in is part of their history, like their entry term.
                 shift.HasOne(s => s.Semester).WithMany()
                     .HasForeignKey(s => s.SemesterId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<UnitOverload>(overload =>
+            {
+                overload.Property(o => o.Reason).HasMaxLength(500).IsRequired();
+                overload.Property(o => o.GrantedByName).HasMaxLength(200).IsRequired();
+                // One overload per student per term.
+                overload.HasIndex(o => new { o.StudentRegistrationId, o.SemesterId }).IsUnique();
+                overload.HasOne(o => o.StudentRegistration).WithMany()
+                    .HasForeignKey(o => o.StudentRegistrationId).OnDelete(DeleteBehavior.Cascade);
+                overload.HasOne(o => o.Semester).WithMany()
+                    .HasForeignKey(o => o.SemesterId).OnDelete(DeleteBehavior.Restrict);
             });
 
             modelBuilder.Entity<TransfereeEvaluationItem>(item =>

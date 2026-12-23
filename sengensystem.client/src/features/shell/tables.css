@@ -96,6 +96,27 @@ th.th-sort.th-sort {
   color: var(--sti-blue);
 }
 
+/* An arrow on every column was noise. Only the sorted column shows its arrow; the others appear
+   when the header row is pointed at, or a header button has keyboard focus. */
+.th-sort:not(.is-active) .th-sort-arrow {
+  opacity: 0;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+thead:hover .th-sort:not(.is-active) .th-sort-arrow,
+.th-sort-btn:focus-visible .th-sort-arrow {
+  opacity: 0.7;
+}
+
+/* Header text in sentence case (no tracked capitals), a touch larger to stay readable. Doubled
+   class so it wins over each table's own header rule, whichever stylesheet loads last. */
+th.th-sort.th-sort,
+th.th-sort.th-sort .th-sort-btn {
+  font-size: 0.78rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
 .th-sort.is-active .th-sort-btn {
   color: var(--text-1);
 }

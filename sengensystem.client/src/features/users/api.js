@@ -20,6 +20,11 @@ export function updateUser(id, data) {
     return apiFetch(`/api/users/${id}`, { method: 'PUT', body: data });
 }
 
+// The departments a Faculty member can belong to (programs with a curriculum, plus any in use).
+export function listDepartments() {
+    return apiFetch('/api/users/departments');
+}
+
 export function setUserActive(id, isActive) {
     return apiFetch(`/api/users/${id}/active`, { method: 'POST', body: { isActive } });
 }

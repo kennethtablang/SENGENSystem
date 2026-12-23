@@ -1,7 +1,6 @@
 /* Student subject enlistment + Registrar approvals (FR-ENL). */
 
 .enl-page {
-  animation: rise 0.4s ease both;
 }
 
 .enl-head {
@@ -143,8 +142,6 @@
 .enl-table th {
   text-align: left;
   font: 600 0.72rem/1 var(--sans);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--text-3);
   padding: 0.5rem 0.7rem;
   border-bottom: 1px solid var(--line);
@@ -523,3 +520,55 @@
     display: none;
   }
 }
+
+/* ---------- Unit overloads on Enlistment approvals (UnitOverloads.jsx, FR-ENL-26) ---------- */
+.enl-overloads { margin-bottom: 1rem; padding: 1rem 1.15rem; }
+.enl-overloads-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.enl-overloads-head h3 { font-size: 1rem; color: var(--text-1); }
+.enl-overloads-head .reg-sub { margin-top: 0.2rem; }
+.enl-overloads .reg-table-wrap { margin-top: 0.85rem; }
+.enl-overload-units { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.enl-overload-actions { white-space: nowrap; text-align: right; }
+.enl-overload-actions .link-btn + .link-btn { margin-left: 0.9rem; }
+.link-btn.link-btn-danger { color: var(--down-ink); }
+.link-btn.link-btn-danger:hover { color: var(--down); }
+
+.enl-overload-matches {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+  max-height: 18rem;
+  overflow-y: auto;
+}
+.enl-overload-matches button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-1);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.enl-overload-matches button:hover,
+.enl-overload-matches button:focus-visible { border-color: var(--sti-blue); background: var(--bg-wash); }
+.enl-overload-held { font-size: 0.82rem; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.enl-overload-who { margin-bottom: 1rem; }
+.enl-overload-who .reg-when { display: block; }
+.enl-overload-who .link-btn { margin-top: 0.35rem; font-size: 0.85rem; }
+/* The student's unit limit this term, under their regular / irregular line. */
+.enl-standing .enl-unit-limit { display: block; margin-top: 0.35rem; color: var(--text-2); font-variant-numeric: tabular-nums; }

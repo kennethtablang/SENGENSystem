@@ -215,7 +215,7 @@
 }
 
 .seg-btn small {
-  font: 500 0.68rem/1 var(--mono);
+  font: 500 0.72rem/1 var(--sans);
   color: var(--text-3);
 }
 
@@ -232,6 +232,28 @@
 .seg-btn.active small {
   color: var(--on-blue);
   opacity: 0.85;
+}
+
+/* With the sliding highlight (useTabGlide) the highlight is the blue pill; the chosen button's
+   text turns white a moment after it starts moving, as the pill arrives under it. */
+.seg > .tab-glide {
+  background: var(--sti-blue);
+  box-shadow: var(--shadow-sm);
+}
+
+.seg:has(> .tab-glide:not(.is-hidden)) > .seg-btn.active {
+  background: transparent;
+  box-shadow: none;
+  transition: color 0.18s ease 0.1s;
+}
+
+.settings-tabs > .tab-glide {
+  background: var(--sti-blue-dim);
+  border-radius: var(--radius-sm);
+}
+
+.settings-tabs:has(> .tab-glide:not(.is-hidden)) > .settings-tab.active {
+  background: transparent;
 }
 
 /* ---------- Toggle switch ---------- */

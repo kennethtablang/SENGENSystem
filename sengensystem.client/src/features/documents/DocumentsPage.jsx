@@ -11,6 +11,7 @@ import RequirementsModal from './RequirementsModal';
 import ChecklistImportModal from './ChecklistImportModal';
 import '../registration/registration.css';
 import './documents.css';
+import EmptyState from '../shell/EmptyState';
 
 /* FR-DOC: the digital admission-requirements checklist.
    Staff (Admission Officer / Registrar / School Admin) see the per-enrollee board and record
@@ -390,7 +391,11 @@ function StaffBoard() {
             {loading ? (
                 <p className="reg-empty">Loading…</p>
             ) : rows.length === 0 ? (
-                <p className="reg-empty">No enrollees found.</p>
+                <EmptyState icon="file" title={appliedSearch.trim() ? 'No enrollees match your search' : 'No enrollees in this view'}>
+                    {appliedSearch.trim()
+                        ? 'Check the name, registration number or Student ID, or clear the search.'
+                        : 'Choose another checklist filter. Students appear here once they register.'}
+                </EmptyState>
             ) : (
                 <div className="card reg-table-wrap">
                     <table className="reg-table">
@@ -423,9 +428,9 @@ function StaffBoard() {
                                                     <span className="doc-no-id" title="No official Student ID recorded yet">—</span>
                                                 )}
                                             </td>
-                                            <td><strong>{row.fullName}</strong></td>
+                                            <td className="reg-nowrap"><strong>{row.fullName}</strong></td>
                                             <td>{row.program}</td>
-                                            <td>{humanize(row.studentType)}</td>
+                                            <td className="reg-nowrap">{humanize(row.studentType)}</td>
                                             <td>{row.submittedCount}/{row.totalCount}</td>
                                             <td className="doc-last-received">
                                                 {row.lastSubmittedOn ? formatDay(row.lastSubmittedOn) : <span className="doc-no-id">—</span>}

@@ -30,6 +30,13 @@ function Standing({ data }) {
                 ? `You transferred from another school, so your subjects come from the Registrar’s credit evaluation${
                     data.waitingForEvaluation ? '.' : `: ${subjects(data.creditedSubjects)} (${data.creditedUnits} units) credited.`}`
                 : 'You take the subjects of your curriculum in order, with one block.'}
+            {data.unitLimit != null && (
+                <span className="enl-unit-limit">
+                    {data.unitOverload
+                        ? `The Registrar allowed you up to ${data.unitLimit} units this term; you have ${data.heldUnits}.`
+                        : `You may take up to ${data.unitLimit} units this term; you have ${data.heldUnits}. For more, ask the Registrar for an overload.`}
+                </span>
+            )}
         </p>
     );
 }

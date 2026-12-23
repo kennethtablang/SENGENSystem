@@ -353,9 +353,8 @@
   border-radius: 999px;
   background: var(--sti-gold-soft, hsl(45 100% 92%));
   color: var(--sti-gold-ink, #8a6d00);
-  font: 700 0.62rem/1.5 var(--sans);
+  font: 700 0.75rem/1.5 var(--sans);
   letter-spacing: 0.02em;
-  text-transform: uppercase;
   vertical-align: middle;
 }
 

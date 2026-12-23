@@ -10,13 +10,18 @@ using SENGENSystem.Server.Domain;
 namespace SENGENSystem.Server.Features.UserManagement.CreateUser
 {
     // Vertical slice: the School Admin creates an account for any of the six roles and sets its
-    // initial password (FR-AUTH-07). Names are proper-cased; email must be unique.
+    // initial password (FR-AUTH-07). Names are proper-cased; email must be unique. A Faculty member
+    // also gets the teaching profile Faculty load needs: the department chosen in the dialog, an
+    // optional Employee ID and a unit-load ceiling (24 unless another is given).
     public record CreateUserRequest(
         string? FirstName,
         string? LastName,
         string? Email,
         string? Role,
-        string? Password);
+        string? Password,
+        string? Department = null,
+        string? EmployeeId = null,
+        int? MaxLoadUnits = null);
 
     public static class CreateUserEndpoint
     {
@@ -55,6 +60,12 @@ namespace SENGENSystem.Server.Features.UserManagement.CreateUser
                 errors["password"] = [PasswordPolicy.Message];
             }
 
+            var teaching = new TeachingProfileInput(request.Department, request.EmployeeId, request.MaxLoadUnits);
+            if (role == UserRole.FacultyMember)
+            {
+                await FacultyDepartments.ValidateAsync(db, null, teaching, errors, cancellationToken);
+            }
+
             if (errors.Count > 0)
             {
                 return Results.ValidationProblem(errors);
@@ -85,12 +96,19 @@ namespace SENGENSystem.Server.Features.UserManagement.CreateUser
             user.PasswordHash = passwordHasher.HashPassword(user, request.Password!);
 
             db.Users.Add(user);
+            var profileNote = role == UserRole.FacultyMember
+                ? await FacultyDepartments.EnsureProfileAsync(db, user, teaching, cancellationToken)
+                : null;
             audit.Record(AuditAction.UserAccountCreated,
-                $"Created a {user.Role} account for {user.FullName} ({user.Email}).",
+                $"Created a {user.Role} account for {user.FullName} ({user.Email})"
+                    + (profileNote is null ? "." : $"; {profileNote}."),
                 "User", user.Id.ToString());
             await db.SaveChangesAsync(cancellationToken);
 
-            return Results.Created($"/api/users/{user.Id}", UserDto.From(user));
+            var profile = role == UserRole.FacultyMember
+                ? (await FacultyDepartments.ForUsersAsync(db, [user.Id], cancellationToken)).GetValueOrDefault(user.Id)
+                : null;
+            return Results.Created($"/api/users/{user.Id}", UserDto.From(user, profile));
         }
     }
 }

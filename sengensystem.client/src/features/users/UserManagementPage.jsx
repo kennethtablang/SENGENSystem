@@ -3,7 +3,7 @@ import { useModalFocus } from '../shell/useModalFocus';
 import { useGuardedClose } from '../shell/useUnsaved';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../auth/useAuth';
-import { listUsers, createUser, updateUser, setUserActive, resetUserPassword } from './api';
+import { listUsers, createUser, updateUser, setUserActive, resetUserPassword, listDepartments } from './api';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { useServerTable } from '../shell/useServerTable';
 import { SortHeader, Pagination } from '../shell/tableControls';
@@ -32,7 +32,9 @@ function formatPHT(iso) {
     });
 }
 
-const blankForm = { firstName: '', lastName: '', email: '', role: 'Student', password: '' };
+// The last three are a Faculty member's teaching profile; 24 units is the server's starting ceiling.
+const blankForm = { firstName: '', lastName: '', email: '', role: 'Student', password: '', department: '', employeeId: '', maxLoadUnits: '24' };
+const MAX_LOAD_CEILING = 60;
 
 function UserModal({ mode, user, currentUserId, actorRole, onClose, onChanged }) {
     // Only a Super Admin may assign the Super Admin role (mirrors the server guard).
@@ -41,8 +43,21 @@ function UserModal({ mode, user, currentUserId, actorRole, onClose, onChanged })
     const [u, setU] = useState(user);
     const [form, setForm] = useState(
         isCreate ? blankForm
-            : { firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role, password: '' }
+            : {
+                firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role, password: '',
+                department: user.department ?? '', employeeId: user.employeeId ?? '', maxLoadUnits: String(user.maxLoadUnits ?? 24)
+            }
     );
+    // A Faculty member belongs to a department: it gives them the teaching profile Faculty load
+    // and the timetable need. The list comes from the server (programs with a curriculum).
+    const isFaculty = form.role === 'FacultyMember';
+    const [departments, setDepartments] = useState(null);
+    useEffect(() => {
+        if (!isFaculty || departments) return;
+        listDepartments()
+            .then(d => setDepartments(d.departments ?? []))
+            .catch(() => setDepartments([]));
+    }, [isFaculty, departments]);
     const [fieldErrors, setFieldErrors] = useState({});
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
@@ -56,7 +71,10 @@ function UserModal({ mode, user, currentUserId, actorRole, onClose, onChanged })
     const guard = useGuardedClose(onClose, {
         changed: newPassword !== '' || (isCreate
             ? Object.keys(blankForm).some(k => form[k] !== blankForm[k])
-            : ['firstName', 'lastName', 'email', 'role'].some(k => form[k] !== user[k]))
+            : ['firstName', 'lastName', 'email', 'role'].some(k => form[k] !== user[k])
+                || form.department !== (user.department ?? '')
+                || form.employeeId !== (user.employeeId ?? '')
+                || form.maxLoadUnits !== String(user.maxLoadUnits ?? 24))
     });
     const dialogRef = useModalFocus({ onEscape: guard.close });
 
@@ -74,10 +92,18 @@ function UserModal({ mode, user, currentUserId, actorRole, onClose, onChanged })
         setFieldErrors({});
         setSaving(true);
         try {
+            // Only a Faculty member has a teaching profile. An empty Employee ID removes it on an edit.
+            const teaching = isFaculty
+                ? {
+                    department: form.department || null,
+                    employeeId: form.employeeId.trim(),
+                    maxLoadUnits: form.maxLoadUnits === '' ? null : Number(form.maxLoadUnits)
+                }
+                : { department: null, employeeId: null, maxLoadUnits: null };
             if (isCreate) {
-                await createUser(form);
+                await createUser({ ...form, ...teaching });
             } else {
-                await updateUser(u.id, { firstName: form.firstName, lastName: form.lastName, email: form.email, role: form.role });
+                await updateUser(u.id, { firstName: form.firstName, lastName: form.lastName, email: form.email, role: form.role, ...teaching });
             }
             notifySuccess(isCreate
                 ? `Account created for ${form.firstName} ${form.lastName}.`
@@ -164,11 +190,39 @@ function UserModal({ mode, user, currentUserId, actorRole, onClose, onChanged })
                             </select>
                             {err('role') && <p className="field-error">{err('role')}</p>}
                         </div>
+                        {isFaculty && (
+                            <fieldset className="users-teaching">
+                                <legend>Teaching profile</legend>
+                                <p className="field-hint">Faculty load lists teachers by department, and only teachers with a profile can be given classes.</p>
+                                <div className="field">
+                                    <label htmlFor="department">Department</label>
+                                    <select id="department" value={form.department} onChange={set('department')}
+                                        disabled={departments === null}>
+                                        <option value="">{departments === null ? 'Loading…' : 'Choose a department'}</option>
+                                        {(departments ?? []).map(d => <option key={d} value={d}>{d}</option>)}
+                                    </select>
+                                    {err('department') && <p className="field-error">{err('department')}</p>}
+                                </div>
+                                <div className="field-row">
+                                    <div className="field">
+                                        <label htmlFor="employeeId">Employee ID <span className="field-optional">optional</span></label>
+                                        <input id="employeeId" value={form.employeeId} onChange={set('employeeId')} autoComplete="off" maxLength={20} />
+                                        {err('employeeId') && <p className="field-error">{err('employeeId')}</p>}
+                                    </div>
+                                    <div className="field">
+                                        <label htmlFor="maxLoadUnits">Load ceiling (units)</label>
+                                        <input id="maxLoadUnits" type="number" inputMode="numeric" min={1} max={MAX_LOAD_CEILING} step={1}
+                                            value={form.maxLoadUnits} onChange={set('maxLoadUnits')} />
+                                        {err('maxLoadUnits') && <p className="field-error">{err('maxLoadUnits')}</p>}
+                                    </div>
+                                </div>
+                            </fieldset>
+                        )}
                         {isCreate && (
                             <div className="field">
                                 <label htmlFor="password">Initial password</label>
                                 <input id="password" type="text" value={form.password} onChange={set('password')} autoComplete="off"
-                                    placeholder="At least 8 chars, letters and digits" />
+                                    placeholder="At least 8 characters, with letters and digits" />
                                 {err('password') && <p className="field-error">{err('password')}</p>}
                             </div>
                         )}
@@ -183,7 +237,7 @@ function UserModal({ mode, user, currentUserId, actorRole, onClose, onChanged })
                                         <label htmlFor="newPassword">New password</label>
                                         <input id="newPassword" type="text" value={newPassword}
                                             onChange={e => setNewPassword(e.target.value)} autoComplete="off"
-                                            placeholder="At least 8 chars, letters and digits" />
+                                            placeholder="At least 8 characters, with letters and digits" />
                                     </div>
                                     <button type="button" className="btn btn-ghost" disabled={pwBusy || !newPassword} onClick={doReset}>
                                         {pwBusy ? 'Resetting…' : 'Reset'}
@@ -330,7 +384,14 @@ function UserManagementPage() {
                                 <tr key={u.id} className="users-row" onClick={() => setModal({ mode: 'edit', user: u })}>
                                     <td><strong>{u.fullName}</strong></td>
                                     <td>{u.email}</td>
-                                    <td><span className="chip chip-blue">{roleLabel(u.role)}</span></td>
+                                    <td>
+                                        <span className="chip chip-blue">{roleLabel(u.role)}</span>
+                                        {u.department && (
+                                            <span className="users-dept" title={`Department${u.employeeId ? ', Employee ID' : ''}, load ceiling`}>
+                                                {u.department}{u.employeeId && ` · ${u.employeeId}`} · {u.maxLoadUnits} units
+                                            </span>
+                                        )}
+                                    </td>
                                     <td>
                                         <span className={u.isActive ? 'chip chip-active' : 'chip chip-inactive'}>
                                             {u.isActive ? 'Active' : 'Inactive'}

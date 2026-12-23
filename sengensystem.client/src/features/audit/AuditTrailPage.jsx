@@ -8,10 +8,14 @@ import { LiveChip } from '../reports/ReportsPage';
 import '../reports/reports.css'; // LiveChip styles
 import './audit.css';
 
-// "AccountRegistered" -> "Account registered"
+// "AccountRegistered" -> "Account registered". Short forms the school writes in capitals stay so
+// ("OjtCoordinatorChanged" -> "OJT coordinator changed", not "Ojt coordinator changed").
+const ACRONYMS = new Set(['ojt', 'sis', 'moa', 'cor', 'id', 'csp', 'pdf', 'ip']);
+
 function humanize(action) {
-    const spaced = action.replace(/([a-z])([A-Z])/g, '$1 $2');
-    return spaced.charAt(0).toUpperCase() + spaced.slice(1).toLowerCase();
+    const spaced = action.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
+    const sentence = spaced.charAt(0).toUpperCase() + spaced.slice(1).toLowerCase();
+    return sentence.replace(/\b[A-Za-z]+\b/g, w => (ACRONYMS.has(w.toLowerCase()) ? w.toUpperCase() : w));
 }
 
 // Group actions into a colour so the log scans quickly. Yellow flags the
@@ -238,7 +242,7 @@ function AuditTrailPage() {
                                         <strong>{e.actorName}</strong>
                                         <span className="audit-role">{e.actorRole}</span>
                                     </td>
-                                    <td><span className={actionChip(e.action)}>{humanize(e.action)}</span></td>
+                                    <td className="audit-action"><span className={actionChip(e.action)}>{humanize(e.action)}</span></td>
                                     <td className="audit-detail">
                                         {e.summary}
                                         {(e.oldValue || e.newValue) && (

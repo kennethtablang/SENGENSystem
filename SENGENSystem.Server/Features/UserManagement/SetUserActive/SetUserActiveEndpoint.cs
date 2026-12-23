@@ -58,7 +58,7 @@ namespace SENGENSystem.Server.Features.UserManagement.SetUserActive
 
             if (user.IsActive == request.IsActive)
             {
-                return Results.Ok(UserDto.From(user)); // no-op, already in the requested state
+                return Results.Ok(UserDto.From(user, await ProfileOfAsync(db, user, cancellationToken))); // no-op, already in the requested state
             }
 
             user.IsActive = request.IsActive;
@@ -77,7 +77,13 @@ namespace SENGENSystem.Server.Features.UserManagement.SetUserActive
             }
 
             await db.SaveChangesAsync(cancellationToken);
-            return Results.Ok(UserDto.From(user));
+            return Results.Ok(UserDto.From(user, await ProfileOfAsync(db, user, cancellationToken)));
         }
+
+        // The list row is replaced with this answer, so a Faculty member keeps their department on screen.
+        private static async Task<TeachingProfileView?> ProfileOfAsync(AppDbContext db, User user, CancellationToken ct) =>
+            user.Role == UserRole.FacultyMember
+                ? (await FacultyDepartments.ForUsersAsync(db, [user.Id], ct)).GetValueOrDefault(user.Id)
+                : null;
     }
 }

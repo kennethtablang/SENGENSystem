@@ -372,6 +372,12 @@ webdeploy.local.json
 # Plain-text temporary passwords written by deploy/make-users-seeder.py
 deploy/seed-users-credentials.csv
 
+# Real STI Alaminos faculty and staff (names, school emails, passwords): written by
+# deploy/make-staff-seeder.py, which holds the list itself. Kept on this computer only.
+deploy/make-staff-seeder.py
+deploy/seed-staff.sql
+deploy/seed-staff-credentials.csv
+
 # Admissions office workbooks and student information sheets: real personal data, kept locally as
 # design references only. Never commit them.
 sengensystem.client/src/assets/Student Admission*.xlsx

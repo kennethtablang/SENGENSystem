@@ -14,6 +14,7 @@ import { confirmAction } from '../shell/confirm';
 import { useBulkSelection, namesOf, bulkAlert } from '../shell/useBulkSelection';
 import { BulkBar, BulkHeadCell, BulkCell, BulkResult } from '../shell/BulkBar';
 import './registration.css';
+import EmptyState from '../shell/EmptyState';
 import EnrollmentChip from '../enlistment/EnrollmentChip';
 import { downloadRegistrationForm } from '../evaluation/api';
 import { rowProps } from '../shell/rowProps';
@@ -332,7 +333,11 @@ function RegistrationsPage() {
             {loading ? (
                 <p className="reg-empty">Loading…</p>
             ) : rows.length === 0 ? (
-                <p className="reg-empty">No registrations found.</p>
+                <EmptyState icon="idcard" title={appliedSearch.trim() ? 'No registrations match your search' : 'No registrations in this view'}>
+                    {appliedSearch.trim()
+                        ? 'Check the name or number, or clear the search.'
+                        : 'Choose another status, or wait for students to submit their Student Information Sheet.'}
+                </EmptyState>
             ) : (
                 <div className="card reg-table-wrap">
                     <table className="reg-table">
@@ -355,11 +360,11 @@ function RegistrationsPage() {
                                     <BulkCell bulk={bulk} busy={bulkBusy} row={r} name={r.fullName}
                                         blocked={r.status === 'Submitted' ? null : `Already ${r.status.toLowerCase()}`} />
                                     <td className="reg-mono">{r.studentNumber}</td>
-                                    <td>
+                                    <td className="reg-nowrap">
                                         <strong>{r.fullName}</strong>
                                     </td>
                                     <td>{r.program}</td>
-                                    <td>{humanize(r.studentType)}</td>
+                                    <td className="reg-nowrap">{humanize(r.studentType)}</td>
                                     <td>{r.documentsSubmitted}/{r.documentsTotal}</td>
                                     <td className="reg-when">{formatPHT(r.createdAtUtc)}</td>
                                     <td><span className={statusChip[r.status] || 'chip chip-muted'}>{r.status}</span></td>

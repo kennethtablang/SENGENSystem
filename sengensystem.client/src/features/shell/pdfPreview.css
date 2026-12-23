@@ -1,0 +1,30 @@
+/* PDF preview dialog (PdfPreviewModal.jsx): wide and tall enough that a page reads at a usable
+   size, on a quiet wash so the white page reads as paper. */
+.modal.modal-lg:has(> .modal-body > .pdf-preview-frame) {
+  max-width: min(68rem, 94vw);
+  max-height: 94vh;
+}
+
+.modal-body:has(> .pdf-preview-frame) {
+  overflow: hidden;
+}
+
+.pdf-preview-frame {
+  display: block;
+  width: 100%;
+  height: calc(94vh - 11rem);
+  min-height: 20rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-wash);
+}
+
+.pdf-preview-fallback {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--text-2);
+}
+
+.pdf-preview-fallback p + p {
+  margin-top: 0.35rem;
+}
