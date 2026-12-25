@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using SENGENSystem.Server.Common.Persistence;
 using SENGENSystem.Server.Domain;
@@ -23,6 +24,9 @@ namespace SENGENSystem.Server.Features.Clearance
     /// Admin and the signatory offices on Clearance status. Says what the student still has to do,
     /// each office's step with its hold note, and every deficiency an office posted with its notes
     /// (how to settle it, the student's proof note, the office's review remarks).
+    /// The Academic Head, School Admin and Super Admin see every office's notes. A signatory office sees the
+    /// steps and the open items of every office, but the notes, amounts and proof only of the offices they
+    /// sign for: one office's hold reasons are not another office's business.
     /// </summary>
     public static class ClearanceProgressEndpoints
     {
@@ -36,8 +40,15 @@ namespace SENGENSystem.Server.Features.Clearance
 
         private static string Day(DateOnly? d) => d?.ToString("yyyy-MM-dd")!;
 
-        private static async Task<IResult> ProgressAsync(Guid clearanceId, AppDbContext db, CancellationToken ct)
+        private static async Task<IResult> ProgressAsync(Guid clearanceId, ClaimsPrincipal principal, AppDbContext db, CancellationToken ct)
         {
+            var seesAll = principal.IsInRole(nameof(UserRole.AcademicHead)) || principal.IsInRole(nameof(UserRole.SchoolAdmin))
+                || principal.IsInRole(nameof(UserRole.SuperAdmin));
+            var mine = seesAll || ClearanceCommon.UserId(principal) is not { } me
+                ? new HashSet<Guid>()
+                : (await ClearanceCommon.OfficesForAsync(db, me, ct)).Select(o => o.Id).ToHashSet();
+            bool Sees(Guid officeId) => seesAll || mine.Contains(officeId);
+
             var clearance = await db.Clearances.AsNoTracking()
                 .Include(c => c.StudentRegistration)
                 .Include(c => c.Period)
@@ -68,19 +79,25 @@ namespace SENGENSystem.Server.Features.Clearance
                     i.WaiveReason,
                     i.Status is ClearanceItemStatus.Waiting or ClearanceItemStatus.BeingChecked ? latest?.QueueNo : null,
                     held is null ? null : new ProgressHoldDto(
-                        held.HoldMessage!, Day(held.HoldDueDate),
+                        Sees(i.OfficeId) ? held.HoldMessage! : $"The reason is with {i.Office!.Name}.", Day(held.HoldDueDate),
                         held.HoldWrittenByUserId is { } by && holders.TryGetValue(by, out var name) ? name : held.OpenedByName,
                         ClearanceCommon.Utc(held.ClosedAtUtc)));
             }).ToList();
 
-            var deficiencies = (await db.Deficiencies.AsNoTracking().Include(d => d.Office)
-                    .Where(d => d.StudentRegistrationId == reg.Id && d.SemesterId == semesterId)
-                    .ToListAsync(ct))
+            var posted = await db.Deficiencies.AsNoTracking().Include(d => d.Office)
+                .Where(d => d.StudentRegistrationId == reg.Id && d.SemesterId == semesterId)
+                .ToListAsync(ct);
+            var deficiencies = posted
                 .OrderByDescending(d => d.IsOpen).ThenBy(d => d.DueDate ?? DateOnly.MaxValue).ThenBy(d => d.CreatedAtUtc)
-                .Select(d => new ProgressDeficiencyDto(
-                    d.Id, d.Office!.Name, d.Category, d.Details, d.Amount, Day(d.DueDate), d.HowToSettle,
-                    d.Status.ToString(), d.ProofNote, d.ReviewRemarks, ClearanceCommon.Utc(d.CreatedAtUtc)!,
-                    ClearanceCommon.Utc(d.ResolvedAtUtc), d.IsOpen, d.Source == DeficiencySource.Hold))
+                .Select(d => Sees(d.OfficeId)
+                    ? new ProgressDeficiencyDto(
+                        d.Id, d.Office!.Name, d.Category, d.Details, d.Amount, Day(d.DueDate), d.HowToSettle,
+                        d.Status.ToString(), d.ProofNote, d.ReviewRemarks, ClearanceCommon.Utc(d.CreatedAtUtc)!,
+                        ClearanceCommon.Utc(d.ResolvedAtUtc), d.IsOpen, d.Source == DeficiencySource.Hold)
+                    : new ProgressDeficiencyDto(
+                        d.Id, d.Office!.Name, d.Category, $"The details are with {d.Office.Name}.", null, Day(d.DueDate), null,
+                        d.Status.ToString(), null, null, ClearanceCommon.Utc(d.CreatedAtUtc)!,
+                        ClearanceCommon.Utc(d.ResolvedAtUtc), d.IsOpen, d.Source == DeficiencySource.Hold))
                 .ToList();
 
             var certificate = await db.ClearanceCertificates.AsNoTracking()
@@ -99,6 +116,8 @@ namespace SENGENSystem.Server.Features.Clearance
                     yearLevel = reg.YearLevel
                 },
                 status = clearance.Status.ToString(),
+                // True when some office's notes were left out for this viewer.
+                notesLimited = clearance.Items.Any(i => !Sees(i.OfficeId)) || posted.Any(d => !Sees(d.OfficeId)),
                 isLate = clearance.IsLate || (clearance.Status != ClearanceStatus.FullyCleared && ClearanceCommon.Today > clearance.Period.CloseDate),
                 requestedAtUtc = ClearanceCommon.Utc(clearance.RequestedAtUtc),
                 completedAtUtc = ClearanceCommon.Utc(clearance.CompletedAtUtc),

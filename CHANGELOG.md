@@ -72,6 +72,7 @@ The student Android app has its own number, because it is released separately (`
 - Date and time fields now show a focus outline when reached with the Tab key; before, they showed none anywhere in the app.
 - Red status chips (On hold, Inactive, warning flags) and the busiest hours on the dashboard's weekly class density chart are now dark enough to read easily.
 - Every search box and the Student ID boxes on Assign student number have names that screen readers announce, not only placeholder text.
+- On Clearance status, a signatory office now sees the full notes and amounts only for the offices it signs for; the Academic Head, School Admin and Super Admin still see every office's notes.
 
 - The dashboard's Enlistment by section list no longer mixes up two sections that share a code in the same term.
 - The School Admin no longer sees an OJT card on the dashboard or OJT counts, and the server refuses them the OJT pages and File backups as the sidebar already did. OJT is for the Academic Head, the OJT Coordinators and the Super Admin.

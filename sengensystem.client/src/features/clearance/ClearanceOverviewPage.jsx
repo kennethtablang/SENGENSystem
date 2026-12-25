@@ -268,6 +268,9 @@ function StudentProgress({ row, isAdmin, onClose, onChanged }) {
 
                     <section className="cp-section">
                         <h3 className="cp-title">Office notes and deficiencies</h3>
+                        {p.notesLimited && (
+                            <p className="cp-note">You see the full notes of the offices you sign for. Ask the other offices, or the Academic Head, for theirs.</p>
+                        )}
                         {p.deficiencies.length === 0 ? (
                             <p className="cp-done">No office has posted a deficiency for this student this term.</p>
                         ) : (

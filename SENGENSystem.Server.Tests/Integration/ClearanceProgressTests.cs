@@ -115,6 +115,20 @@ namespace SENGENSystem.Server.Tests.Integration
             Assert.True(deficiency.GetProperty("fromHold").GetBoolean());
             Assert.Equal(step.GetProperty("office").GetString(), deficiency.GetProperty("office").GetString());
 
+            // The Cashier signed the hold and sees its own note. The Registrar, who does not sign for the
+            // Cashier, sees that the step is held and by whom, but not why.
+            Assert.False(progress.GetProperty("notesLimited").GetBoolean());
+            var own = await JsonAsync(await cashier.GetAsync($"/api/clearance/staff/overview/{clearanceId}/progress"));
+            Assert.Contains("laboratory fee", own.GetProperty("steps")[0].GetProperty("hold").GetProperty("message").GetString());
+            var registrar = await app.SignedInAsync("registrar@stialaminos.local", StaffPassword);
+            var other = await JsonAsync(await registrar.GetAsync($"/api/clearance/staff/overview/{clearanceId}/progress"));
+            Assert.True(other.GetProperty("notesLimited").GetBoolean());
+            Assert.Equal("OnHold", other.GetProperty("steps")[0].GetProperty("status").GetString());
+            Assert.DoesNotContain("laboratory fee", other.GetRawText());
+            var hidden = other.GetProperty("deficiencies")[0];
+            Assert.Equal(JsonValueKind.Null, hidden.GetProperty("howToSettle").ValueKind);
+            Assert.Equal(JsonValueKind.Null, hidden.GetProperty("amount").ValueKind);
+
             // The School Admin and the Super Admin see it too; a student never does.
             var admin = await app.SignedInAsync(SchoolAdmin, "Admin@Sengen2026");
             var super = await app.SignedInAsync(SuperAdmin, SengenAppFactory.SuperAdminPassword);
