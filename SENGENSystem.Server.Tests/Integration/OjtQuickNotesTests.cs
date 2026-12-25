@@ -24,7 +24,7 @@ namespace SENGENSystem.Server.Tests.Integration
             return doc.RootElement.Clone();
         }
 
-        private async Task<(HttpClient Client, Guid Id)> CoordinatorAsync(HttpClient head)
+        private async Task<(HttpClient Client, Guid Id)> CoordinatorAsync(HttpClient head, string program = "ITP")
         {
             var user = new User { FirstName = "Nora", LastName = $"Notes{Guid.NewGuid():N}"[..14], Email = $"notes.{Guid.NewGuid():N}@example.com", PasswordHash = string.Empty, Role = UserRole.FacultyMember };
             await using (var scope = app.Scope(out var db))
@@ -33,7 +33,7 @@ namespace SENGENSystem.Server.Tests.Integration
                 db.Users.Add(user);
                 await db.SaveChangesAsync();
             }
-            await JsonAsync(await head.PutAsJsonAsync($"/api/ojt/admin/coordinators/{user.Id}", new { programs = new[] { "ITP" } }));
+            await JsonAsync(await head.PutAsJsonAsync($"/api/ojt/admin/coordinators/{user.Id}", new { programs = new[] { program } }));
             return (await app.SignedInAsync(user.Email, StaffPassword), user.Id);
         }
 
@@ -72,6 +72,7 @@ namespace SENGENSystem.Server.Tests.Integration
             var tag = Guid.NewGuid().ToString("N")[..8];
             var shared = $"Your journal needs the agency coordinator's initials {tag}.";
             var lone = $"Only for one student {tag}.";
+            var program = ProgramTrack.ITP;
             await using (var scope = app.Scope(out var db))
             {
                 var s = new EnlistmentScenario(app);
@@ -80,6 +81,7 @@ namespace SENGENSystem.Server.Tests.Integration
                 foreach (var text in new[] { shared, shared, lone })
                 {
                     var (registration, _) = await s.StudentAsync(term);
+                    program = registration.Program;
                     db.OjtPlacements.Add(new OjtPlacement
                     {
                         StudentOjt = new StudentOjt { StudentRegistrationId = registration.Id, SemesterId = term.Id, RequiredHours = 320, Status = OjtStatus.InProgress },
@@ -95,6 +97,14 @@ namespace SENGENSystem.Server.Tests.Integration
             var offered = Assert.Single(recent, n => n.GetProperty("message").GetString() == shared);
             Assert.Equal(("ReturnDay", 2), (offered.GetProperty("use").GetString(), offered.GetProperty("times").GetInt32()));
             Assert.DoesNotContain(recent, n => n.GetProperty("message").GetString() == lone);
+
+            // A coordinator is offered what was written for their own programs' students only.
+            var other = Enum.GetValues<ProgramTrack>().First(p => p != program).ToString();
+            var (outside, _) = await CoordinatorAsync(head, other);
+            Assert.DoesNotContain(shared, (await JsonAsync(await outside.GetAsync("/api/ojt/admin/notes"))).GetRawText());
+            var (inside, _) = await CoordinatorAsync(head, program.ToString());
+            Assert.Contains((await JsonAsync(await inside.GetAsync("/api/ojt/admin/notes"))).GetProperty("recent").EnumerateArray(),
+                n => n.GetProperty("message").GetString() == shared);
         }
     }
 }

@@ -31,7 +31,7 @@ namespace SENGENSystem.Server.Features.Ojt
         }
 
         // GET /api/ojt/admin/notes — saved notes, and what reviewers wrote for two or more students in 180 days.
-        private static async Task<IResult> ListAsync(AppDbContext db, CancellationToken ct)
+        private static async Task<IResult> ListAsync(OjtScope scope, AppDbContext db, CancellationToken ct)
         {
             var saved = await db.OjtNoteTemplates.AsNoTracking().OrderBy(n => n.Title)
                 .Select(n => new { id = n.Id, use = n.Use, title = n.Title, message = n.Message, createdBy = n.CreatedByUserId }).ToListAsync(ct);
@@ -39,12 +39,19 @@ namespace SENGENSystem.Server.Features.Ojt
             var since = DateTime.UtcNow.AddDays(-180);
 
             // Newest first, grouped here: the texts are long and LocalDB has little room to sort them.
-            var days = await db.DutyDays.AsNoTracking()
-                .Where(d => d.Status == DutyDayStatus.Returned && d.Remarks != null && d.ReviewedAtUtc > since)
+            // A coordinator is offered only what was written for the programs they coordinate (OjtScope), as on
+            // every other OJT page: remarks about another program's students are not theirs to read.
+            var programs = scope.Programs;
+            var dayRows = db.DutyDays.AsNoTracking()
+                .Where(d => d.Status == DutyDayStatus.Returned && d.Remarks != null && d.ReviewedAtUtc > since);
+            if (programs is not null) dayRows = dayRows.Where(d => programs.Contains(d.Placement!.StudentOjt!.StudentRegistration!.Program));
+            var days = await dayRows
                 .OrderByDescending(d => d.ReviewedAtUtc).Take(300)
                 .Select(d => new { d.Remarks, Student = d.Placement!.StudentOjt!.StudentRegistrationId }).ToListAsync(ct);
-            var agencies = await db.OjtPlacements.AsNoTracking()
-                .Where(p => p.EstablishmentStatus == EstablishmentReview.Returned && p.EstablishmentRemarks != null && p.EstablishmentSubmittedAtUtc > since)
+            var agencyRows = db.OjtPlacements.AsNoTracking()
+                .Where(p => p.EstablishmentStatus == EstablishmentReview.Returned && p.EstablishmentRemarks != null && p.EstablishmentSubmittedAtUtc > since);
+            if (programs is not null) agencyRows = agencyRows.Where(p => programs.Contains(p.StudentOjt!.StudentRegistration!.Program));
+            var agencies = await agencyRows
                 .OrderByDescending(p => p.EstablishmentSubmittedAtUtc).Take(300)
                 .Select(p => new { Remarks = p.EstablishmentRemarks, Student = p.StudentOjt!.StudentRegistrationId }).ToListAsync(ct);
 
