@@ -298,3 +298,12 @@
     gap: 0.75rem;
   }
 }
+
+/* The Owlie connection check: its result chip beside the button. */
+.owlie-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}

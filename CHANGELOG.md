@@ -32,12 +32,15 @@ The student Android app has its own number, because it is released separately (`
 - Long forms, such as the Student Information Sheet, ask before you leave with something not saved.
 - The Help page now says how to set a new password yourself with "Forgot password?".
 - Subject enlistment shows how many units you may take this term and how many you have. A subject that would put you over the limit says to ask the Registrar for an overload.
-- **Owlie AI:** when the school turns it on, a round owl button at the bottom right of every page opens Owlie, a help assistant you can ask how to do things in SEN-GEN. It links to the page you need, can't see your records, and the conversation is kept only until you close the browser.
+- **Owlie AI:** when the school turns it on, a round owl button at the bottom right of every page opens Owlie, a help assistant you can ask how to do things in SEN-GEN. It links to the page you need, can't see your records, and the conversation is kept only until you close the browser. Its answer appears as it is written, and a Stop button ends it early. Owlie knows how things stand at the school today, such as whether enlistment is open, the unit limit and the clearance period, and suggests questions that fit the page you are on.
+- **Owlie AI points the way:** under each answer, Owlie shows a button for each page where you do the work. Click it to go there; on a phone Owlie closes so you can see the page.
+- **Owlie AI and your privacy:** before your first question, Owlie explains what is sent to the AI service and what is not. Emails, phone numbers, ID numbers and passwords are taken out of your questions before they are sent, and Owlie shows when it did. Your name is no longer sent, and your chat is erased when you sign out.
 - **When will my OJT be done?** My OJT shows the date you finish at your pace of the last four weeks, and warns you if that is after the term ends.
 - **Where is the office?** My clearance shows where each office is and its office hours, once the school has entered them.
 
 ### Staff
 
+- **Privacy Policy and Terms, version 3:** both now describe Owlie AI: what is sent to Anthropic, what is removed first, and that chats are not saved. Everyone is asked to agree again the next time they visit. Have the school's Data Protection Officer review the new text before Owlie is turned on.
 - The dashboard's figures are one panel instead of eight boxes, lists keep names and dates on one line (without "GMT+8" on every row), and the schedule board shows short day names that fit.
 - With **All rooms** chosen, the Schedule board's timetable takes twice the width and the hours tracker sits under it, so classes that share a time can be read. Buttons repeated on every row of a list are outlined and turn gold on the row you point at, a number that is still a registration number shows a small *Reg. no.* tag instead of a line of text, the student record's labels are no longer in capitals (the student's details still are), empty lists say what to do next, and the audit trail writes OJT and SIS in capitals and keeps each action on one line.
 - Faculty load's filter sits beside the semester, above the list. The notice for a new registration reads "submitted an SIS registration for ITP" instead of "a ITP".
@@ -62,7 +65,7 @@ The student Android app has its own number, because it is released separately (`
 - **Preview PDF** on the MOA wording opens the sample MOA in a dialog to check before downloading. Nothing is saved until you press Download PDF.
 - A Faculty member made or edited in User management gets the teaching profile Faculty load needs: department, Employee ID (optional) and load ceiling (24 units unless set). All three show beside the role and can be changed later. The ceiling can't go below the units already assigned this semester, and two teachers can't share an Employee ID.
 - **Unit limit and overloads:** a student may take up to 25 units a term by default; the limit is changed on the Parameters page. Under Enlistment approvals → Unit overloads, the Registrar can let one student take more for the term, with a reason, and change or remove it later. The student is notified, and each change is in the audit trail. Installations that had no limit get 25 when they update.
-- **Owlie AI switch:** the Super Admin turns Owlie AI on or off for everyone under Settings > Owlie AI. It is off until then, the screen says whether the server has its AI service key, and each change is in the audit trail.
+- **Owlie AI switch:** the Super Admin turns Owlie AI on or off for everyone under Settings > Owlie AI. It is off until then, **Check connection** confirms the server reaches the AI service (at no cost) before anyone relies on it, and each change is in the audit trail.
 - **OJT pace:** OJT monitoring shows each student's estimated finish at their recent pace and flags "At this pace, finishes after the term", so a slow student is noticed while there is time to catch up.
 - **Office location and hours:** Clearance setup takes each office's location and office hours (both optional), shown to students on My clearance.
 - **Quick notes in the clearance:** above every box where clearance staff write (hold messages, deficiencies, returned proof, settled remarks, and the reasons to decline, waive, reverse, revoke or allow enrolling), buttons fill in a ready-made note with one click, with the office's name already in it. Click more than one to combine them, or change the text before sending. Each office starts with notes that fit it, such as "Unpaid balance" for the Cashier and "Form 138 missing" for Admission.
@@ -77,6 +80,7 @@ The student Android app has its own number, because it is released separately (`
 - Red status chips (On hold, Inactive, warning flags) and the busiest hours on the dashboard's weekly class density chart are now dark enough to read easily.
 - Every search box and the Student ID boxes on Assign student number have names that screen readers announce, not only placeholder text.
 - On Clearance status, a signatory office now sees the full notes and amounts only for the offices it signs for; the Academic Head, School Admin and Super Admin still see every office's notes.
+- Owlie turns a link into a link only when it leads to a page you can open; anything else shows as plain words.
 
 - The dashboard's Enlistment by section list no longer mixes up two sections that share a code in the same term.
 - The School Admin no longer sees an OJT card on the dashboard or OJT counts, and the server refuses them the OJT pages and File backups as the sidebar already did. OJT is for the Academic Head, the OJT Coordinators and the Super Admin.

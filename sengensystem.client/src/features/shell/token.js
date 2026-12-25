@@ -1,4 +1,5 @@
 import { readItem, writeItem, removeItem } from './storage';
+import { clearOwlieChats } from '../owlie/privacy';
 /* Where the bearer token lives.
 
    Split out of `auth/api.js` to break a genuine import cycle: `apiClient` needs the token to build
@@ -24,6 +25,9 @@ export function setToken(token) {
     writeItem(TOKEN_KEY, token);
 }
 
+// Every way of signing out ends here (the button, the idle timeout, an expired session), so this is
+// also where Owlie's chats are cleared: the next person on a shared computer must not read them.
 export function clearToken() {
     removeItem(TOKEN_KEY);
+    clearOwlieChats();
 }

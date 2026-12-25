@@ -34,6 +34,15 @@ namespace SENGENSystem.Server.Features.Owlie
 
     public sealed record OwlieAnswer(string Text, bool Declined = false);
 
+    /// <summary>
+    /// A piece of an answer as it is written (<paramref name="Text"/>), or the finished answer
+    /// (<paramref name="Final"/>), which is always last and replaces the pieces.
+    /// </summary>
+    public sealed record OwlieChunk(string? Text, OwlieAnswer? Final = null);
+
+    /// <summary>Whether the server can reach the AI service with its key, and what to tell the Super Admin.</summary>
+    public sealed record OwlieCheck(bool Ok, string Message);
+
     /// <summary>Owlie could not answer for a reason the person should be told, with the HTTP status to send.</summary>
     public sealed class OwlieUnavailableException(string message, int status) : Exception(message)
     {
@@ -43,9 +52,13 @@ namespace SENGENSystem.Server.Features.Owlie
     /// <summary>The AI behind Owlie. Tests swap in a fake, so no test ever calls the real service.</summary>
     public interface IOwlieModel
     {
-        /// <summary>Whether the server has a key for the AI service.</summary>
+        /// <summary>Whether the server has a key for the AI service, or a developer's Claude sign-in.</summary>
         bool HasKey { get; }
 
-        Task<OwlieAnswer> AskAsync(OwlieQuestion question, CancellationToken ct);
+        /// <summary>The answer as it is written, ending with the finished answer.</summary>
+        IAsyncEnumerable<OwlieChunk> StreamAsync(OwlieQuestion question, CancellationToken ct);
+
+        /// <summary>Asks the AI service about the model, which costs nothing, to prove the key works.</summary>
+        Task<OwlieCheck> CheckAsync(CancellationToken ct);
     }
 }

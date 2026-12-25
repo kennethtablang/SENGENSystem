@@ -8,7 +8,7 @@
 // "Version N" at the top of both pages). Change it whenever either document changes: every visitor
 // is then asked to agree again, because they agreed to the old text.
 
-export const POLICY_VERSION = '2026-11-23-v2';
+export const POLICY_VERSION = '2026-12-23-v3';
 
 export const TERMS_URL = import.meta.env.VITE_TERMS_URL || '/legal/terms.html';
 export const PRIVACY_URL = import.meta.env.VITE_PRIVACY_URL || '/legal/privacy.html';

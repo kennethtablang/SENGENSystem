@@ -282,6 +282,99 @@
   color: var(--text-1);
 }
 
+/* Read once before the first question: what is sent, to whom, and what is not (RA 10173). */
+.owlie-notice {
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--sti-gold);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.owlie-notice-title {
+  margin: 0 0 0.35rem;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.owlie-notice ul {
+  margin: 0 0 0.5rem;
+  padding-left: 1.1rem;
+}
+
+.owlie-notice li + li { margin-top: 0.3rem; }
+
+.owlie-notice-more { margin: 0 0 0.65rem; }
+
+.owlie-notice a { color: var(--sti-blue); }
+
+/* Under a question that had personal details taken out, so the person sees what was sent. */
+.owlie-msg.is-person .owlie-redacted {
+  margin-top: 0.3rem;
+  font-size: 0.72rem;
+  opacity: 0.85;
+}
+
+.owlie-note.is-warning { color: var(--down-ink); }
+
+/* The pages an answer points to, as buttons under it: where the person goes to do the work. */
+.owlie-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+}
+
+.owlie-action {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--sti-blue);
+  font: 500 0.85rem/1.3 var(--sans);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--dur-hover) var(--ease-out), background var(--dur-hover) var(--ease-out), transform var(--dur-hover) var(--ease-out);
+}
+
+.owlie-action > span { flex: 1; }
+
+button.owlie-action:hover {
+  border-color: var(--sti-blue);
+  background: var(--sti-blue-dim);
+}
+
+@media (hover: hover) {
+  button.owlie-action:hover .owlie-action-go {   transform: translateX(2px);   }
+}
+
+button.owlie-action:active { transform: scale(0.98); }
+
+.owlie-action-icon { flex: none; }
+
+.owlie-action-go {
+  flex: none;
+  transition: transform var(--dur-hover) var(--ease-out);
+}
+
+.owlie-action.is-here {
+  color: var(--text-2);
+  cursor: default;
+}
+
+.owlie-action.is-here small {
+  font-size: 0.72rem;
+  color: var(--text-3);
+}
+
 .owlie-msg.is-owlie a {
   color: var(--sti-blue);
   font-weight: 500;
@@ -377,6 +470,41 @@
   cursor: default;
 }
 
+/* While Owlie writes, the same spot stops the answer: outlined, so it doesn't read as "send". */
+.owlie-send.is-stop {
+  background: var(--surface);
+  color: var(--sti-blue);
+  box-shadow: inset 0 0 0 2px var(--sti-blue);
+}
+
+.owlie-send:focus-visible {
+  outline: 2px solid var(--sti-gold);
+  outline-offset: 2px;
+}
+
+/* The answer as it is written ends in a caret, so it's clear more is coming. */
+.owlie-msg.is-live > :last-child::after {
+  content: '';
+  display: inline-block;
+  width: 0.45em;
+  height: 1em;
+  margin-left: 0.15em;
+  vertical-align: -0.15em;
+  border-radius: 1px;
+  background: var(--sti-blue);
+  animation: owlie-caret 1s steps(2, start) infinite;
+}
+
+@keyframes owlie-caret {
+  to { visibility: hidden; }
+}
+
+.owlie-stopped {
+  margin-top: 0.35rem !important;
+  font-size: 0.72rem;
+  color: var(--text-3);
+}
+
 .owlie-note {
   margin: 0;
   padding: 0 0.9rem 0.65rem;
@@ -412,7 +540,9 @@
   .owlie-panel,
   .owlie-launch { transition: none; }
   .owlie-typing i,
-  .owlie-launch .owlie-mark-eyes { animation: none; }
+  .owlie-launch .owlie-mark-eyes,
+  .owlie-msg.is-live > :last-child::after { animation: none; }
+  .owlie-action, .owlie-action-go { transition: none; }
 }
 
 @media print {

@@ -4,7 +4,7 @@ import { Icon } from '../shell/AppLayout';
 import { searchableItems } from '../shell/nav';
 import { defaultPrefs, getPrefs, savePrefs, exportPrefs } from './prefs';
 import { notifyError, notifyNotice, notifySuccess } from '../shell/notify';
-import { owlieSettings, saveOwlieSettings, OWLIE_CHANGED } from '../owlie/api';
+import { owlieSettings, saveOwlieSettings, checkOwlie, OWLIE_CHANGED } from '../owlie/api';
 import { confirmAction } from '../shell/confirm';
 import { askForDesktopAlerts, desktopAlertPermission, playChime } from '../notifications/alerts';
 import './settings.css';
@@ -74,6 +74,8 @@ function OwlieSwitch() {
     const [state, setState] = useState(null);
     const [saving, setSaving] = useState(false);
     const [loadError, setLoadError] = useState('');
+    const [checking, setChecking] = useState(false);
+    const [check, setCheck] = useState(null); // { ok, message } from the last check
 
     useEffect(() => {
         let active = true;
@@ -88,8 +90,10 @@ function OwlieSwitch() {
         if (turnOn) {
             const ok = await confirmAction({
                 title: 'Turn on Owlie AI?',
-                message: 'Everyone signed in will see the Owlie button. What they type to Owlie is sent to Anthropic’s Claude AI service to be answered, '
-                    + 'along with their role, first name and the page they are on. Owlie never sees student records.',
+                message: 'Everyone signed in will see the Owlie button. What they type to Owlie is sent to Anthropic’s Claude AI service, outside the Philippines, '
+                    + 'to be answered, along with their role and the page they are on; never their name or student records. Emails, phone numbers, ID numbers '
+                    + 'and passwords are taken out first, and each person reads a privacy notice before their first question. '
+                    + 'Check with the school’s Data Protection Officer before turning it on.',
                 confirmLabel: 'Turn on Owlie'
             });
             if (!ok) return;
@@ -104,6 +108,17 @@ function OwlieSwitch() {
             notifyError(err.message);
         } finally {
             setSaving(false);
+        }
+    };
+
+    const runCheck = async () => {
+        setChecking(true);
+        try {
+            setCheck(await checkOwlie());
+        } catch (err) {
+            setCheck({ ok: false, message: err.message });
+        } finally {
+            setChecking(false);
         }
     };
 
@@ -126,16 +141,27 @@ function OwlieSwitch() {
                         <Toggle label="Show Owlie AI" checked={state.enabled} onChange={saving ? () => {} : flip} />
                     </SettingRow>
                     <SettingRow
-                        title="AI service key"
-                        desc={state.hasKey
-                            ? `Found on the server. Owlie answers with ${state.model}.`
-                            : 'None found on the server. Add Owlie:ApiKey to the server settings, or set ANTHROPIC_API_KEY, before turning Owlie on; until then Owlie tells people it isn’t set up.'}
+                        title="Connection to the AI service"
+                        desc={check
+                            ? check.message
+                            : state.hasKey
+                                ? `A key is on the server. Owlie answers with ${state.model}. Check that it works before turning Owlie on; checking costs nothing.`
+                                : 'No key found on the server. Add Owlie:ApiKey to the server settings, or set ANTHROPIC_API_KEY; until then Owlie tells people it isn’t set up.'}
                     >
-                        <span className={`chip ${state.hasKey ? 'chip-blue' : 'chip-yellow'}`}>{state.hasKey ? 'Ready' : 'Not set'}</span>
+                        <div className="owlie-check">
+                            {check && (
+                                <span className={`chip ${check.ok ? 'chip-blue' : 'chip-yellow'}`}>{check.ok ? 'Working' : 'Not working'}</span>
+                            )}
+                            <button type="button" className="btn btn-ghost btn-sm" onClick={runCheck} disabled={checking}>
+                                {checking ? 'Checking…' : check ? 'Check again' : 'Check connection'}
+                            </button>
+                        </div>
                     </SettingRow>
                     <p className="settings-card-sub">
-                        Owlie answers from SEN-GEN’s help guide and knows only the person’s role, first name, the page they are on
-                        and the pages they can open. Conversations are not saved on the server. Each person can ask up
+                        Owlie answers from SEN-GEN’s help guide and knows only the person’s role, the page they are on and the pages
+                        they can open, plus how things stand for everyone today: the term, whether enlistment is open, the clearance
+                        period and the unit limit. It never gets names or student records; emails, phone numbers, ID numbers and
+                        passwords are taken out of questions, and chats are erased at sign-out. Conversations are not saved on the server. Each person can ask up
                         to {state.questionsPerWindow} questions every {state.windowMinutes} minutes.
                     </p>
                 </>
