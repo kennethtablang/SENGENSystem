@@ -48,6 +48,9 @@ export async function askForDesktopAlerts() {
     }
 }
 
+/* Whether a notice arriving in a background tab would show the device's own alert. */
+export const canAlertInBackground = () => showsDesktopAlerts() && desktopAlertPermission() === 'granted';
+
 /* Called by the bell for a notice that arrived since it last looked. `open` takes the person to it. */
 export function announceNewNotice(notice, open) {
     if (playsNoticeSound()) playChime();
@@ -56,7 +59,7 @@ export function announceNewNotice(notice, open) {
         if (showsNoticePopups()) notifyNotice(notice, open);
         return;
     }
-    if (!showsDesktopAlerts() || desktopAlertPermission() !== 'granted') return;
+    if (!canAlertInBackground()) return;
     try {
         const alert = new window.Notification(notice.title || 'New notice', {
             body: notice.body || '',

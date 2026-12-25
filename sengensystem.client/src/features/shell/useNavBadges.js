@@ -4,6 +4,7 @@ import { subscribeToReports } from '../reports/live';
 import { NOTIFICATIONS_CHANGED } from '../notifications/meta';
 import { bellRefreshMs } from '../settings/prefs';
 import { setAccess } from './nav';
+import { pollWhileShown } from './pollWhileShown';
 
 // Role-scoped outstanding-work counts the sidebar renders next to a function. Shares the bell's
 // 60s cadence and refreshes the moment a relevant SignalR area pushes (notifications / enlistment /
@@ -45,14 +46,14 @@ export function useNavBadges() {
         };
 
         const initial = setTimeout(load, 0);
-        const timer = setInterval(load, bellRefreshMs());
+        const stopPolling = pollWhileShown(load, bellRefreshMs());
         window.addEventListener(NOTIFICATIONS_CHANGED, load);
         const unsubscribe = subscribeToReports(load, null, { areas: LIVE_AREAS });
 
         return () => {
             active = false;
             clearTimeout(initial);
-            clearInterval(timer);
+            stopPolling();
             window.removeEventListener(NOTIFICATIONS_CHANGED, load);
             unsubscribe();
         };

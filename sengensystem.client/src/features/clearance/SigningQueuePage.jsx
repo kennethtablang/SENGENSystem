@@ -6,6 +6,7 @@ import {
 } from './api';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
+import { pollWhileShown } from '../shell/pollWhileShown';
 import { useRowGlide } from '../shell/useRowGlide';
 import { StatusChip, Modal, Drawer } from '../ojt/shared';
 import { fmtDate, fmtWhen, fmtHours, openFile } from '../ojt/format';
@@ -112,8 +113,8 @@ function Queue({ office, onChanged }) {
         };
         load();
         // The queue moves while the office works; refresh it quietly every 20 seconds.
-        const timer = setInterval(load, 20_000);
-        return () => { active = false; clearInterval(timer); };
+        const stopPolling = pollWhileShown(load, 20_000);
+        return () => { active = false; stopPolling(); };
     }, [office.id, reload]);
 
     const changed = useCallback(() => { setReload(v => v + 1); setSelected([]); onChanged(); }, [onChanged]);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getAttendance } from './api';
 import { notifyError } from '../shell/notify';
+import { pollWhileShown } from '../shell/pollWhileShown';
 import { StatusChip } from './shared';
 import { fmtSpan, fmtHours, todayPHT } from './format';
 
@@ -39,8 +40,8 @@ export default function AttendanceView({ onOpenDay, onOpenStudent, version }) {
             }
         };
         run(false);
-        const timer = date === todayPHT() ? setInterval(() => run(true), 60_000) : null;
-        return () => { active = false; if (timer) clearInterval(timer); };
+        const stopPolling = date === todayPHT() ? pollWhileShown(() => run(true), 60_000) : null;
+        return () => { active = false; stopPolling?.(); };
     }, [load, date, version]);
 
     const rows = data?.rows ?? [];

@@ -4,8 +4,9 @@ import { Icon } from '../shell/AppLayout';
 import { listNotifications, markAllRead, markRead } from './api';
 import { iconFor, relativeTime, NOTIFICATIONS_CHANGED, announceNotificationsChanged } from './meta';
 import { subscribeToReports } from '../reports/live';
-import { bellRefreshMs, showsBadges, marksReadOnOpen } from '../settings/prefs';
-import { announceNewNotice } from './alerts';
+import { bellRefreshMs, showsBadges, marksReadOnOpen, playsNoticeSound } from '../settings/prefs';
+import { announceNewNotice, canAlertInBackground } from './alerts';
+import { pollWhileShown } from '../shell/pollWhileShown';
 import './notifications.css';
 
 /* Top-bar bell: unread badge + a dropdown of the latest notices. */
@@ -39,12 +40,14 @@ function NotificationsBell() {
     // dispatched; polling stays as the fallback when the socket is down.
     useEffect(() => {
         const initial = setTimeout(load, 0);
-        const timer = setInterval(load, bellRefreshMs());
+        // In a background tab the bell keeps looking only for someone who asked to hear or see new
+        // notices there (the chime, or the device's own alert); for anyone else it waits until shown.
+        const stopPolling = pollWhileShown(load, bellRefreshMs(), { keepWhenHidden: () => playsNoticeSound() || canAlertInBackground() });
         window.addEventListener(NOTIFICATIONS_CHANGED, load);
         const unsubscribe = subscribeToReports(load, null, { areas: ['notifications'], gapMs: 2000 });
         return () => {
             clearTimeout(initial);
-            clearInterval(timer);
+            stopPolling();
             window.removeEventListener(NOTIFICATIONS_CHANGED, load);
             unsubscribe();
         };

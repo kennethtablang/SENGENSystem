@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getMyClearance, requestClearance, requestSigning, uploadProof, downloadCertificate } from './api';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
+import { pollWhileShown } from '../shell/pollWhileShown';
 import { StatusChip, Modal } from '../ojt/shared';
 import { fmtDate, fmtWhen } from '../ojt/format';
 import '../registration/registration.css';
@@ -37,8 +38,7 @@ export default function MyClearancePage() {
     const inQueue = (data?.clearance?.items ?? []).some(i => i.status === 'Waiting' || i.status === 'BeingChecked');
     useEffect(() => {
         if (!inQueue) return undefined;
-        const timer = setInterval(refresh, 20_000);
-        return () => clearInterval(timer);
+        return pollWhileShown(refresh, 20_000);
     }, [inQueue, refresh]);
 
     async function run(fn) {
