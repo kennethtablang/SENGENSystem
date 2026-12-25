@@ -21,7 +21,7 @@ const steps = [
     {
         icon: 'check',
         title: 'Get pre-authorized',
-        text: 'Once your registration is confirmed and your documents are complete, you are cleared for online slot selection, by staff or automatically if the school has turned that on.'
+        text: 'Once the Registrar confirms your registration, you are cleared for online slot selection, by staff or automatically if the school has turned that on. Papers still missing from your checklist do not hold this up, but hand them in as soon as you can.'
     },
     {
         icon: 'listcheck',
@@ -116,7 +116,7 @@ const faqs = [
     },
     {
         q: 'I’m a new student — do I need an account to register?',
-        a: 'No. The digital Student Information Sheet is open to everyone; submitting it issues your student number and starts your document checklist. If you later create an account, you can link it to your registration using your student number and date of birth to follow your progress here.'
+        a: 'No. The digital Student Information Sheet is open to everyone. Submitting it issues your student number, starts your document checklist and makes your SEN-GEN sign-in: the login and a temporary password are emailed to you, and you choose your own password the first time you sign in.'
     },
     {
         q: 'I studied here before — how do I enroll for the new term?',
@@ -132,7 +132,7 @@ const faqs = [
     },
     {
         q: 'Why can’t I request a slot in a section?',
-        a: 'Common reasons: you’re not yet pre-authorized (registration or documents incomplete), your credit evaluation is not finished (transferees and students who moved to another course), an earlier clearance is unfinished, the section is full, it overlaps a slot you already hold, or it is not one of your subjects. The enlistment page tells you which one applies.'
+        a: 'Common reasons: you’re not yet pre-authorized (your registration is not confirmed yet), your credit evaluation is not finished (transferees and students who moved to another course), an earlier clearance is unfinished, the section is full, it overlaps a slot you already hold, or it is not one of your subjects. The enlistment page tells you which one applies.'
     },
     {
         q: 'I want to move to another course. What happens?',

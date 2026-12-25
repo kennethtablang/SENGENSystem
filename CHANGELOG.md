@@ -80,6 +80,8 @@ The student Android app has its own number, because it is released separately (`
 - Red status chips (On hold, Inactive, warning flags) and the busiest hours on the dashboard's weekly class density chart are now dark enough to read easily.
 - Every search box and the Student ID boxes on Assign student number have names that screen readers announce, not only placeholder text.
 - Pages that load their data first show their title right away instead of a bare "Loading…".
+- Help & about now says that registering makes your SEN-GEN sign-in and emails it to you, instead of asking you to create an account and link it later.
+- Help & about no longer says your papers must be complete before you can enlist: once your registration is confirmed you can be cleared for enlistment, and missing papers are handed in later.
 - On Clearance status, a signatory office now sees the full notes and amounts only for the offices it signs for; the Academic Head, School Admin and Super Admin still see every office's notes.
 - Owlie turns a link into a link only when it leads to a page you can open; anything else shows as plain words.
 
