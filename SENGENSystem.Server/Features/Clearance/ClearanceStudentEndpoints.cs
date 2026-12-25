@@ -38,7 +38,7 @@ namespace SENGENSystem.Server.Features.Clearance
                 .OrderByDescending(r => r.CreatedAtUtc)
                 .FirstOrDefaultAsync(r => r.UserId == userId, ct);
             if (registration is null) return (null, null, Results.NotFound(new { message = "Your account is not linked to a student record." }));
-            var semester = await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.IsActive, ct);
+            var semester = await db.ActiveSemesterAsync(ct);
             if (semester is null) return (null, null, Results.NotFound(new { message = "There is no active term." }));
             return (registration, semester, null);
         }
@@ -78,8 +78,8 @@ namespace SENGENSystem.Server.Features.Clearance
         /// <summary>Earlier terms' periods whose clearance this student must still request, after the period closed.</summary>
         private static async Task<List<Guid>> LateAsync(AppDbContext db, Guid registrationId, CancellationToken ct)
         {
-            var term = await db.Semesters.AsNoTracking().FirstAsync(s => s.IsActive, ct);
-            return (await ClearanceHolds.FindAsync(db, term, [registrationId], ct))
+            var term = await db.ActiveSemesterAsync(ct) ?? throw new InvalidOperationException("There is no active term.");
+            return (await ClearanceHolds.ForStudentAsync(db, term, registrationId, ct))
                 .Where(u => u.Status is null or ClearanceStatus.Declined).Select(u => u.PeriodId).ToList();
         }
 
@@ -123,7 +123,7 @@ namespace SENGENSystem.Server.Features.Clearance
                 var holds = clearance.Items.Select(i => i.Requests.Where(r => r.Status == SigningRequestStatus.OnHold)
                     .OrderByDescending(r => r.ClosedAtUtc).FirstOrDefault()).Where(r => r is not null).ToList();
                 var emailIds = holds.Where(h => h!.HoldEmailId is not null).Select(h => h!.HoldEmailId!.Value).ToList();
-                var emailStatus = await db.OutboxEmails.AsNoTracking().Where(e => emailIds.Contains(e.Id))
+                var emailStatus = emailIds.Count == 0 ? [] : await db.OutboxEmails.AsNoTracking().Where(e => emailIds.Contains(e.Id))
                     .ToDictionaryAsync(e => e.Id, e => e.Status, ct);
 
                 items = clearance.Items.OrderBy(i => i.SignOrder).Select(i =>

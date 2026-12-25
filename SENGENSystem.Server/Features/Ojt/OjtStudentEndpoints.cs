@@ -105,7 +105,7 @@ namespace SENGENSystem.Server.Features.Ojt
                 return (null, Results.NotFound(new { message = "Your account is not linked to a student record." }));
             }
 
-            var semester = await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.IsActive, ct);
+            var semester = await db.ActiveSemesterAsync(ct);
             if (semester is null)
             {
                 return (null, Results.NotFound(new { message = "There is no active term." }));

@@ -123,14 +123,58 @@ namespace SENGENSystem.Server.Common.Persistence
         public DbSet<ClearanceCertificate> ClearanceCertificates => Set<ClearanceCertificate>();
         public DbSet<ClearanceNoteTemplate> ClearanceNoteTemplates => Set<ClearanceNoteTemplate>();
 
+        /* The active semester, read once per context. A context lives for one request, and the
+           pages students open at enlistment asked "which term is it?" two or three times each, once
+           in every helper they call; on enrollment day that is a round trip per question per
+           student. Forgotten on every save, so a request that changes the active term (Semesters
+           set-active) reads the new one afterwards. Untracked: callers read it, never change it. */
+        private Domain.Semester? activeSemester;
+        private bool activeSemesterRead;
+
+        /// <summary>The active semester, or null if none is set; asked of the database once per context, until the next save.</summary>
+        internal async Task<Domain.Semester?> ActiveSemesterAsync(CancellationToken cancellationToken = default)
+        {
+            if (!activeSemesterRead)
+            {
+                activeSemester = await Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.IsActive, cancellationToken);
+                activeSemesterRead = true;
+            }
+            return activeSemester;
+        }
+
+        /* Other answers a request asks for more than once, kept by key the same way and forgotten on
+           the same saves. A bulk ExecuteUpdate or ExecuteDelete does not go through a save, so a
+           request that does one and then asks again must call Forget(). Callers must not change
+           what they are given back. */
+        private Dictionary<object, object>? remembered;
+
+        /// <summary>The value <paramref name="read"/> gives for <paramref name="key"/>, read once per context until the next save.</summary>
+        internal async Task<T> RememberAsync<T>(object key, Func<Task<T>> read) where T : class
+        {
+            remembered ??= [];
+            if (remembered.TryGetValue(key, out var known)) return (T)known;
+            var value = await read();
+            remembered[key] = value;
+            return value;
+        }
+
+        /// <summary>Forgets everything kept by <see cref="ActiveSemesterAsync"/> and <see cref="RememberAsync"/>.</summary>
+        internal void Forget()
+        {
+            activeSemesterRead = false;
+            remembered?.Clear();
+        }
+
         public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
+            Forget();
             AuditChanges.Fill(ChangeTracker);
             return base.SaveChanges(acceptAllChangesOnSuccess);
         }
 
         public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
         {
+            Forget();
             AuditChanges.Fill(ChangeTracker);
             return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         }

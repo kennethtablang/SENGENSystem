@@ -157,8 +157,7 @@ namespace SENGENSystem.Server.Features.Enlistment.RequestSlot
                     statusCode: StatusCodes.Status403Forbidden));
             }
 
-            var semester = await db.Semesters.AsNoTracking()
-                .FirstOrDefaultAsync(s => s.IsActive, cancellationToken);
+            var semester = await db.ActiveSemesterAsync(cancellationToken);
             if (semester is null)
             {
                 return (null, null, null, Results.BadRequest(new { message = "No active semester has been set up yet." }));

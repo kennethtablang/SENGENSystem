@@ -75,8 +75,7 @@ namespace SENGENSystem.Server.Features.Enlistment.Browse
             Common.Auditing.AuditLog audit,
             CancellationToken cancellationToken)
         {
-            var semester = await db.Semesters.AsNoTracking()
-                .FirstOrDefaultAsync(s => s.IsActive, cancellationToken);
+            var semester = await db.ActiveSemesterAsync(cancellationToken);
             if (semester is null)
             {
                 return Results.BadRequest(new { message = "No active semester has been set up yet." });

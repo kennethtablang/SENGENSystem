@@ -21,7 +21,7 @@ namespace SENGENSystem.Server.Features.Enlistment.Recommended
 
         private static async Task<IResult> HandleAsync(string? block, ClaimsPrincipal principal, AppDbContext db, CancellationToken ct)
         {
-            var semester = await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.IsActive, ct);
+            var semester = await db.ActiveSemesterAsync(ct);
             if (semester is null) return Results.BadRequest(new { message = "No active semester has been set up yet." });
 
             var student = (await EnlistmentEligibility.ResolveAsync(principal, db, ct)).Registration;

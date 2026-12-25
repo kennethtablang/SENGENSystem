@@ -64,7 +64,7 @@ namespace SENGENSystem.Server.Features.Enlistment.Recommended
             }
 
             var settings = await db.GetSettingsAsync(ct);
-            var history = await AcademicHistory.LoadAsync(db, student.Id, ct);
+            var history = plan.History ?? await AcademicHistory.LoadAsync(db, student.Id, ct);
             var seats = await db.SlotRequests.AsNoTracking()
                 .Where(r => r.StudentRegistrationId == student.Id
                     && (r.Status == SlotRequestStatus.Approved || (r.Status == SlotRequestStatus.Requested && r.Section!.SemesterId == semester.Id)))

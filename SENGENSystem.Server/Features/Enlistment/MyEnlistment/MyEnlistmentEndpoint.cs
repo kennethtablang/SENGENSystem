@@ -81,9 +81,7 @@ namespace SENGENSystem.Server.Features.Enlistment.MyEnlistment
             var rows = requests.Select(MyRequestDto.From).ToList();
 
             // F-14: "am I enrolled?" — answered against the student's own plan for the term.
-            var activeSemester = activeSemesterId is { } semId
-                ? await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.Id == semId, cancellationToken)
-                : null;
+            var activeSemester = activeSemesterId is null ? null : await db.ActiveSemesterAsync(cancellationToken);
             var completion = activeSemester is null
                 ? null
                 : await EnrollmentCompletion.EvaluateAsync(db, eligibility.Registration, activeSemester, cancellationToken);

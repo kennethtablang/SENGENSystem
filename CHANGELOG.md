@@ -92,6 +92,8 @@ The student Android app has its own number, because it is released separately (`
 ### For maintainers
 
 - Owlie AI calls Anthropic's Claude API from the server with the official `Anthropic` NuGet package (model `claude-opus-5-6`, set in `Owlie:Model`). Put the key in `Owlie:ApiKey` in `deploy/appsettings.Production.json`, or in `ANTHROPIC_API_KEY`; it never reaches the browser. The help guide Owlie answers from is `SENGENSystem.Server/Features/Owlie/OwlieGuide.md`: update it when a page or rule changes.
+- The enlistment pages a student opens ask the database fewer questions: with two earlier terms on file, My enlistment 17 → 14, the sections list 17 → 15, recommended subjects 20 → 16, and they no longer grow by one query for every term the school has run. The active term is read once per request (`AppDbContext.ActiveSemesterAsync`, forgotten on every save), the recommender reuses the grades the plan already loaded, and the unfinished-clearance check asks about every earlier term in one query. `QueryBudgetTests` fails if these pages get more queries again, so raise a budget on purpose when a feature needs it.
+- My clearance, which refreshes every 20 seconds, and the student dashboard ask the database fewer questions: My clearance 20 → 12 before the request and 19 → 14 while waiting in an office's queue, the dashboard 17 → 15. The unfinished-clearance check for one student ran up to four times a request and now runs once (`ClearanceHolds.ForStudentAsync`, kept with `AppDbContext.RememberAsync`, which forgets on every save; call `Forget()` after an `ExecuteUpdate` if the same request asks again). Covered by `QueryBudgetTests` too.
 
 ## 2.0.0 - 2026-12-20
 

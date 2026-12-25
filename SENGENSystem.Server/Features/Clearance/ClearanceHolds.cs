@@ -61,16 +61,35 @@ namespace SENGENSystem.Server.Features.Clearance
             var found = begun.Select(c => new Unfinished(c.StudentRegistrationId, c.PeriodId, byId[c.PeriodId].Term, byId[c.PeriodId].Start,
                 TypeOf(byId[c.PeriodId].ClearanceTypeId, byId[c.PeriodId].Type), c.Status, c.Signed, c.Items, c.Next)).ToList();
 
-            foreach (var period in periods.Where(p => p.ClearanceTypeId == ClearanceType.DefaultId && p.IsActive && p.OpenDate <= ClearanceCommon.Today))
+            // Enrolled in a term with a semester clearance and never requested it. One query for every
+            // such term together: asked a term at a time, each enlistment page cost one more query for
+            // every term the school had run, and the pages are opened by every student at once.
+            var due = periods.Where(p => p.ClearanceTypeId == ClearanceType.DefaultId && p.IsActive && p.OpenDate <= ClearanceCommon.Today).ToList();
+            if (due.Count > 0)
             {
-                var enrolled = db.SlotRequests.AsNoTracking().Where(r => r.Status == SlotRequestStatus.Approved && r.Section!.SemesterId == period.SemesterId
-                    && !db.Clearances.Any(c => c.PeriodId == period.Id && c.StudentRegistrationId == r.StudentRegistrationId));
-                if (only is not null) enrolled = enrolled.Where(r => only.Contains(r.StudentRegistrationId));
-                found.AddRange((await enrolled.Select(r => r.StudentRegistrationId).Distinct().ToListAsync(ct))
-                    .Select(id => new Unfinished(id, period.Id, period.Term, period.Start, DefaultTypeName, null, 0, 0, null)));
+                var dueIds = due.Select(p => p.Id).ToList();
+                var enrolled = from p in db.ClearancePeriods.AsNoTracking().Where(p => dueIds.Contains(p.Id))
+                               from r in db.SlotRequests.AsNoTracking()
+                               where r.Status == SlotRequestStatus.Approved && r.Section!.SemesterId == p.SemesterId
+                                   && !db.Clearances.Any(c => c.PeriodId == p.Id && c.StudentRegistrationId == r.StudentRegistrationId)
+                               select new { PeriodId = p.Id, r.StudentRegistrationId };
+                if (only is not null) enrolled = enrolled.Where(x => only.Contains(x.StudentRegistrationId));
+                var never = await enrolled.Distinct().ToListAsync(ct);
+                foreach (var period in due)
+                    found.AddRange(never.Where(x => x.PeriodId == period.Id)
+                        .Select(x => new Unfinished(x.StudentRegistrationId, period.Id, period.Term, period.Start, DefaultTypeName, null, 0, 0, null)));
             }
             return found.OrderBy(u => u.TermStart).ThenBy(u => u.Type).ToList();
         }
+
+        /// <summary>
+        /// <see cref="FindAsync"/> for one student, asked of the database once per request: My clearance
+        /// and the student dashboard each needed it two to four times (the late clearances, which one to
+        /// show, and the enrollment block), and My clearance refreshes every 20 seconds.
+        /// </summary>
+        public static async Task<IReadOnlyList<Unfinished>> ForStudentAsync(AppDbContext db, Semester target, Guid registrationId, CancellationToken ct) =>
+            await db.RememberAsync<List<Unfinished>>((nameof(ClearanceHolds), target.Id, registrationId),
+                () => FindAsync(db, target, [registrationId], ct));
 
         /// <summary>Who of these students is blocked from the term, with the reason in words for staff.</summary>
         public static async Task<Dictionary<Guid, string>> BlockedAsync(AppDbContext db, Semester target, IReadOnlyCollection<Guid> registrationIds, CancellationToken ct)
@@ -86,7 +105,7 @@ namespace SENGENSystem.Server.Features.Clearance
         /// <summary>The same for one student, worded to them; null when nothing stands in the way.</summary>
         public static async Task<string?> BlockerForStudentAsync(AppDbContext db, Semester target, Guid registrationId, CancellationToken ct)
         {
-            var found = await FindAsync(db, target, [registrationId], ct);
+            var found = await ForStudentAsync(db, target, registrationId, ct);
             if (found.Count == 0) return null;
             if (await db.ClearanceOverrides.AnyAsync(o => o.SemesterId == target.Id && o.StudentRegistrationId == registrationId, ct)) return null;
             return $"You cannot move to {target.Name} yet: your clearance is not finished for {Describe(found)}. "

@@ -46,7 +46,7 @@ namespace SENGENSystem.Server.Features.Scheduling.MySchedule
 
             var semester = semesterId is { } id
                 ? await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct)
-                : await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.IsActive, ct)
+                : await db.ActiveSemesterAsync(ct)
                     ?? await db.Semesters.AsNoTracking().OrderByDescending(s => s.StartDate).FirstOrDefaultAsync(ct);
 
             var role = user.Role.ToString();

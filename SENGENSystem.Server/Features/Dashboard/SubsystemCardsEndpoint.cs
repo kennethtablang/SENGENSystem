@@ -39,7 +39,7 @@ namespace SENGENSystem.Server.Features.Dashboard
         {
             // Asked of the account, not the token: a School Admin's token carries every role.
             var role = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => (UserRole?)u.Role).FirstOrDefaultAsync(ct);
-            var semester = await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.IsActive, ct);
+            var semester = await db.ActiveSemesterAsync(ct);
             var cards = new List<SubsystemCardDto>();
             if (role is null || semester is null) return cards;
 

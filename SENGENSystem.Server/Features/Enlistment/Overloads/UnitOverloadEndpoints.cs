@@ -41,7 +41,7 @@ namespace SENGENSystem.Server.Features.Enlistment.Overloads
         }
 
         private static Task<Semester?> ActiveSemesterAsync(AppDbContext db, CancellationToken ct) =>
-            db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.IsActive, ct);
+            db.ActiveSemesterAsync(ct);
 
         private static string Name(StudentRegistration r) => $"{r.LastName}, {r.FirstName}";
         private static string Number(StudentRegistration r) => r.OfficialStudentNumber ?? r.StudentNumber;

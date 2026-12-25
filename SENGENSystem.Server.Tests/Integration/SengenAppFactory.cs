@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SENGENSystem.Server.Common.Persistence;
@@ -41,7 +42,17 @@ namespace SENGENSystem.Server.Tests.Integration
             // seeded account would carry the must-change-password flag and the server would
             // (rightly) refuse it everything but the password change.
             builder.UseSetting("Seed:SuperAdminPassword", SuperAdminPassword);
+            // Counts each tagged request's database queries (QueryBudgetTests); untagged requests pass untouched.
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddHttpContextAccessor();
+                services.AddSingleton<QueryCounter>();
+                services.ConfigureDbContext<AppDbContext>((sp, options) => options.AddInterceptors(sp.GetRequiredService<QueryCounter>()));
+            });
         }
+
+        /// <summary>The database queries of tagged requests (<see cref="QueryCounter"/>).</summary>
+        public QueryCounter Queries => Services.GetRequiredService<QueryCounter>();
 
         public Task InitializeAsync()
         {

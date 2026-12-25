@@ -53,6 +53,9 @@ namespace SENGENSystem.Server.Features.Enlistment
 
         public string ProgramCode => Curriculum?.ProgramCode ?? string.Empty;
 
+        /// <summary>The grades and credits the plan was built from, so a caller in the same request need not load them again.</summary>
+        public AcademicHistory? History { get; init; }
+
         public string TermLabel => Term == SemesterTerm.SecondSemester ? "Second Semester" : "First Semester";
 
         /// <summary>The empty plan: no student record, so nothing can be resolved.</summary>
@@ -140,7 +143,7 @@ namespace SENGENSystem.Server.Features.Enlistment
                     history.OwedSubjectIds.Contains(s.Id)))
                 .ToList();
 
-            return new EnlistmentPlan(curriculum, yearLevel, semester.Term, subjects);
+            return new EnlistmentPlan(curriculum, yearLevel, semester.Term, subjects) { History = history };
         }
 
         /// <summary>
