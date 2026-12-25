@@ -7,7 +7,7 @@ hand from the steps alone.
 **B** = clicked through in a real browser (Chrome, driven by a script with real mouse and keyboard input) on a copy of
 the development database, signed in as that role.
 
-_Last run: December 19, 2026. 80 cases, all passed. 440 automated tests pass. A person has not yet repeated them by hand._
+_Last run: December 24, 2026. 86 cases, all passed. 541 automated tests pass. A person has not yet repeated them by hand._
 
 ## Shared
 
@@ -113,3 +113,9 @@ _Last run: December 19, 2026. 80 cases, all passed. 440 automated tests pass. A 
 | ADD-09 | On Role access, tick Audit trail for the Cashier and save. | The Cashier can open the audit trail and nothing else new. The change is in the audit trail. | A, B | Passed |
 | ADD-10 | As the Academic Head, open OJT hours & subjects → OJT Coordinators, add a faculty member and tick ITP. Sign in as them. | OJT monitoring appears and lists ITP students only. They can review days and agency details; the MOA, ready, terminate and complete buttons are absent and the server refuses them. | A, B | Passed |
 | ADD-11 | Clear the tick while the coordinator is signed in. | The server refuses them at once and the page leaves their sidebar. | A, B | Passed |
+| ADD-12 | As a student under way for a week or more, open My OJT. Then, as the Academic Head, open the same student on OJT monitoring. | Under the hours bar: the estimated finish and the pace it comes from. When it is after the term's end, the note is red and the list flags "At this pace, finishes after the term". | A, B | Passed |
+| ADD-13 | As the School Admin, edit the Cashier office on Clearance setup: location "Ground floor, window 2", hours "Mon–Fri, 8:00 AM–5:00 PM". Open My clearance as a student. | The Cashier's step shows Where and Hours. Clearing both fields removes them. | A, B | Passed |
+| ADD-14 | As the Cashier, open a student and choose Hold. Click "Unpaid balance", then "Come in person". | Both notes fill the message on separate lines, with "Cashier" written in. Nothing is typed. "Save as a quick note" keeps it for the office. | A, B | Passed |
+| ADD-15 | As the Cashier, choose Post a deficiency and click "Other fees unpaid". Post the same deficiency for a second student, then open the Quick notes tab. | Category, details and how to settle fill in together. The tab lists it under "Written for 2 students", with Save. | A, B | Passed |
+| ADD-16 | As the Academic Head, open a submitted duty day on OJT monitoring and click "Journal too short", then "Reflection missing". | Both remarks fill the box on separate lines. "Save as a quick note" keeps a typed remark, and it then shows first with a ×. | A, B | Passed |
+| ADD-17 | As an OJT Coordinator, open Return agency details. Delete a quick note the Academic Head saved, then one of your own. | Their own is deleted; the Academic Head's is refused with a message. | A, B | Passed |

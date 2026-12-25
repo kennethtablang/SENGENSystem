@@ -5,7 +5,7 @@ Tick a box when the item is done **and** checked in the running app.
 
 **Legend:** `[x]` done · `[~]` partly done (see note) · `[ ]` not started · `n/a` does not apply yet
 
-_Last reviewed: December 19, 2026, tenth pass (branch `version-2.0`). All 440 automated tests pass._
+_Last reviewed: December 19, 2026, thirteenth pass (branch `version-2.0`). All 541 automated tests pass._
 
 ---
 
@@ -53,6 +53,27 @@ _Last reviewed: December 19, 2026, tenth pass (branch `version-2.0`). All 440 au
 | Priority | ID | What is missing |
 | --- | --- | --- |
 | — | — | Every OJT, clearance, shared and integration requirement is built (checked against the specification again on Dec 19, 2026). What remains is in A, B, D and E. |
+
+### Done in the thirteenth pass (Dec 24, 2026)
+
+- [x] **OJT: quick notes**, built apart from the clearance's. Above every remark box of OJT monitoring (return or reopen a day, return agency details, return the agency's terms or MOA, cancel an MOA, decline an end request, terminate) buttons fill in a remark with one click.
+  - Ready-made remarks in `features/ojt/ojtNoteTexts.js`; saved ones (`OjtNoteTemplates`) are shared by the Academic Head and every OJT Coordinator, one title per box; a coordinator deletes only their own.
+  - Remarks returned to two or more students in 180 days (duty days, agency details) are offered without saving. They name no student, so coordinators see them for every program.
+
+### Done in the twelfth pass (Dec 24, 2026)
+
+- [x] **Clearance: quick notes** (user's request; extends CLR-30). Buttons above every staff text box fill in a note with one click, with the office's name and the deficiency filled in; several can be combined, and the text can still be changed.
+  - Ready-made notes for each office kind (Cashier, Admission, Registrar, Academic Head, School Admin, and any office), for holds, deficiencies (category, details and how to settle together), returned proof and settled remarks.
+  - Ready-made reasons for the boxes of no office: declining a request, waiving, reversing, revoking and allowing enrollment.
+  - "Save as a quick note" under the office boxes; saved notes now say which box they are for (older ones stay hold messages).
+  - The office is also offered what it wrote for two or more students in the last 180 days. Text written for one student only is never offered.
+
+### Done in the eleventh pass (Dec 23, 2026)
+
+Each subsystem improved on its own; neither depends on the other.
+
+- [x] **OJT: estimated finish.** From the hours of the last four weeks (approved days, and days not yet decided on the current agency) divided by the working days in them, the system estimates the finish date. Students see it on My OJT; the Academic Head and coordinators see it on the student and as the flag "At this pace, finishes after the term" (only when "Too few days left" does not already apply). No estimate in the first working week, before the start date, or after four idle weeks.
+- [x] **Clearance: where and when.** Each office has an optional location and office hours (Clearance setup → Edit). My clearance shows them on every step not yet signed (NFR-05).
 
 ### Done in the tenth pass (Dec 19, 2026)
 
@@ -145,7 +166,7 @@ _Last reviewed: December 19, 2026, tenth pass (branch `version-2.0`). All 440 au
 - [x] NFR-01 Black-box test case for every Must requirement. _Every Must requirement has one; 80 cases, all passed._
 - [x] NFR-02 Load test: 95% of pages within 3 s with 200 users. _95% within 0.53 s, slowest 2.91 s, no errors, on the development PC; not measured on the live host._
 - [x] NFR-03 Approve 200 clearance requests in one action within 10 s. _Automated test: 1.3 s on the development PC; not measured on the live host._
-- [ ] NFR-04 Latest two versions of Chrome, Edge, Firefox, Safari. _Only Chrome has been used so far._
+- [~] NFR-04 Latest two versions of Chrome, Edge, Firefox, Safari. _Chrome and Edge (Dec 24, 2026): every sidebar page of every role opens with no errors and passes the accessibility check, and six dialogs pass the keyboard check, in Edge as in Chrome. Firefox and Safari are not on the test PC and still need a person to try them, Safari on an iPhone or a Mac._
 - [ ] NFR-05 First-time student finds the holding office within 1 minute (9 of 10 trials).
 - [ ] NFR-07 99% availability during clearance periods.
 - [ ] NFR-08 Daily backups restore within 4 hours (drill each term).
