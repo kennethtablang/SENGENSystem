@@ -26,7 +26,7 @@
     <!-- The SEN-GEN site the app opens and gets its updates from. When the school's own address is
          ready, change it here and make a release while the old address still works: installed apps
          get the new address from that update. -->
-    <ServerUrl Condition="'$(ServerUrl)' == ''">https://kenneth3224-002-site1.ktempurl.com</ServerUrl>
+    <ServerUrl Condition="'$(ServerUrl)' == ''">https://stisengen.com</ServerUrl>
     <!-- Plain http is only for trying the app against a server on this computer. -->
     <AllowHttp>false</AllowHttp>
     <AllowHttp Condition="$(ServerUrl.StartsWith('http://'))">true</AllowHttp>

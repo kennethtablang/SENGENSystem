@@ -78,7 +78,7 @@ and only in `appsettings.Production.json`. The **Status** column shows what the 
 
 | # | What | Example / format | Your value | Where it is used | Status |
 |---|---|---|---|---|---|
-| D1 | **Public address** users will type | The temp address (H4) at first, later e.g. `https://sengen.<school-domain>` | Now: `https://kenneth3224-002-site1.ktempurl.com`. Later: `https://sengen.stialaminos.edu.ph` | `Email:ClientBaseUrl`, `AllowedHosts` | `ClientBaseUrl` set to the **temp address** (no trailing slash), so emailed links work before the domain exists. Switch it to the domain in §6 Step 4 |
+| D1 | **Public address** users will type | The temp address (H4) at first, later the school's own domain | `https://stisengen.com` (from 2026-12-25). `www.stisengen.com` needs a binding in the SmarterASP panel. The temp address `https://kenneth3224-002-site1.ktempurl.com` stays working for installed apps of version 1.0.0 | `Email:ClientBaseUrl`, `AllowedHosts`, the student app's built-in address | `ClientBaseUrl` set to `https://stisengen.com` (no trailing slash). Keep the temp address in `AllowedHosts` and working until students have an app release built for `stisengen.com` (made with `-Required`) |
 | D2 | Who manages the school's DNS | School IT office contact | Kenneth Tablang (account owner, H2) | §6 Step 4 | Set. Needs edit access to the DNS zone for `stialaminos.edu.ph` |
 | D3 | DNS record the panel asks for | `CNAME sengen → <site>.smarterasp.net` or an `A` record | [FILL IN] | §6 Step 4 | — |
 | D4 | SSL certificate | Free Let's Encrypt from the panel **[VERIFY]** | **Free** certificate from the SmarterASP panel | §6 Step 3 | The temp address already serves HTTPS (2026-11-23). Add the free certificate for `sengen.stialaminos.edu.ph` after its DNS record (D3) is in place. Free certificates renew automatically, but check the expiry date in the panel each term (`maintenanceplan.md`) |
@@ -172,7 +172,7 @@ and only in `appsettings.Production.json`. The **Status** column shows what the 
 | `Email:User`, `Email:FromAddress` | E1 | |
 | `Email:Password` | E2 | Gmail app password, not the account password |
 | `Email:ClientBaseUrl` | D1, `https://`, **no trailing slash** | Emailed links (reset password, survey) use it |
-| `AllowedHosts` | `kenneth3224-002-site1.ktempurl.com;sengen.stialaminos.edu.ph` | C4. Add any new address here before pointing it at the site |
+| `AllowedHosts` | `kenneth3224-002-site1.ktempurl.com;stisengen.com;www.stisengen.com` | C4. Add any new address here before pointing it at the site |
 
 Set in `appsettings.json` already and normally left alone: `Jwt:Issuer`, `Jwt:Audience`,
 `Jwt:ExpiryMinutes` (480), `Email:Host` (`smtp.gmail.com`), `Email:Port` (587), `Email:FromName`.
