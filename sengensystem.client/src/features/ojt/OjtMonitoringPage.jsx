@@ -7,7 +7,7 @@ import {
 } from './api';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
-import { StatusChip, Progress, Modal, Drawer, AuthImage } from './shared';
+import { StatusChip, Progress, Modal, Drawer, AuthImage, PaceNote } from './shared';
 import AttendanceView from './AttendanceView';
 import AgencyMoaModal from './AgencyMoaModal';
 import TimeHistory from './TimeHistory';
@@ -235,6 +235,7 @@ function StudentDrawer({ ojtId, onClose, onChanged }) {
                 <div className="sx-stat"><strong>{fmtHours(data.hours.remainingHours)}</strong><span>Remaining</span></div>
             </div>
             <Progress percent={data.hours.progressPercent} />
+            <PaceNote pace={data.pace} />
             {data.missingDocuments.length > 0 && <div className="sx-note">Missing: {data.missingDocuments.join(', ')}</div>}
 
             <div className="sx-actions">

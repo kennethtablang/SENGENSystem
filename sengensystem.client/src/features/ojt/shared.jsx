@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalFocus } from '../shell/useModalFocus';
 import { useGuardedClose } from '../shell/useUnsaved';
-import { statusLabel } from './format';
+import { statusLabel, todayPHT } from './format';
 
 /* Small pieces shared by the OJT and Clearance pages. */
 
@@ -92,4 +92,24 @@ export function AuthImage({ fileId, loadUrl, alt }) {
     }, [fileId, loadUrl]);
     if (gone) return <div className="sx-photo-gone">Photo kept in the school’s backup.</div>;
     return url ? <img src={url} alt={alt || ''} /> : <div style={{ height: '6.5rem' }} aria-hidden="true" />;
+}
+
+/* The estimated finish at the student's recent pace (server: OjtCommon.Pace). `mine` words it for the student. */
+export function PaceNote({ pace, mine }) {
+    if (!pace) return null;
+    const finish = fmtLongDate(pace.estimatedFinish);
+    const rate = `${pace.hoursPerWorkingDay.toLocaleString(undefined, { maximumFractionDigits: 1 })} h a working day over the last ${pace.windowWorkingDays} working days`;
+    if (pace.hoursToGo === 0) {
+        return <p className="sx-muted sx-pace">{mine ? 'Your logged hours reach the requirement. They count once approved.' : 'Logged hours reach the requirement. They count once approved.'}</p>;
+    }
+    return (
+        <p className={`sx-pace ${pace.afterTermEnd ? 'sx-note is-danger' : 'sx-muted'}`}>
+            {mine ? 'At your pace' : 'At this pace'} ({rate}), {mine ? 'you finish' : 'the hours are done'} around <strong>{finish}</strong>.
+            {pace.afterTermEnd && ` ${pace.termEnd < todayPHT() ? 'The term ended on' : 'That is after the term ends on'} ${fmtLongDate(pace.termEnd)}.${mine ? ' Talk to your OJT Coordinator or the Academic Head.' : ''}`}
+        </p>
+    );
+}
+
+function fmtLongDate(iso) {
+    return new Date(`${iso}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
 }

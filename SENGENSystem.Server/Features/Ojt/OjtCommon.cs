@@ -9,6 +9,12 @@ using SENGENSystem.Server.Domain;
 namespace SENGENSystem.Server.Features.Ojt
 {
     /// <summary>Required, approved, pending and remaining hours (OJT-28/29/38). Remaining is never stored.</summary>
+    /// <summary>
+    /// When the student finishes at the pace of their last weeks: hours worked per working day (Mon–Fri), counting
+    /// days not yet approved, against the hours still needed.
+    /// </summary>
+    public record OjtPaceDto(double HoursPerWorkingDay, int WindowWorkingDays, double HoursToGo, string EstimatedFinish, bool AfterTermEnd, string? TermEnd);
+
     public record OjtHoursDto(int RequiredHours, double ApprovedHours, double PendingHours, double RemainingHours, double ProgressPercent);
 
     /// <summary>
@@ -26,6 +32,12 @@ namespace SENGENSystem.Server.Features.Ojt
 
         /// <summary>Working days without a time in before a student is flagged (OJT-30).</summary>
         public const int IdleDaysFlag = 3;
+
+        /// <summary>How far back the pace looks, in calendar days.</summary>
+        public const int PaceWindowDays = 28;
+
+        /// <summary>Working days of OJT a pace needs before it means anything.</summary>
+        public const int PaceMinimumDays = 5;
 
         public static Guid? UserId(ClaimsPrincipal principal)
         {
@@ -280,6 +292,39 @@ namespace SENGENSystem.Server.Features.Ojt
             return null;
         }
 
+        /// <summary>
+        /// The estimated finish at the student's recent pace, or null when there is nothing to go on: not started,
+        /// completed, under a week of OJT, or no hours in the last four weeks (the idle flag covers that).
+        /// </summary>
+        public static OjtPaceDto? Pace(StudentOjt ojt, OjtPlacement? live, int maxHoursPerDay, DateOnly today, DateOnly? termEnd)
+        {
+            if (ojt.Status == OjtStatus.Completed || live is not { Status: PlacementStatus.Ready, StartDate: { } start } || start > today)
+            {
+                return null;
+            }
+
+            // Approved days count as approved; days not decided yet as worked, since most are approved as they are.
+            double Worked(DutyDay d) => (d.Status == DutyDayStatus.Approved ? d.ApprovedMinutes : WorkedMinutes(d, maxHoursPerDay)) / 60.0;
+            var counted = ojt.Placements.SelectMany(p => p.DutyDays.Where(d => d.Status == DutyDayStatus.Approved || p.Id == live.Id)).ToList();
+            var workedToday = counted.Any(d => d.WorkDate == today && Worked(d) > 0);
+            var to = workedToday ? today : today.AddDays(-1); // a day still to come is not a day without work
+            var from = start > today.AddDays(-PaceWindowDays + 1) ? start : today.AddDays(-PaceWindowDays + 1);
+            var window = WorkingDaysBetween(from.AddDays(-1), to);
+            var inWindow = counted.Where(d => d.WorkDate >= from && d.WorkDate <= to).Sum(Worked);
+            if (window < PaceMinimumDays || inWindow <= 0) return null;
+
+            var rate = inWindow / window;
+            var toGo = Math.Max(ojt.RequiredHours - counted.Sum(Worked), 0);
+            var finish = workedToday || toGo == 0 ? today : today.AddDays(-1);
+            for (var needed = (int)Math.Ceiling(toGo / rate); needed > 0;)
+            {
+                finish = finish.AddDays(1);
+                if (finish.DayOfWeek is not DayOfWeek.Saturday and not DayOfWeek.Sunday) needed--;
+            }
+            return new OjtPaceDto(Round(rate), window, Round(toGo), finish.ToString("yyyy-MM-dd"),
+                termEnd is { } end && finish > end, termEnd?.ToString("yyyy-MM-dd"));
+        }
+
         /// <summary>Students to flag on the monitor (OJT-30): idle too long, or not enough term left.</summary>
         public static List<string> Flags(StudentOjt ojt, OjtPlacement? live, OjtHoursDto hours, int maxHoursPerDay,
             DateOnly today, DateOnly? termEnd)
@@ -304,6 +349,10 @@ namespace SENGENSystem.Server.Features.Ojt
                 {
                     flags.Add("Too few days left in the term to finish");
                 }
+            }
+            if (!flags.Contains("Too few days left in the term to finish") && Pace(ojt, live, maxHoursPerDay, today, termEnd) is { AfterTermEnd: true })
+            {
+                flags.Add("At this pace, finishes after the term");
             }
             return flags;
         }

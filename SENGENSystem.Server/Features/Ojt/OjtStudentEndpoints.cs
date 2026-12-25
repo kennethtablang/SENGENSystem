@@ -219,6 +219,7 @@ namespace SENGENSystem.Server.Features.Ojt
                 coordinators = (await OjtCoordinators.Active(db).Where(c => c.Program == r.Program).Select(c => c.User!).ToListAsync(ct))
                     .OrderBy(u => u.LastName).Select(u => new { name = u.FullName, email = u.Email }),
                 hours = OjtCommon.Hours(m.Ojt, m.Cap),
+                pace = OjtCommon.Pace(m.Ojt, live, m.Cap, today, m.Semester.EndDate),
                 live = live is null ? null : OjtCommon.PlacementDto(live),
                 placements = m.Ojt.Placements.OrderBy(p => p.PlacementNo).Select(OjtCommon.PlacementDto).ToList(),
                 canEditDutySchedule = live?.Status == PlacementStatus.Preparing,

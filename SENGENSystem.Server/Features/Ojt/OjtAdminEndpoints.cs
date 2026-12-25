@@ -319,6 +319,7 @@ namespace SENGENSystem.Server.Features.Ojt
             var requirement = await OjtCommon.RequirementAsync(db, reg.Program, ojt.SemesterId, ct);
             var cap = requirement?.MaxHoursPerDay ?? OjtCommon.FallbackMaxHoursPerDay;
             var hours = OjtCommon.Hours(ojt, cap);
+            var termEnd = await db.Semesters.AsNoTracking().Where(s => s.Id == ojt.SemesterId).Select(s => (DateOnly?)s.EndDate).FirstOrDefaultAsync(ct);
 
             var documents = ojt.Placements.SelectMany(p => p.Documents).ToList();
             var changes = await OjtTimeLog.ChangesAsync(db, ojt.Placements.Select(p => p.Id).ToList(), null, ct);
@@ -331,6 +332,7 @@ namespace SENGENSystem.Server.Features.Ojt
             {
                 id = ojt.Id,
                 canDecide = !scope.IsCoordinator, // the MOA, the start and the end of an OJT are the Academic Head's
+                pace = OjtCommon.Pace(ojt, OjtCommon.Live(ojt), cap, OjtCommon.Today, termEnd),
                 student = new
                 {
                     name = reg.FullName,

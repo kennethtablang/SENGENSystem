@@ -6,7 +6,7 @@ import {
 } from './api';
 import { notifyError, notifyInfo, notifySuccess } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
-import { StatusChip, Progress, Modal, Drawer, AuthImage } from './shared';
+import { StatusChip, Progress, Modal, Drawer, AuthImage, PaceNote } from './shared';
 import AgencyMoaModal from './AgencyMoaModal';
 import TimeHistory from './TimeHistory';
 import { DutyHours, DutyOverlaps, DutyScheduleModal } from './DutySchedule';
@@ -259,6 +259,7 @@ function Overview({ data, onChanged }) {
                         <div className="sx-stat"><strong>{fmtHours(hours.remainingHours)}</strong><span>Remaining</span></div>
                     </div>
                     <Progress percent={hours.progressPercent} />
+                    <PaceNote pace={data.pace} mine />
                     <p className="sx-muted" style={{ marginTop: '0.5rem' }}>
                         Only approved days count, up to {data.maxHoursPerDay} h a day.{data.placements.length > 1 && ' Hours from your earlier agency are included.'}
                     </p>
