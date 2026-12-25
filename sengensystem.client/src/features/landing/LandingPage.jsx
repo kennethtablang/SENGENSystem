@@ -4,7 +4,10 @@ import SampleSchedule from './SampleSchedule';
 import SiteFooter from './SiteFooter';
 import LandingNav from './LandingNav';
 import AppSection from './AppSection';
+import TermStatus from './TermStatus';
+import PrepareChecklist, { NEEDED_TO_ENLIST } from './PrepareChecklist';
 import { isAndroidBrowser, offerApp } from '../student-app/appRelease';
+import { usePublicEnrollment } from '../enrollment-stage/publicEnrollment';
 import './landing.css';
 
 /* The signed-out front door at "/". Students arrive here wanting one of three things: enroll for
@@ -17,9 +20,10 @@ import './landing.css';
    surface. It runs white-on-blue under the hero and footer and blue-on-white under the body, the
    same 44px/176px grid as the login column and the sidebar.
 
-   Everything here is static copy. The admission requirements are a configurable per-program catalog
-   kept by the Registrar, so "What to prepare" is a guide; the student's own checklist after
-   registering is the authority. */
+   Live parts come from /api/public/enrollment: the term and its stage in the hero, whether each way
+   in is open on its card, and "What to prepare" from the Registrar's requirement catalog. Each has
+   a fallback, so the page still reads right when that request fails: no term line, no open/closed
+   note, and the fixed list below. */
 
 const PATHS = [
     {
@@ -28,6 +32,7 @@ const PATHS = [
         title: 'Start your enrollment',
         body: 'Fill out your Student Information Sheet online. You don’t need an account to start.',
         cta: 'Register now',
+        gate: 'registration',
         primary: true
     },
     {
@@ -35,7 +40,8 @@ const PATHS = [
         tag: 'Returning student',
         title: 'Activate your new term',
         body: 'Coming back for another semester? Confirm your year level and term with your student number.',
-        cta: 'Activate my term'
+        cta: 'Activate my term',
+        gate: 'termActivation'
     },
     {
         to: '/login',
@@ -109,6 +115,14 @@ const QUESTIONS = [
     }
 ];
 
+/* The answer to "Do I need all my documents?" names the mark the checklist uses, but only when the
+   live checklist is showing and something carries it. */
+function documentsAnswer(marked) {
+    return marked
+        ? `Not all of them. You can choose your subjects once the Registrar confirms your registration and approves you to enlist. Papers marked “${NEEDED_TO_ENLIST}” under What to prepare have to be in first. Hand in the rest as soon as you can.`
+        : QUESTIONS[1].a;
+}
+
 /* "contact details" scrolls to the footer's contact column, flashes it, and moves focus to the
    first contact link. The href keeps it working without JavaScript. */
 function showContact(e) {
@@ -126,6 +140,10 @@ function showContact(e) {
 
 function LandingPage() {
     const showApp = offerApp();
+    const enrollment = usePublicEnrollment();
+    const live = enrollment.status === 'ready' ? enrollment.data : null;
+    const liveChecklist = live && live.requirements.length > 0;
+    const marked = liveChecklist && live.requirements.some(r => r.neededToEnlist);
     return (
         <div className="landing">
             <header className="landing-hero">
@@ -139,6 +157,7 @@ function LandingPage() {
                             Register, track your requirements, and choose your subjects in one place.
                             You only go to campus to hand in your documents.
                         </p>
+                        <TermStatus enrollment={enrollment} />
                         {/* On an Android phone the app is one tap away, so say so where they start reading. */}
                         {isAndroidBrowser() && (
                             <Link className="btn landing-hero-app" to="/get-app">Get the Android app</Link>
@@ -163,7 +182,14 @@ function LandingPage() {
                         <h2 id="paths-title" className="sr-only">Where are you in your enrollment?</h2>
                         {PATHS.map(p => (
                             <Link key={p.to} to={p.to} className={`landing-path${p.primary ? ' is-primary' : ''}`}>
-                                <span className="landing-path-tag">{p.tag}</span>
+                                <span className="landing-path-tag">
+                                    {p.tag}
+                                    {p.gate && live?.term && (
+                                        <span className={`landing-path-state${live[p.gate].open ? ' is-open' : ''}`}>
+                                            {live[p.gate].open ? 'Open now' : 'Closed for now'}
+                                        </span>
+                                    )}
+                                </span>
                                 <strong>{p.title}</strong>
                                 <span className="landing-path-body">{p.body}</span>
                                 <span className="landing-path-cta">{p.cta}</span>
@@ -189,20 +215,25 @@ function LandingPage() {
                     <section className="landing-section" aria-labelledby="prepare-title">
                         <h2 id="prepare-title">What to prepare</h2>
                         <p className="landing-section-lede">
-                            This is the usual list. After you register, your account shows the exact
-                            checklist for your program and what the Admission Office has already received.
+                            {liveChecklist
+                                ? 'Pick your student type and program to see the papers to bring. After you register, your account shows the same checklist and what the Admission Office has already received.'
+                                : 'This is the usual list. After you register, your account shows the exact checklist for your program and what the Admission Office has already received.'}
                         </p>
-                        <div className="landing-prepare">
-                            {PREPARE.map(group => (
-                                <div key={group.who} className="landing-prepare-col">
-                                    <h3>{group.who}</h3>
-                                    {group.detail && <p className="landing-prepare-detail">{group.detail}</p>}
-                                    <ul>
-                                        {group.items.map(item => <li key={item}>{item}</li>)}
-                                    </ul>
-                                </div>
-                            ))}
-                        </div>
+                        {liveChecklist ? (
+                            <PrepareChecklist programs={live.programs} requirements={live.requirements} />
+                        ) : (
+                            <div className="landing-prepare">
+                                {PREPARE.map(group => (
+                                    <div key={group.who} className="landing-prepare-col">
+                                        <h3>{group.who}</h3>
+                                        {group.detail && <p className="landing-prepare-detail">{group.detail}</p>}
+                                        <ul>
+                                            {group.items.map(item => <li key={item}>{item}</li>)}
+                                        </ul>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </section>
 
                     {showApp && <AppSection />}
@@ -216,10 +247,10 @@ function LandingPage() {
                             </p>
                         </div>
                         <div className="landing-faq-list">
-                            {QUESTIONS.filter(item => showApp || !item.app).map(({ q, a }) => (
+                            {QUESTIONS.filter(item => showApp || !item.app).map(({ q, a }, i) => (
                                 <details key={q}>
                                     <summary>{q}</summary>
-                                    <p>{a}</p>
+                                    <p>{i === 1 ? documentsAnswer(marked) : a}</p>
                                 </details>
                             ))}
                         </div>

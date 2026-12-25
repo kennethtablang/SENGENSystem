@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import AuthLayout from '../auth/AuthLayout';
 import { lookupTermActivation, requestTermActivation } from './api';
+import { usePublicEnrollment } from '../enrollment-stage/publicEnrollment';
 import { notifySuccess, notifyError } from '../shell/notify';
 import './registration.css';
 
@@ -20,6 +21,9 @@ const yearOptions = (min, max) =>
 const yearLabel = (n) => (['1st year', '2nd year', '3rd year', '4th year'][n - 1] ?? `Year ${n}`);
 
 function TermActivationPage() {
+    const enrollment = usePublicEnrollment();
+    const closedReason = enrollment.status === 'ready' && !enrollment.data.termActivation.open
+        ? enrollment.data.termActivation.reason : null;
     const [form, setForm] = useState({ studentNumber: '', lastName: '' });
     const [fieldErrors, setFieldErrors] = useState({});
     const [error, setError] = useState('');
@@ -234,6 +238,7 @@ function TermActivationPage() {
                     number and your last name; you'll check your year level and term on the next step.
                 </p>
 
+                {closedReason && !error && <div className="alert" role="status">{closedReason}</div>}
                 {error && <div className="alert" role="alert">{error}</div>}
 
                 <div className="field">

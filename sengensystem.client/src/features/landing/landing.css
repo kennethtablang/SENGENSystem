@@ -683,6 +683,289 @@
   max-width: 40em;
 }
 
+/* ---------- Live term line (hero) ---------- */
+
+/* The current term and its stages: the same track as the signed-in top bar, gold at today's stage. */
+.landing-term {
+  margin-top: 2rem;
+  max-width: 34rem;
+  padding: 1rem 1.15rem 1.05rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.landing-term-name {
+  margin: 0 0 0.75rem;
+  color: #fff;
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.landing-term-now {
+  display: none;
+  margin-top: 0.2rem;
+  color: var(--sti-yellow);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.landing-term-track {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.landing-term-track li {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.landing-term-bar {
+  height: 0.3rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.landing-term-track li.is-done .landing-term-bar {
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.landing-term-track li.is-current .landing-term-bar {
+  background: var(--sti-yellow);
+}
+
+.landing-term-label {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 0.74rem;
+  line-height: 1.3;
+}
+
+.landing-term-track li.is-current .landing-term-label {
+  color: #fff;
+  font-weight: 600;
+}
+
+.landing-term-note {
+  margin: 0.85rem 0 0;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+/* Something is open: a green dot, the way the app marks a live state. */
+.landing-term-note.is-open::before {
+  content: '';
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.22);
+  vertical-align: 0.08em;
+}
+
+/* Open or closed, beside the card's tag. */
+.landing-path-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+}
+
+.landing-path-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text-3);
+  font-weight: 600;
+}
+
+.landing-path-state::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.6;
+}
+
+.landing-path-state.is-open {
+  color: var(--up-ink);
+}
+
+.landing-path-state.is-open::before {
+  opacity: 1;
+}
+
+/* ---------- What to prepare: live checklist ---------- */
+
+.landing-checklist {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  overflow: hidden;
+  overflow: clip;
+}
+
+.landing-checklist-pick {
+  display: grid;
+  align-content: start;
+  gap: 1.4rem;
+  padding: 1.6rem;
+  background: var(--bg-wash, #f4f7fd);
+  border-right: 1px solid var(--line);
+}
+
+.landing-choice-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.landing-choice-group legend {
+  padding: 0;
+  margin-bottom: 0.55rem;
+  color: var(--text-2);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+/* One track with a sliding highlight under the choice (useTabGlide), like the app's own choices. */
+.landing-choice {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--line);
+}
+
+.landing-choice label {
+  position: relative;
+  padding: 0.5rem 1.05rem;
+  border-radius: 999px;
+  color: var(--text-2);
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: color var(--dur-hover) var(--ease-out);
+}
+
+.landing-choice label.active {
+  color: var(--on-blue, #fff);
+  background: var(--sti-blue-solid);
+}
+
+.landing-choice:has(> .tab-glide:not(.is-hidden)) label.active {
+  background: transparent;
+}
+
+.landing-choice label:has(input:focus-visible) {
+  outline: 2px solid var(--sti-blue);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .landing-choice label:not(.active):hover {
+    color: var(--sti-blue);
+  }
+}
+
+.landing-choice > .tab-glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 999px;
+  background: var(--sti-blue-solid);
+}
+
+.landing-choice > .tab-glide.is-moving {
+  transition: transform var(--dur-move) var(--ease-move), width var(--dur-move) var(--ease-move), height var(--dur-move) var(--ease-move);
+}
+
+.landing-choice > .tab-glide.is-hidden {
+  opacity: 0;
+}
+
+.landing-checklist-list {
+  padding: 1.6rem 1.8rem;
+}
+
+.landing-checklist-list h3 {
+  margin: 0 0 1rem;
+  color: var(--text-1);
+  font-size: 1.02rem;
+  font-weight: 600;
+}
+
+.landing-checklist-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.landing-checklist-list li {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.6rem;
+  padding-left: 1.75rem;
+  color: var(--text-1);
+  line-height: 1.45;
+}
+
+/* The same empty box as the fixed list: it is a list students take with them. */
+.landing-checklist-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.15em;
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 1.5px solid rgba(0, 51, 153, 0.35);
+  border-radius: 4px;
+  background: var(--surface, #fff);
+}
+
+.landing-checklist-tag {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: var(--sti-gold-soft);
+  border: 1px solid rgba(224, 184, 0, 0.5);
+  color: var(--sti-gold-ink);
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.landing-checklist-detail {
+  flex-basis: 100%;
+  color: var(--text-3);
+  font-size: 0.86rem;
+}
+
+.landing-checklist-empty {
+  margin: 0;
+  color: var(--text-2);
+}
+
 /* ---------- Student app band ---------- */
 
 /* A blue panel in the white body, on the same white-on-blue grid as the hero, with the drawn phone
@@ -1115,6 +1398,20 @@
     display: none;
   }
 
+  .landing-checklist {
+    grid-template-columns: 1fr;
+  }
+
+  .landing-checklist-pick {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 1.25rem;
+  }
+
+  .landing-checklist-list {
+    padding: 1.25rem;
+  }
+
   .landing-app-band {
     grid-template-columns: 1fr;
     gap: 0;
@@ -1146,6 +1443,14 @@
   .landing-brand-tile img {
     width: 2rem;
     height: 2rem;
+  }
+
+  .landing-term-label {
+    display: none;
+  }
+
+  .landing-term-now {
+    display: block;
   }
 
   .landing-app-features {
@@ -1212,6 +1517,8 @@
   .landing-path,
   .landing-path-cta,
   .landing-top-app,
+  .landing-choice label,
+  .landing-choice > .tab-glide.is-moving,
   .landing-brand-tile,
   .landing-faq-list summary::after {
     transition: none;

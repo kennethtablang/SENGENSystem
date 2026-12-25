@@ -5,6 +5,7 @@ import TermsModal from '../auth/TermsModal';
 import AddressPicker from './AddressPicker';
 import SisPrivacyNotice from './SisPrivacyNotice';
 import { registerStudent } from './api';
+import { usePublicEnrollment } from '../enrollment-stage/publicEnrollment';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { useUnsavedWarning } from '../shell/useUnsaved';
 import {
@@ -85,6 +86,10 @@ const initialForm = {
 };
 
 function SisRegistrationPage() {
+    // Said before the student fills in the whole sheet, not only when they send it.
+    const enrollment = usePublicEnrollment();
+    const closedReason = enrollment.status === 'ready' && !enrollment.data.registration.open
+        ? enrollment.data.registration.reason : null;
     const [form, setForm] = useState(initialForm);
     const [fieldErrors, setFieldErrors] = useState({});
     const [error, setError] = useState('');
@@ -190,6 +195,12 @@ function SisRegistrationPage() {
                 </div>
 
                 <SisPrivacyNotice />
+
+                {closedReason && (
+                    <div className="alert" role="status">
+                        {closedReason} The form can’t be sent until registration opens.
+                    </div>
+                )}
 
                 {error && <div className="alert" role="alert">{error}</div>}
 

@@ -19,6 +19,8 @@ The student Android app has its own number, because it is released separately (`
 
 ### Students
 
+- The front page is live: it shows the current term with its enrollment stages, says whether new students can register and returning students can activate their term, and marks each of those ways in as open or closed. What to prepare comes from the Registrar's requirement list: pick new student or transferee and the program to see exactly the papers to bring, with the ones needed before choosing subjects marked.
+- The Student Information Sheet and Term activation pages say so at the top when they are closed, before anything is filled in.
 - The front page has a section on the Android app: following your enrollment, choosing subjects and seeing your class schedule from your phone, a picture of the app, and the download with its version and size. Android phones get a Get the Android app button under the headline, and a new question explains that the app is optional. iPhones aren't offered it.
 - The app's download page (/get-app) is rebuilt in the front page's look: the download and a picture of the app at the top, then how to install in three steps, what to do without an Android phone, and what's new in each version. On a computer it shows the address to open on the phone.
 - A fresher look across SEN-GEN: the top bar shows the term and where it is in enrollment as a short track, the sidebar's highlight slides to the page you open, pages settle in once instead of box by box, and labels and table headings are no longer in small capitals.
@@ -117,6 +119,7 @@ The student Android app has its own number, because it is released separately (`
 
 ### For maintainers
 
+- New public endpoint `GET /api/public/enrollment` (no sign-in): the active term and its stages, the registration and term-activation gates with their reasons, the programs, and the active requirement catalog. It shares nothing about any person and may be cached for a minute. Tests in `PublicEnrollmentTests.cs`.
 - The site's address is now `https://stisengen.com`. The student app is built for it by default (`ServerUrl` in `student-app/SENGEN.StudentApp.csproj`), so the next release must be made with `-Required` while the temporary address still works, because installed copies of 1.0.0 only know the temporary one.
 - `deploy/make-dev-accounts-seeder.py` writes `deploy/seed-dev-accounts.sql`, run in SSMS on a database you test on: one account for every role (`dev.<role>@stialaminos.local`), with the office staff as signatories of their own clearance office, a faculty member who is the ITP OJT Coordinator, and a student with a confirmed Student Information Sheet. The passwords are in `deploy/seed-dev-accounts-credentials.csv`, which is git-ignored.
 - Owlie AI calls Anthropic's Claude API from the server with the official `Anthropic` NuGet package (model `claude-opus-5-6`, set in `Owlie:Model`). Put the key in `Owlie:ApiKey` in `deploy/appsettings.Production.json`, or in `ANTHROPIC_API_KEY`; it never reaches the browser. The help guide Owlie answers from is `SENGENSystem.Server/Features/Owlie/OwlieGuide.md`: update it when a page or rule changes.

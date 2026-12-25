@@ -421,6 +421,9 @@ namespace SENGENSystem.Server
             // The installable student app: its releases and downloads
             app.MapStudentApp();
 
+            // What the signed-out landing page shows live: term, open gates, requirement catalog
+            app.MapPublicEnrollment();
+
             // Profile slice (self-service account editing)
             app.MapUpdateProfile();
             app.MapProfileAvatar();
