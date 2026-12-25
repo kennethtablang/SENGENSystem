@@ -377,6 +377,7 @@ deploy/seed-users-credentials.csv
 deploy/make-staff-seeder.py
 deploy/seed-staff.sql
 deploy/seed-staff-credentials.csv
+deploy/seed-dev-accounts-credentials.csv
 
 # Admissions office workbooks and student information sheets: real personal data, kept locally as
 # design references only. Never commit them.

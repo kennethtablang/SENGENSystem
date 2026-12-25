@@ -115,6 +115,7 @@ The student Android app has its own number, because it is released separately (`
 
 ### For maintainers
 
+- `deploy/make-dev-accounts-seeder.py` writes `deploy/seed-dev-accounts.sql`, run in SSMS on a database you test on: one account for every role (`dev.<role>@stialaminos.local`), with the office staff as signatories of their own clearance office, a faculty member who is the ITP OJT Coordinator, and a student with a confirmed Student Information Sheet. The passwords are in `deploy/seed-dev-accounts-credentials.csv`, which is git-ignored.
 - Owlie AI calls Anthropic's Claude API from the server with the official `Anthropic` NuGet package (model `claude-opus-5-6`, set in `Owlie:Model`). Put the key in `Owlie:ApiKey` in `deploy/appsettings.Production.json`, or in `ANTHROPIC_API_KEY`; it never reaches the browser. The help guide Owlie answers from is `SENGENSystem.Server/Features/Owlie/OwlieGuide.md`: update it when a page or rule changes.
 - An accessibility check (`sengensystem.client/scripts/a11y-check.js`) can be pasted into the browser console on any page; it was run on every page of every role.
 - The server no longer writes every database query to its log (`Microsoft.EntityFrameworkCore.Database.Command` is at Warning in `appsettings.json`); failed queries are still logged.
