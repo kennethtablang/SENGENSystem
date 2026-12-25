@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import logo from '../../assets/SENGENlogo.webp';
 import Wordmark from '../shell/Wordmark';
 import { PRIVACY_URL, TERMS_URL, externalLinkProps } from '../legal/policy';
+import { offerApp } from '../student-app/appRelease';
 
 /* The full public footer: solid STI blue on the white-on-blue timetable grid, gold top rule.
    Campus contact details are the ones the school supplied (2026-12-04); keep them in this one
@@ -35,7 +36,7 @@ function Icon({ name }) {
     );
 }
 
-function SiteFooter() {
+function SiteFooter({ appLink = true }) {
     return (
         <footer className="site-footer">
             <img className="site-footer-mark" src={logo} alt="" aria-hidden="true" />
@@ -59,6 +60,7 @@ function SiteFooter() {
                         <li><Link to="/register-sis">Register as a new student</Link></li>
                         <li><Link to="/term-activation">Activate your term</Link></li>
                         <li><Link to="/login">Sign in</Link></li>
+                        {appLink && offerApp() && <li><Link to="/get-app">Get the Android app</Link></li>}
                     </ul>
                 </nav>
 

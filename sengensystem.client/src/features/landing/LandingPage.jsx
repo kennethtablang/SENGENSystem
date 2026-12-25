@@ -2,9 +2,10 @@ import { Link } from 'react-router-dom';
 import logo from '../../assets/SENGENlogo.webp';
 import SampleSchedule from './SampleSchedule';
 import SiteFooter from './SiteFooter';
-import { inStudentApp } from '../shell/studentApp';
+import LandingNav from './LandingNav';
+import AppSection from './AppSection';
+import { isAndroidBrowser, offerApp } from '../student-app/appRelease';
 import './landing.css';
-import '../student-app/studentApp.css';
 
 /* The signed-out front door at "/". Students arrive here wanting one of three things: enroll for
    the first time, come back for a new term, or get into the account they already have. Login alone
@@ -100,6 +101,11 @@ const QUESTIONS = [
     {
         q: 'I’m a transferee. What year level will I be in?',
         a: 'You start in 1st year until the Registrar evaluates the subjects you took at your previous school. After that, your year level and remaining subjects are updated in your account.'
+    },
+    {
+        app: true, // only where the app is offered (not inside it, not on an iPhone)
+        q: 'Do I need the app?',
+        a: 'No. SEN-GEN works in the browser of any phone or computer. The Android app is quicker to open on your phone, saves the files you download straight to it, and updates itself.'
     }
 ];
 
@@ -119,21 +125,13 @@ function showContact(e) {
 }
 
 function LandingPage() {
+    const showApp = offerApp();
     return (
         <div className="landing">
             <header className="landing-hero">
                 <img className="landing-hero-mark" src={logo} alt="" aria-hidden="true" />
-                <nav className="landing-top" aria-label="Site">
-                    {/* The one brand mark at the top of the page: the full-colour logo on a white tile. */}
-                    <Link to="/" className="landing-brand" aria-label="SEN-GEN home">
-                        <span className="landing-brand-tile"><img src={logo} alt="" /></span>
-                        <span className="landing-brand-text">
-                            <strong>SEN-GEN</strong>
-                            <span>STI College Alaminos</span>
-                        </span>
-                    </Link>
-                    <Link className="btn btn-sm landing-top-signin" to="/login">Sign in</Link>
-                </nav>
+                {/* On Android the hero's own app button is the way in, so the top bar doesn't repeat it. */}
+                <LandingNav appLink={!isAndroidBrowser()} />
                 <div className="landing-hero-inner">
                     <div className="landing-hero-copy">
                         <h1>Enroll online and get a class schedule with no time conflicts.</h1>
@@ -141,6 +139,10 @@ function LandingPage() {
                             Register, track your requirements, and choose your subjects in one place.
                             You only go to campus to hand in your documents.
                         </p>
+                        {/* On an Android phone the app is one tap away, so say so where they start reading. */}
+                        {isAndroidBrowser() && (
+                            <Link className="btn landing-hero-app" to="/get-app">Get the Android app</Link>
+                        )}
                     </div>
                     <SampleSchedule />
                 </div>
@@ -168,11 +170,6 @@ function LandingPage() {
                             </Link>
                         ))}
                     </section>
-                    {!inStudentApp() && (
-                        <p className="landing-app">
-                            Using an Android phone? <Link to="/get-app">Get the student app</Link>
-                        </p>
-                    )}
 
                     <section className="landing-section" aria-labelledby="steps-title">
                         <h2 id="steps-title">How enrollment works</h2>
@@ -208,6 +205,8 @@ function LandingPage() {
                         </div>
                     </section>
 
+                    {showApp && <AppSection />}
+
                     <section className="landing-section landing-faq" aria-labelledby="faq-title">
                         <div className="landing-faq-intro">
                             <h2 id="faq-title">Questions students ask</h2>
@@ -217,7 +216,7 @@ function LandingPage() {
                             </p>
                         </div>
                         <div className="landing-faq-list">
-                            {QUESTIONS.map(({ q, a }) => (
+                            {QUESTIONS.filter(item => showApp || !item.app).map(({ q, a }) => (
                                 <details key={q}>
                                     <summary>{q}</summary>
                                     <p>{a}</p>

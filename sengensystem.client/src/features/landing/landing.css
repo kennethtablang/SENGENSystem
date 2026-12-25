@@ -73,6 +73,34 @@
   padding: 1.1rem 0;
 }
 
+.landing-top-links {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+}
+
+.landing-top-app {
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 0.3rem 0.1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.4);
+  transition: border-color var(--dur-hover) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .landing-top-app:hover {
+    border-bottom-color: #fff;
+  }
+}
+
+.landing-top-app:focus-visible {
+  outline: 2px solid var(--sti-yellow);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
 .landing-top-signin.btn {
   background: rgba(255, 255, 255, 0.1);
   color: #fff;
@@ -108,6 +136,16 @@
   font-size: 1.08rem;
   line-height: 1.6;
   max-width: 32rem;
+}
+
+/* Android visitors only: the app, one tap from the headline. Outlined, so the gold stays with
+   "Register now". */
+.landing-hero-app.btn {
+  margin-top: 1.6rem;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.45);
+  text-decoration: none;
 }
 
 /* Sample week: a card that reads as a real timetable (times, rooms, lab vs lecture). */
@@ -645,6 +683,122 @@
   max-width: 40em;
 }
 
+/* ---------- Student app band ---------- */
+
+/* A blue panel in the white body, on the same white-on-blue grid as the hero, with the drawn phone
+   rising out of its bottom edge. */
+.landing-app-band {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 2.5rem;
+  margin-top: 5rem;
+  padding: 3.2rem 3.2rem 0;
+  border-radius: 24px;
+  background: linear-gradient(160deg, var(--sti-blue-solid) 40%, var(--sti-blue-deep));
+  color: #fff;
+  overflow: hidden;
+  overflow: clip;
+  box-shadow: 0 24px 48px -28px rgba(0, 34, 112, 0.6);
+}
+
+.landing-app-band::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: var(--timetable-grid-on-blue);
+  background-size: var(--timetable-grid-size);
+  mask-image: linear-gradient(90deg, transparent 15%, #000 85%);
+  opacity: 0.8;
+}
+
+/* Gold rule along the top, as on the footer: blue panels on this page start with one. */
+.landing-app-band::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: var(--sti-yellow);
+}
+
+.landing-app-copy {
+  padding-bottom: 3.2rem;
+}
+
+.landing-app-band h2 {
+  margin: 0 0 0.6rem;
+  color: #fff;
+  font-size: clamp(1.6rem, 3vw, 2.15rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+
+.landing-app-lede {
+  margin: 0 0 1.8rem;
+  max-width: 34rem;
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+.landing-app-features {
+  list-style: none;
+  margin: 0 0 2rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.3rem 1.8rem;
+}
+
+.landing-app-features li {
+  display: flex;
+  gap: 0.8rem;
+  align-items: flex-start;
+}
+
+.landing-app-features svg {
+  flex: none;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0.45rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  fill: none;
+  stroke: var(--sti-yellow);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.landing-app-features h3 {
+  margin: 0.1rem 0 0.2rem;
+  color: #fff;
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.landing-app-features p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.landing-app-visual {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+}
+
+/* Cropped by the panel's bottom edge: only the top of the phone shows. */
+.landing-app-visual .phone {
+  margin-bottom: -7rem;
+}
+
 /* ---------- Footer (STI blue) ---------- */
 
 .site-footer {
@@ -961,6 +1115,22 @@
     display: none;
   }
 
+  .landing-app-band {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin-top: 3.5rem;
+    padding: 2.4rem 1.5rem 0;
+  }
+
+  .landing-app-copy {
+    padding-bottom: 2.2rem;
+  }
+
+  .landing-app-visual .phone {
+    --phone-w: 15rem;
+    margin-bottom: -9rem;
+  }
+
   .landing-section {
     margin-top: 3.5rem;
   }
@@ -976,6 +1146,14 @@
   .landing-brand-tile img {
     width: 2rem;
     height: 2rem;
+  }
+
+  .landing-app-features {
+    grid-template-columns: 1fr;
+  }
+
+  .landing-app-band {
+    border-radius: 18px;
   }
 
   .landing-hero-mark {
@@ -1033,6 +1211,7 @@
 
   .landing-path,
   .landing-path-cta,
+  .landing-top-app,
   .landing-brand-tile,
   .landing-faq-list summary::after {
     transition: none;

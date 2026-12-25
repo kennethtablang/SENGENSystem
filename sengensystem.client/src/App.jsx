@@ -81,7 +81,7 @@ const SigningQueuePage = lazyPage(() => import('./features/clearance/SigningQueu
 const ClearanceOverviewPage = lazyPage(() => import('./features/clearance/ClearanceOverviewPage'));
 const ClearanceSetupPage = lazyPage(() => import('./features/clearance/ClearanceSetupPage'));
 const StudentAppPage = lazyPage(() => import('./features/student-app/StudentAppPage'));
-const GetAppPage = lazyPage(() => import('./features/student-app/StudentAppPage').then(m => ({ default: m.GetAppPage })));
+const GetAppPage = lazyPage(() => import('./features/student-app/GetAppPage'));
 const VerifyClearancePage = lazyPage(() => import('./features/clearance/VerifyClearancePage'));
 
 // Routes with a real page; everything else in the nav falls back to ComingSoon.

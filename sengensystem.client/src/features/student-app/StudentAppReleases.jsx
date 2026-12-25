@@ -48,7 +48,7 @@ export default function StudentAppReleases() {
                 ) : latest ? (
                     <>
                         <h3>SEN-GEN for students</h3>
-                        <p>Enlist, see your schedule, time in and out of your OJT, and follow your clearance from your phone. The app updates itself when there is a new version.</p>
+                        <p>Follow your enrollment, choose your subjects, and see your class schedule from your phone. The app updates itself when there is a new version.</p>
                         <a className="btn btn-primary" href={`/api/student-app/releases/${latest.build}/download`} download>Download for Android</a>
                         <p className="sapp-fine">Version {latest.version} · {size(latest.size)} · Android 10 or newer · student accounts only</p>
                     </>

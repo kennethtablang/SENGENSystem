@@ -19,6 +19,8 @@ The student Android app has its own number, because it is released separately (`
 
 ### Students
 
+- The front page has a section on the Android app: following your enrollment, choosing subjects and seeing your class schedule from your phone, a picture of the app, and the download with its version and size. Android phones get a Get the Android app button under the headline, and a new question explains that the app is optional. iPhones aren't offered it.
+- The app's download page (/get-app) is rebuilt in the front page's look: the download and a picture of the app at the top, then how to install in three steps, what to do without an Android phone, and what's new in each version. On a computer it shows the address to open on the phone.
 - A fresher look across SEN-GEN: the top bar shows the term and where it is in enrollment as a short track, the sidebar's highlight slides to the page you open, pages settle in once instead of box by box, and labels and table headings are no longer in small capitals.
 - An empty My schedule has a button to Subject enlistment, and the sign-in page reads more plainly.
 - Choices slide: in Settings, OJT, Clearance and Notifications the highlight moves to the option you pick, and questions on the landing page and in Help & about open and close smoothly (both stay still with reduced motion). Statuses stay on one line on a phone, and grey statuses still show on shaded rows.

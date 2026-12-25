@@ -21,5 +21,3 @@
 .sapp-home { display: inline-flex; align-items: center; gap: 0.6rem; font-weight: 600; text-decoration: none; color: var(--sti-blue); }
 .sapp-home img { width: 2rem; height: 2rem; }
 
-/* The line on the landing page that points here. */
-.landing-app { margin: 1.2rem 0 0; text-align: center; color: var(--text-2); }

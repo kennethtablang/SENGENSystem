@@ -1,0 +1,434 @@
+/* The student app's promotion pieces: the drawn phone (PhoneShowcase) and the download block
+   (AppDownload). Used on the landing page's app section and on /get-app, both on STI blue. */
+
+/* ---------- Drawn phone ---------- */
+
+.phone {
+  --phone-w: 17rem;
+  position: relative;
+  width: var(--phone-w);
+  aspect-ratio: 9 / 18.5;
+  padding: 0.55rem;
+  border-radius: 2.6rem;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.5),
+    0 30px 60px -18px rgba(0, 20, 80, 0.55),
+    0 12px 24px -12px rgba(0, 20, 80, 0.4);
+  flex: none;
+}
+
+/* Side button: the one detail that makes the outline read as a phone and not a card. */
+.phone::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  top: 7rem;
+  width: 3px;
+  height: 3.2rem;
+  border-radius: 0 3px 3px 0;
+  background: rgba(255, 255, 255, 0.75);
+}
+
+.phone-screen {
+  height: 100%;
+  border-radius: 2.1rem;
+  overflow: hidden;
+  overflow: clip;
+  background: #f4f7fd;
+  color: #0e2a66;
+  display: flex;
+  flex-direction: column;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  user-select: none;
+}
+
+.phone-status {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.6rem 1.15rem 0.35rem;
+  background: #003399;
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.phone-status-icons {
+  display: inline-flex;
+  gap: 3px;
+  align-items: flex-end;
+}
+
+.phone-status-icons i {
+  display: block;
+  width: 4px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.phone-status-icons i:nth-child(1) { height: 5px; }
+.phone-status-icons i:nth-child(2) { height: 7px; }
+.phone-status-icons i:nth-child(3) { height: 9px; width: 12px; border-radius: 2px; margin-left: 3px; }
+
+.phone-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.9rem 0.75rem;
+  background: #003399;
+  color: #fff;
+}
+
+.phone-bar strong {
+  font-size: 0.85rem;
+  letter-spacing: 0.01em;
+}
+
+.phone-bar-logo {
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.phone-bar-logo img {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.phone-bar-avatar {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: #ffd700;
+  color: #003399;
+  font-size: 0.6rem;
+  font-weight: 700;
+}
+
+.phone-body {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.8rem 0.75rem;
+}
+
+.phone-hello {
+  margin: 0 0.15rem 0.1rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.phone-card {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.8rem;
+  background: #fff;
+  border: 1px solid rgba(0, 51, 153, 0.12);
+  box-shadow: 0 2px 6px -3px rgba(0, 51, 153, 0.2);
+}
+
+.phone-card strong {
+  font-size: 0.82rem;
+}
+
+.phone-card > span:not(.phone-label):not(.phone-btn):not(.phone-steps):not(.phone-hours):not(.phone-row) {
+  color: #3d548f;
+}
+
+.phone-label {
+  color: #566898;
+  font-size: 0.64rem;
+  font-weight: 600;
+}
+
+.phone-timed {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.phone-live {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: #0a9e63;
+  box-shadow: 0 0 0 3px rgba(10, 158, 99, 0.18);
+}
+
+.phone-btn {
+  margin: 0.4rem 0 0.25rem;
+  padding: 0.5rem;
+  border-radius: 999px;
+  background: #ffd700;
+  color: #003399;
+  font-weight: 700;
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.phone-hours {
+  display: flex;
+  justify-content: space-between;
+  color: #3d548f;
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.phone-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-top: 0.3rem;
+  padding: 0.35rem 0 0.35rem 0.55rem;
+  border-left: 3px solid #003399;
+}
+
+.phone-row-b {
+  border-left-color: #e0b800;
+}
+
+.phone-row strong {
+  font-size: 0.76rem;
+}
+
+.phone-row span {
+  color: #3d548f;
+  font-size: 0.66rem;
+  white-space: nowrap;
+}
+
+.phone-steps {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
+  margin-top: 0.25rem;
+}
+
+.phone-steps i {
+  height: 0.35rem;
+  border-radius: 999px;
+  background: rgba(0, 51, 153, 0.12);
+}
+
+.phone-steps i.is-done {
+  background: #0a9e63;
+}
+
+:root[data-theme='dark'] .phone {
+  background: #2a3f78;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 30px 60px -18px rgba(0, 10, 40, 0.7);
+}
+
+:root[data-theme='dark'] .phone::after {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* ---------- Download block ---------- */
+
+.app-dl {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.app-dl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.4rem;
+  margin-bottom: 0.2rem;
+}
+
+.app-dl-btn.btn {
+  gap: 0.55rem;
+  padding: 0.8rem 1.4rem;
+  font-size: 1rem;
+  text-decoration: none;
+}
+
+.app-dl-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+}
+
+/* Secondary, so a plain underlined link beside the gold button. */
+.app-dl-link {
+  color: #fff;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.45);
+  text-underline-offset: 0.25em;
+  transition: text-decoration-color var(--dur-hover) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .app-dl-link:hover {
+    text-decoration-color: #fff;
+  }
+}
+
+.app-dl-link:focus-visible {
+  outline: 2px solid var(--sti-yellow);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.app-dl-fine,
+.app-dl-note {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.app-dl-note {
+  font-size: 0.98rem;
+  color: rgba(255, 255, 255, 0.9);
+  max-width: 30rem;
+}
+
+.app-dl-note a {
+  color: #fff;
+  font-weight: 600;
+}
+
+/* The address to type on a phone: the one thing in the line they need to copy, so it stands out. */
+.app-dl-address {
+  color: #fff;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-dl-link {
+    transition: none;
+  }
+}
+
+/* ---------- /get-app ---------- */
+
+/* The hero ends at the phone: it rises out of the blue's bottom edge, as on the landing band. */
+.get-app-hero.landing-hero {
+  padding-bottom: 0;
+}
+
+.get-app-hero-inner.landing-hero-inner {
+  align-items: end;
+  padding-top: 2rem;
+}
+
+.get-app-hero .landing-hero-copy {
+  align-self: center;
+  padding-bottom: 3rem;
+}
+
+.get-app-hero .landing-lede {
+  margin-bottom: 2rem;
+}
+
+.get-app-visual {
+  display: flex;
+  justify-content: center;
+}
+
+.get-app-visual .phone {
+  --phone-w: 18rem;
+  margin-bottom: -6rem;
+}
+
+.get-app-main .landing-section:first-child {
+  margin-top: 4rem;
+}
+
+.get-app-note {
+  margin: 1.8rem 0 0;
+  max-width: 44rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: 12px;
+  background: var(--sti-gold-soft);
+  border: 1px solid rgba(224, 184, 0, 0.45);
+  color: var(--text-1);
+  line-height: 1.55;
+}
+
+.get-app-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 3rem;
+  align-items: start;
+}
+
+.get-app-signin.btn {
+  text-decoration: none;
+}
+
+.get-app-releases {
+  padding: 1.5rem 1.6rem;
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--line);
+}
+
+.get-app-releases h2 {
+  margin-top: 0;
+}
+
+.get-app-releases > ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1.1rem;
+}
+
+.get-app-releases > ul > li + li {
+  border-top: 1px solid var(--line);
+  padding-top: 1.1rem;
+}
+
+.get-app-release-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.7rem;
+  color: var(--text-1);
+}
+
+.get-app-release-head span {
+  color: var(--text-3);
+  font-size: 0.85rem;
+}
+
+.get-app-releases li ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1.2rem;
+  color: var(--text-2);
+  line-height: 1.55;
+}
+
+@media (max-width: 900px) {
+  .get-app-hero .landing-hero-copy {
+    padding-bottom: 0.5rem;
+  }
+
+  .get-app-visual .phone {
+    --phone-w: 15rem;
+    margin-bottom: -9rem;
+  }
+
+  .get-app-split {
+    grid-template-columns: 1fr;
+    gap: 2.5rem;
+  }
+}
