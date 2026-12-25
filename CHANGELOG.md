@@ -109,6 +109,7 @@ The student Android app has its own number, because it is released separately (`
 - The published schedule "By week" and "By day" now list classes in time order within each day.
 - Help & about now matches the system: the student number at registration and the Student ID later, the papers to bring, who sees OJT Monitoring, the School Admin's clearance approval, shifting to another course, the OJT and Clearance overviews, and more reasons a slot cannot be requested.
 - Closing a dialog whose first box is selected on its own (such as Allow a unit overload) now puts the keyboard back on the button that opened it, instead of the top of the page.
+- **My SIS** no longer shows an error to staff, who have no Student Information Sheet of their own; it says the page is for students.
 
 ### For maintainers
 
