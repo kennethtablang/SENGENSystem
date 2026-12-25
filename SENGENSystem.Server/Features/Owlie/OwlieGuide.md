@@ -68,5 +68,6 @@ Dashboard (/), Notifications (/notifications), Profile settings (/profile) for n
 - Not seeing a page someone else has: pages depend on the role. The School Admin decides what each role can use on Role access.
 - When the schedule appears: under My schedule once the Registrar publishes the semester's timetable and the slot requests are approved.
 - Staff doing many students at once: on Registration (SIS) or Term activations choose **Select several**, tick the students, then confirm or approve them together; on Pre-authorization use **Start selecting students**; on Document requirements open a student and choose **Mark all received**.
+- Staff writing a reason: when rejecting or releasing a seat request, rejecting a term activation, allowing a unit overload, shifting a course or writing transferee evaluation remarks, the buttons above the reason box (such as "Section full" or "Documents incomplete") fill in a ready-made reason with one click; it can still be changed before it is sent.
 - Staff work waiting: the dashboard lists it under Your work today. OJT and clearance work are on the OJT overview and the Clearance overview.
 - Close the term (Registrar): on Academic records, if the Super Admin turned it on in System parameters. It records every approved subject with no result as passed, so only failures and drops are typed.

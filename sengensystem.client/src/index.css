@@ -1276,3 +1276,13 @@ input[type='file']::file-selector-button {
     animation-delay: 0ms !important;
   }
 }
+
+/* Quick reasons: ready-made text above a staff box (shell/QuickReasons.jsx) */
+.quick-reasons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0.15rem 0 0.45rem; flex-basis: 100%; }
+.quick-reasons-label { font-size: 0.82em; color: var(--text-3); margin-right: 0.15rem; }
+.quick-reason {
+  font: inherit; font-size: 0.85em; line-height: 1.2; padding: 0.3rem 0.65rem; border-radius: 999px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--sti-blue) 28%, transparent); background: var(--surface); color: var(--sti-blue);
+  transition: background-color var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease-out);
+}
+.quick-reason:hover, .quick-reason:focus-visible { background: color-mix(in srgb, var(--sti-blue) 8%, transparent); border-color: var(--sti-blue); }

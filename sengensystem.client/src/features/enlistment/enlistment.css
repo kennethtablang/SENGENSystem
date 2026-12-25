@@ -270,6 +270,7 @@
 
 .enl-reject-form input {
   min-width: 11rem;
+  flex: 1 1 100%; /* a whole quick reason stays readable */
   padding: 0.4rem 0.6rem;
   background: var(--surface);
   border: 1px solid var(--line);

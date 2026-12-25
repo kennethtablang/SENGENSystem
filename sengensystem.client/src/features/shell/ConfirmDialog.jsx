@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { useModalFocus } from './useModalFocus';
+import QuickReasons from './QuickReasons';
 
 /* The visual half of `confirmAction`. Split out of confirm.jsx so that file exports only the
    imperative helpers — a module mixing components with plain functions breaks Fast Refresh, which
@@ -57,6 +58,7 @@ export default function ConfirmDialog({ title, message, confirmLabel, cancelLabe
                     {input && (
                         <div className="field confirm-field">
                             <label htmlFor={fieldId}>{input.label}</label>
+                            {input.suggestions && <QuickReasons reasons={input.suggestions} value={text} onChange={v => setText(v.slice(0, input.maxLength))} />}
                             <textarea id={fieldId} rows={3} maxLength={input.maxLength} value={text}
                                 onChange={e => setText(e.target.value)} />
                         </div>

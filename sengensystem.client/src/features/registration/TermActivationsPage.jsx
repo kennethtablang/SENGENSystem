@@ -9,6 +9,7 @@ import { useBulkSelection, namesOf, bulkAlert } from '../shell/useBulkSelection'
 import { BulkBar, BulkHeadCell, BulkCell, BulkResult } from '../shell/BulkBar';
 import './registration.css';
 import EmptyState from '../shell/EmptyState';
+import { QUICK_REASONS } from '../shell/reasonTexts';
 import { TableSkeleton } from '../shell/TableSkeleton';
 import { useRowGlide } from '../shell/useRowGlide';
 
@@ -103,6 +104,7 @@ function TermActivationsPage() {
                 message: 'The student is told that the request was not approved, with your reason.',
                 label: 'Reason (optional)',
                 maxLength: 500,
+                suggestions: QUICK_REASONS.rejectActivation,
                 confirmLabel: 'Reject',
                 danger: true
             });

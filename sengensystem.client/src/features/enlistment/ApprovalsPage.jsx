@@ -11,6 +11,7 @@ import './enlistment.css';
 import SeatCountCheck from './SeatCountCheck';
 import UnitOverloads from './UnitOverloads';
 import EmptyState from '../shell/EmptyState';
+import QuickReasons from '../shell/QuickReasons';
 import { TableSkeleton } from '../shell/TableSkeleton';
 import { useRowGlide } from '../shell/useRowGlide';
 
@@ -486,6 +487,8 @@ function ApprovalsPage() {
                                         {row.status === 'Requested' && (
                                             rejecting?.requestId === row.requestId ? (
                                                 <div className="enl-reject-form">
+                                                    <QuickReasons kind="rejectSeat" multiline={false} value={rejecting.reason}
+                                                        onChange={reason => setRejecting({ ...rejecting, reason })} />
                                                     <input
                                                         type="text" placeholder="Reason (optional)"
                                                         value={rejecting.reason}
@@ -515,6 +518,8 @@ function ApprovalsPage() {
                                         {row.status === 'Approved' && (
                                             dropping?.requestId === row.requestId ? (
                                                 <div className="enl-reject-form">
+                                                    <QuickReasons kind="releaseSeat" multiline={false} value={dropping.reason}
+                                                        onChange={reason => setDropping({ ...dropping, reason })} />
                                                     <input
                                                         type="text" placeholder="Reason (optional)"
                                                         value={dropping.reason}

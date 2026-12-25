@@ -14,6 +14,7 @@ import { useModalFocus } from '../shell/useModalFocus';
 import { useGuardedClose } from '../shell/useUnsaved';
 import '../registration/registration.css';
 import './evaluation.css';
+import QuickReasons from '../shell/QuickReasons';
 
 /* FR-EVAL: the Registrar rules, subject by subject, on what a transferee's previous schooling
    counts for here. That ruling settles two things at once — the subjects the student still has to
@@ -556,6 +557,7 @@ function EvaluationSheet({ registrationId, onClose, onChanged, onAlert }) {
 
                                     <label className="eval-remarks">
                                         <span>Remarks <em>(printed on the evaluation sheet)</em></span>
+                                        <QuickReasons kind="evaluation" value={remarks} disabled={completed || busy} onChange={setRemarks} />
                                         <textarea
                                             rows={2}
                                             value={remarks}

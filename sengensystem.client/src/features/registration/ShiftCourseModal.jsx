@@ -3,6 +3,7 @@ import SetupModal from '../academic/SetupModal';
 import { previewShift, shiftProgram } from './api';
 import { programOptions } from './options';
 import { notifySuccess, notifyError } from '../shell/notify';
+import QuickReasons from '../shell/QuickReasons';
 
 /* FR-SIS-22: the Registrar moves a student to another course of the school (a shiftee).
 
@@ -134,6 +135,7 @@ export default function ShiftCourseModal({ registration, onClose, onShifted }) {
 
             <div className="field">
                 <label htmlFor="shift-reason">Reason *</label>
+                <QuickReasons kind="shiftCourse" value={reason} disabled={busy} onChange={v => setReason(v.slice(0, 500))} />
                 <textarea id="shift-reason" rows={3} maxLength={500} value={reason} disabled={busy}
                     placeholder="For example: approved shifting form of 12/20/2026"
                     aria-describedby="shift-reason-hint"

@@ -21,9 +21,11 @@ export function confirmAction(options) {
    when nothing was written), or to null when the person cancels:
 
      const reason = await askText({ title: 'Reject?', label: 'Reason (optional)', danger: true });
-     if (reason === null) return; */
-export function askText({ label, maxLength = 500, ...options }) {
-    return ask({ ...options, input: { label, maxLength } });
+     if (reason === null) return;
+
+   `suggestions` ([{ title, message }], e.g. from reasonTexts.js) puts ready-made reasons above the box. */
+export function askText({ label, maxLength = 500, suggestions = null, ...options }) {
+    return ask({ ...options, input: { label, maxLength, suggestions } });
 }
 
 function ask({

@@ -4,6 +4,7 @@ import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 import { Modal } from '../ojt/shared';
 import { formatPHT } from '../registration/options';
+import QuickReasons from '../shell/QuickReasons';
 
 /* FR-ENL-09/26: every student may hold up to the unit limit on the Parameters page (25 by default)
    each term. Going over it needs the Registrar: this card lists who has an overload this term,
@@ -183,6 +184,7 @@ function OverloadDialog({ student: initial, limit, max, onClose, onSaved }) {
                     </div>
                     <div className="field">
                         <label htmlFor="ov-reason">Reason</label>
+                        <QuickReasons kind="overload" value={reason} onChange={setReason} />
                         <textarea id="ov-reason" rows={3} value={reason} onChange={e => setReason(e.target.value)}
                             placeholder="For example: graduating this term and needs the back subject" />
                         <p className="field-hint">Recorded in the audit trail. The student is told they may take more units.</p>
