@@ -135,7 +135,7 @@ function PreEnrollmentPage() {
 
             <form className="card" style={{ padding: '1.1rem 1.3rem', marginBottom: '1.3rem' }} onSubmit={upload}>
                 <div style={{ display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <input
+                    <input aria-label="Pre-enrollment list (Excel file)"
                         ref={inputRef}
                         type="file"
                         accept=".xlsx"

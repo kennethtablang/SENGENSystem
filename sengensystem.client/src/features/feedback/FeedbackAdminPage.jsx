@@ -86,7 +86,7 @@ export default function FeedbackAdminPage() {
                 </div>
                 <div className="reg-controls">
                     <form onSubmit={e => { e.preventDefault(); setAppliedSearch(search); }} className="reg-search">
-                        <input
+                        <input aria-label="Search reference, title, or reporter"
                             type="search" placeholder="Search reference, title, or reporter" size={36}
                             value={search} onChange={e => setSearch(e.target.value)}
                         />

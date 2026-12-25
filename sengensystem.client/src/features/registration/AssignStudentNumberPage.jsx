@@ -107,7 +107,7 @@ function AssignStudentNumberPage() {
                 </div>
                 <div className="reg-controls">
                     <form className="reg-search" onSubmit={submitSearch}>
-                        <input
+                        <input aria-label="Registration no., name, or student no."
                             type="search"
                             value={search}
                             onChange={e => setSearch(e.target.value)}
@@ -183,7 +183,7 @@ function AssignStudentNumberPage() {
                                                 : <span className="chip chip-yellow">Pending</span>}
                                         </td>
                                         <td>
-                                            <input
+                                            <input aria-label={`Student ID for ${r.fullName}`}
                                                 className="reg-inline-input"
                                                 type="text"
                                                 value={draft}

@@ -735,9 +735,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  /* --heat runs 0–1; the blue tint deepens with the class count. */
-  background: color-mix(in srgb, var(--sti-blue) calc(var(--heat, 0) * 82%), var(--bg-wash));
-  transition: outline-color 0.15s ease;
+  /* --heat runs 0–1; the blue tint deepens with the class count. It stops at 45% blue so the dark
+     number stays readable (4.5:1); busier cells jump to the deep blues below, where it turns white. */
+  background: color-mix(in srgb, var(--sti-blue) calc(var(--heat, 0) * 75%), var(--bg-wash));
+  transition: outline-color var(--dur-hover) var(--ease-out);
   outline: 1px solid transparent;
 }
 
@@ -754,6 +755,10 @@
 
 /* On the deepest blues the number turns white. */
 /* Dark keeps light numbers and a shallower ramp instead. */
+.heat-cell.is-hot {
+  background: color-mix(in srgb, var(--sti-blue) calc(75% + (var(--heat, 0) - 0.6) * 50%), var(--bg-wash));
+}
+
 .heat-cell.is-hot .heat-num {
   color: #fff;
 }

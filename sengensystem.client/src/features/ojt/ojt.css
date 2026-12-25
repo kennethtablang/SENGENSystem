@@ -157,7 +157,7 @@
 .sx-steps li.is-current { border-color: var(--sti-blue); box-shadow: 0 0 0 2px var(--sti-blue-dim); }
 .sx-steps li.is-current strong { color: var(--sti-blue); }
 .sx-steps li.is-hold { border-color: var(--down); background: var(--down-dim); }
-.sx-steps li.is-hold strong { color: var(--down); }
+.sx-steps li.is-hold strong { color: var(--down-ink); }
 
 .sx-dl {
   display: grid;
@@ -317,7 +317,7 @@
   border-radius: 999px;
   font-size: 0.72rem;
   background: var(--down-dim);
-  color: var(--down);
+  color: var(--down-ink);
 }
 
 .sx-queue-no {
@@ -389,7 +389,7 @@
 
 .chip-danger {
   background: var(--down-dim);
-  color: var(--down);
+  color: var(--down-ink);
   border-color: color-mix(in srgb, var(--down) 35%, transparent);
 }
 

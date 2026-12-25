@@ -422,7 +422,9 @@ a:hover {
 }
 
 .field input[type='date']:focus,
-.field input[type='time']:focus {
+.field input[type='time']:focus,
+.field input[type='date']:focus-within,
+.field input[type='time']:focus-within {
   background: var(--surface);
   border-color: var(--sti-blue);
   box-shadow: 0 0 0 4px var(--sti-blue-dim);
@@ -1233,6 +1235,19 @@ input[type='file']::file-selector-button {
 :focus-visible {
   outline: 2px solid var(--sti-blue);
   outline-offset: 2px;
+}
+
+/* A date or time field reached with Tab puts focus on the day or month inside it, so the field itself
+   matches only :focus-within, never :focus-visible, and showed no focus at all. Kept low in specificity
+   so form fields keep their own ring (above) and only bare ones, like the Audit trail filter, use this. */
+:where(input[type='date'], input[type='time'], input[type='datetime-local']):focus-within {
+  outline: 2px solid var(--sti-blue);
+  outline-offset: 2px;
+}
+
+:root[data-focus='bold'] :where(input[type='date'], input[type='time'], input[type='datetime-local']):focus-within {
+  outline-width: 3px;
+  outline-offset: 3px;
 }
 
 /* Text for screen readers only — visually gone, but still in the accessibility tree and still

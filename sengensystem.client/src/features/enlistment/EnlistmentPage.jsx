@@ -226,7 +226,7 @@ function EnlistmentPage() {
                     </p>
                 </div>
                 <div className="enl-controls">
-                    <input
+                    <input aria-label="Search subject or section"
                         type="search" placeholder="Search subject or section…"
                         value={search} onChange={e => setSearch(e.target.value)}
                     />

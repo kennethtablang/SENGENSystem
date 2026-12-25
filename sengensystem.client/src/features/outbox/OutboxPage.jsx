@@ -127,7 +127,7 @@ export default function OutboxPage() {
                 </div>
                 <div className="reg-controls">
                     <form onSubmit={e => { e.preventDefault(); setAppliedSearch(search); }} className="reg-search">
-                        <input
+                        <input aria-label="Search address or subject"
                             type="search" placeholder="Search address or subject"
                             value={search} onChange={e => setSearch(e.target.value)}
                         />

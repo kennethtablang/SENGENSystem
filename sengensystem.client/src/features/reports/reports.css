@@ -104,7 +104,7 @@
 
 .chip-down {
   background: var(--down-dim);
-  color: var(--down);
+  color: var(--down-ink);
 }
 
 /* Per-row report actions: the same load report in either format. */

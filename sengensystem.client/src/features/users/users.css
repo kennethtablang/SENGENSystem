@@ -116,7 +116,7 @@
 
 .chip-inactive {
   background: var(--down-dim);
-  color: var(--down);
+  color: var(--down-ink);
 }
 
 /* ---------- Modal internals (uses the global .modal shell) ---------- */

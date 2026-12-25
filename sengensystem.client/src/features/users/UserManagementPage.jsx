@@ -340,7 +340,7 @@ function UserManagementPage() {
                 </div>
                 <div className="users-controls">
                     <form className="users-search" onSubmit={e => { e.preventDefault(); setAppliedSearch(search); }}>
-                        <input type="search" placeholder="Search name or email" value={search} onChange={e => setSearch(e.target.value)} />
+                        <input aria-label="Search name or email" type="search" placeholder="Search name or email" value={search} onChange={e => setSearch(e.target.value)} />
                     </form>
                     <label className="users-filter">
                         <span>Role</span>

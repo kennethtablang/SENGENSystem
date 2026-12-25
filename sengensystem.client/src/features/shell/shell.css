@@ -659,7 +659,7 @@
 
 .user-menu-signout:hover {
   background: var(--down-dim);
-  color: var(--down);
+  color: var(--down-ink);
 }
 
 .user-menu-signout:hover svg {

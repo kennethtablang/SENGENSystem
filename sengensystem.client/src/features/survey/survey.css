@@ -324,7 +324,7 @@
    chip set in index.css has no negative variant, so scope one here off the existing down tokens. */
 .chip-red {
   background: var(--down-dim);
-  color: var(--down);
+  color: var(--down-ink);
 }
 
 /* ---------- Collection window (the Super Admin's "enough responses" control) ---------- */

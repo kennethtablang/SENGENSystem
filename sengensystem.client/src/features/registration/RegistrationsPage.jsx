@@ -286,7 +286,7 @@ function RegistrationsPage() {
                 </div>
                 <div className="reg-controls">
                     <form onSubmit={e => { e.preventDefault(); setAppliedSearch(search); }} className="reg-search">
-                        <input
+                        <input aria-label="Search name or student no."
                             type="search" placeholder="Search name or student no."
                             value={search} onChange={e => setSearch(e.target.value)}
                         />

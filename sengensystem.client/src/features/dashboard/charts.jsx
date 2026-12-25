@@ -307,7 +307,7 @@ export function Heatmap({ cells }) {
                             <Tip
                                 as="div"
                                 key={`${d}-${h}`}
-                                className={`heat-cell${max > 0 && n / max > 0.7 ? ' is-hot' : ''}`}
+                                className={`heat-cell${max > 0 && n / max > 0.6 ? ' is-hot' : ''}`}
                                 style={{ '--heat': max === 0 ? 0 : n / max }}
                                 content={<TipBody
                                     title={`${d} ${label(h)}–${label(h + 1)}`}

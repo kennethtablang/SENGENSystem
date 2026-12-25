@@ -454,7 +454,7 @@ export default function ScheduleBoardPage() {
                                     {cohorts.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
                                 </select>
                             </label>
-                            <input
+                            <input aria-label="Search subject"
                                 className="board-search"
                                 type="search"
                                 placeholder="Search subject…"

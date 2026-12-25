@@ -335,7 +335,7 @@ function StaffBoard() {
                 </div>
                 <div className="reg-controls">
                     <form onSubmit={e => { e.preventDefault(); setAppliedSearch(search); }} className="reg-search">
-                        <input
+                        <input aria-label="Search name, registration no., or Student ID"
                             type="search" placeholder="Search name, registration no., or Student ID" size={42}
                             value={search} onChange={e => setSearch(e.target.value)}
                         />

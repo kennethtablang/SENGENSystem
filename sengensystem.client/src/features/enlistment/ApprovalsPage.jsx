@@ -293,7 +293,7 @@ function ApprovalsPage() {
                 </div>
                 <div className="reg-controls">
                     <form onSubmit={e => { e.preventDefault(); setAppliedSearch(search); }} className="reg-search">
-                        <input
+                        <input aria-label="Search student or section"
                             type="search" placeholder="Search student or section…"
                             value={search} onChange={e => setSearch(e.target.value)}
                         />

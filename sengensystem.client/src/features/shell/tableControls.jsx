@@ -10,7 +10,7 @@ export function TableSearch({ value, onChange, placeholder = 'Filter…', label 
     return (
         <label className="table-search">
             {label && <span className="table-search-label">{label}</span>}
-            <input
+            <input aria-label={label ? undefined : placeholder.replace(/…$/, '')}
                 type="search"
                 value={value}
                 placeholder={placeholder}

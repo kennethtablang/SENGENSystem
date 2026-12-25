@@ -111,7 +111,7 @@ export default function FacultyAssignModal({ faculty, semesterId, onClose, onSav
             )}
 
             <div className="fl-filters">
-                <input type="search" className="fl-search" placeholder="Search code or title"
+                <input aria-label="Search code or title" type="search" className="fl-search" placeholder="Search code or title"
                     value={search} onChange={e => setSearch(e.target.value)} />
                 <label className="fl-filter">
                     <span>Course</span>
