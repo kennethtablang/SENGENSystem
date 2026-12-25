@@ -79,6 +79,44 @@ namespace SENGENSystem.Server.Tests.Integration
             return (clearanceId, first.GetProperty("officeId").GetGuid());
         }
 
+        /// <summary>NFR-05: the student sees where each office is and when it signs, as the School Admin entered them.</summary>
+        [SqlFact]
+        public async Task An_offices_location_and_hours_show_on_the_students_clearance()
+        {
+            var s = new EnlistmentScenario(app);
+            var term = await s.ActiveTermAsync();
+            await SetPeriodAsync(term, closesInDays: 30);
+            var admin = await app.SignedInAsync("admin@stialaminos.local", "Admin@Sengen2026");
+            var setup = await JsonAsync(await admin.GetAsync("/api/clearance/setup"));
+            var cashier = setup.GetProperty("offices").EnumerateArray().First(o => o.GetProperty("kind").GetString() == "Cashier");
+            var id = cashier.GetProperty("id").GetGuid();
+            object Body(string? location, string? hours) => new
+            {
+                name = cashier.GetProperty("name").GetString(), kind = "Cashier", signOrder = cashier.GetProperty("signOrder").GetInt32(), isActive = true, location, officeHours = hours
+            };
+            try
+            {
+                Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/clearance/setup/offices/{id}", Body(new string('x', 121), null))).StatusCode);
+                await JsonAsync(await admin.PutAsJsonAsync($"/api/clearance/setup/offices/{id}", Body("  Ground floor, window 2 ", "Mon–Fri, 8:00 AM–5:00 PM")));
+
+                var (_, email) = await s.StudentAsync(term);
+                var student = await app.SignedInAsync(email, EnlistmentScenario.StudentPassword);
+                await JsonAsync(await student.PostAsync("/api/clearance/me/request", null));
+                var head = await app.SignedInAsync(AcademicHead, StaffPassword);
+                var clearanceId = (await JsonAsync(await student.GetAsync("/api/clearance/me"))).GetProperty("clearance").GetProperty("id").GetGuid();
+                await JsonAsync(await head.PostAsJsonAsync("/api/clearance/requests/decide", new { clearanceIds = new[] { clearanceId }, action = "approve" }));
+                var item = (await JsonAsync(await student.GetAsync("/api/clearance/me"))).GetProperty("clearance").GetProperty("items").EnumerateArray()
+                    .Single(i => i.GetProperty("officeId").GetGuid() == id);
+                Assert.Equal(("Ground floor, window 2", "Mon–Fri, 8:00 AM–5:00 PM"), (item.GetProperty("location").GetString(), item.GetProperty("officeHours").GetString()));
+            }
+            finally
+            {
+                await JsonAsync(await admin.PutAsJsonAsync($"/api/clearance/setup/offices/{id}", Body(" ", null))); // blank clears it
+            }
+            Assert.Equal(JsonValueKind.Null, (await JsonAsync(await admin.GetAsync("/api/clearance/setup"))).GetProperty("offices").EnumerateArray()
+                .Single(o => o.GetProperty("id").GetGuid() == id).GetProperty("location").ValueKind);
+        }
+
         [SqlFact]
         public async Task Closing_reminders_go_out_once_to_students_and_offices_then_the_School_Admin_gets_the_remaining_list()
         {

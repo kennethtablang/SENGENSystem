@@ -174,6 +174,8 @@ namespace SENGENSystem.Server.Features.Clearance
             officeId = office.Id,
             office = office.Name,
             kind = office.Kind.ToString(),
+            location = office.Location,
+            officeHours = office.OfficeHours,
             signOrder = i.SignOrder,
             status = i.Status.ToString(),
             signedBy = i.SignedByName,

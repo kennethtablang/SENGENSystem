@@ -722,3 +722,7 @@
   .cp-def-notes { grid-template-columns: 1fr; }
   .cp-def-notes dd { margin-bottom: 0.3rem; }
 }
+/* A clearance office's location and hours */
+.sx-where { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; margin: 0.3rem 0 0; font-size: 0.9em; }
+.sx-where strong { color: var(--sti-blue); font-weight: 600; margin-right: 0.25rem; }
+

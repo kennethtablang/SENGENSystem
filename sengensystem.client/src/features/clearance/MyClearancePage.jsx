@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getMyClearance, requestClearance, requestSigning, uploadProof, downloadCertificate } from './api';
+import { OfficeWhere } from './OfficeWhere';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 import { pollWhileShown } from '../shell/pollWhileShown';
@@ -197,6 +198,7 @@ function SignatureStep({ item, busy, onRequest }) {
                 <strong>{item.signOrder}. {item.office}</strong>
                 <StatusChip status={item.status} />
             </div>
+            {!['Signed', 'Waived'].includes(item.status) && <OfficeWhere office={item} />}
             {item.status === 'Signed' && <span>Signed by {item.signedBy} · {fmtWhen(item.signedAtUtc)}</span>}
             {item.status === 'Waived' && <span>Waived: {item.waiveReason}</span>}
             {item.status === 'Locked' && <span>Opens once the office before it signs.</span>}

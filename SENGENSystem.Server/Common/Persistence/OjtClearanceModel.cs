@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SENGENSystem.Server.Domain;
+using SENGENSystem.Server.Features.Clearance;
 
 namespace SENGENSystem.Server.Common.Persistence
 {
@@ -248,6 +249,8 @@ namespace SENGENSystem.Server.Common.Persistence
             {
                 office.Property(o => o.Name).HasMaxLength(100).IsRequired();
                 office.Property(o => o.Kind).HasConversion<string>().HasMaxLength(20);
+                office.Property(o => o.Location).HasMaxLength(ClearanceSetupEndpoints.WhereMaxLength);
+                office.Property(o => o.OfficeHours).HasMaxLength(ClearanceSetupEndpoints.WhereMaxLength);
                 office.HasIndex(o => o.Name).IsUnique();
             });
 

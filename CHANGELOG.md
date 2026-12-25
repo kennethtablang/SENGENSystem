@@ -33,6 +33,7 @@ The student Android app has its own number, because it is released separately (`
 - The Help page now says how to set a new password yourself with "Forgot password?".
 - Subject enlistment shows how many units you may take this term and how many you have. A subject that would put you over the limit says to ask the Registrar for an overload.
 - **Owlie AI:** when the school turns it on, a round owl button at the bottom right of every page opens Owlie, a help assistant you can ask how to do things in SEN-GEN. It links to the page you need, can't see your records, and the conversation is kept only until you close the browser.
+- **Where is the office?** My clearance shows where each office is and its office hours, once the school has entered them.
 
 ### Staff
 
@@ -61,6 +62,7 @@ The student Android app has its own number, because it is released separately (`
 - A Faculty member made or edited in User management gets the teaching profile Faculty load needs: department, Employee ID (optional) and load ceiling (24 units unless set). All three show beside the role and can be changed later. The ceiling can't go below the units already assigned this semester, and two teachers can't share an Employee ID.
 - **Unit limit and overloads:** a student may take up to 25 units a term by default; the limit is changed on the Parameters page. Under Enlistment approvals → Unit overloads, the Registrar can let one student take more for the term, with a reason, and change or remove it later. The student is notified, and each change is in the audit trail. Installations that had no limit get 25 when they update.
 - **Owlie AI switch:** the Super Admin turns Owlie AI on or off for everyone under Settings > Owlie AI. It is off until then, the screen says whether the server has its AI service key, and each change is in the audit trail.
+- **Office location and hours:** Clearance setup takes each office's location and office hours (both optional), shown to students on My clearance.
 
 - **Smoother, calmer motion:** buttons answer a press at once. Menus grow from the button that opened them and shrink back when closed. Side drawers slide back to their edge when closed. Approved or new rows glide into place in Enlistment approvals, Term activations and the signing queue, while sorting and paging stay instant. The busiest tables keep their rows on screen while they refresh, instead of blinking to "Loading…". A loading message or placeholder table appears only when loading takes longer than a moment. Bouncing icons and the dashboard's pulsing step are calmer, and the sign-in and registration pages open faster. With Reduce motion on, dialogs, drawers and menus only fade, briefly.
 

@@ -13,7 +13,7 @@ using SENGENSystem.Server.Domain;
 
 namespace SENGENSystem.Server.Features.Clearance
 {
-    public record OfficeRequest(string? Name, string? Kind, int SignOrder, bool IsActive);
+    public record OfficeRequest(string? Name, string? Kind, int SignOrder, bool IsActive, string? Location = null, string? OfficeHours = null);
 
     public record SignatoryRequest(Guid OfficeId, Guid UserId, string? ValidFrom, string? ValidTo, bool IsSubstitute);
 
@@ -86,6 +86,8 @@ namespace SENGENSystem.Server.Features.Clearance
                     kind = o.Kind.ToString(),
                     signOrder = o.SignOrder,
                     isActive = o.IsActive,
+                    location = o.Location,
+                    officeHours = o.OfficeHours,
                     signatories = signatories.Where(s => s.OfficeId == o.Id).OrderBy(s => s.IsSubstitute).Select(s => new
                     {
                         id = s.Id,
@@ -146,12 +148,24 @@ namespace SENGENSystem.Server.Features.Clearance
             return list;
         }
 
+        public const int WhereMaxLength = 120;
+
+        /// <summary>Trimmed, or null when blank.</summary>
+        private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+        private static string Where(ClearanceOffice o) =>
+            string.Join(", ", new[] { o.Location is null ? null : $"at {o.Location}", o.OfficeHours is null ? null : $"hours {o.OfficeHours}" }.Where(s => s is not null));
+
         private static async Task<IResult?> ValidateOfficeAsync(AppDbContext db, OfficeRequest r, Guid? id, CancellationToken ct)
         {
             var name = (r.Name ?? string.Empty).Trim();
             if (name.Length is < 2 or > 100) return Bad("Give the office a name (2–100 characters).");
             if (!Enum.TryParse<ClearanceOfficeKind>(r.Kind, true, out var kind)) return Bad("Choose the office kind.");
             if (r.SignOrder is < 1 or > 50) return Bad("The signing order must be between 1 and 50.");
+            if (Clean(r.Location)?.Length > WhereMaxLength || Clean(r.OfficeHours)?.Length > WhereMaxLength)
+            {
+                return Bad($"Keep the location and the office hours to {WhereMaxLength} characters each.");
+            }
             if (await db.ClearanceOffices.AnyAsync(o => o.Name == name && o.Id != id, ct)) return Bad("Another office already has that name.");
             if (kind != ClearanceOfficeKind.Other && r.IsActive
                 && await db.ClearanceOffices.AnyAsync(o => o.Kind == kind && o.IsActive && o.Id != id, ct))
@@ -193,7 +207,9 @@ namespace SENGENSystem.Server.Features.Clearance
                 Name = request.Name!.Trim(),
                 Kind = Enum.Parse<ClearanceOfficeKind>(request.Kind!, true),
                 SignOrder = request.SignOrder,
-                IsActive = request.IsActive
+                IsActive = request.IsActive,
+                Location = Clean(request.Location),
+                OfficeHours = Clean(request.OfficeHours)
             };
             db.ClearanceOffices.Add(office);
             foreach (var typeId in await db.ClearanceTypes.Select(t => t.Id).ToListAsync(ct))
@@ -212,14 +228,16 @@ namespace SENGENSystem.Server.Features.Clearance
             var office = await db.ClearanceOffices.FirstOrDefaultAsync(o => o.Id == id, ct);
             if (office is null) return Results.NotFound(new { message = "Office not found." });
             if (await ValidateOfficeAsync(db, request, id, ct) is { } refusal) return refusal;
-            var before = $"{office.Name}, {office.Kind}, order {office.SignOrder}, {(office.IsActive ? "active" : "inactive")}";
+            var before = $"{office.Name}, {office.Kind}, order {office.SignOrder}, {(office.IsActive ? "active" : "inactive")}{(Where(office) is { Length: > 0 } w ? ", " + w : string.Empty)}";
             office.Name = request.Name!.Trim();
             office.Kind = Enum.Parse<ClearanceOfficeKind>(request.Kind!, true);
             if (office.SignOrder != request.SignOrder) await MakeRoomAsync(db, request.SignOrder, id, ct);
             office.SignOrder = request.SignOrder;
             office.IsActive = request.IsActive;
+            office.Location = Clean(request.Location);
+            office.OfficeHours = Clean(request.OfficeHours);
             audit.Record(AuditAction.ClearanceSetupChanged,
-                $"Changed clearance office from ({before}) to ({office.Name}, {office.Kind}, order {office.SignOrder}, {(office.IsActive ? "active" : "inactive")}).",
+                $"Changed clearance office from ({before}) to ({office.Name}, {office.Kind}, order {office.SignOrder}, {(office.IsActive ? "active" : "inactive")}{(Where(office) is { Length: > 0 } after ? ", " + after : string.Empty)}).",
                 nameof(ClearanceOffice), office.Id.ToString());
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { message = "Office saved. Clearances already open keep their order." });

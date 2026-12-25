@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getClearanceSetup, createOffice, updateOffice, addSignatory, removeSignatory, savePeriod, createClearanceType, updateClearanceType } from './api';
+import { OfficeWhere } from './OfficeWhere';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 import { Modal } from '../ojt/shared';
@@ -94,6 +95,7 @@ export default function ClearanceSetupPage() {
                             <button type="button" className="btn btn-sm" onClick={() => setAssigning(o)}>Assign signatory</button>
                         </div>
                     </div>
+                    <OfficeWhere office={o} empty="No location or office hours yet. Students see them on My clearance; add them with Edit." />
                     {o.signatories.length === 0 ? <div className="sx-note is-danger">No signatory. Students cannot get past this office.</div> : (
                         <ul className="sx-punches">
                             {o.signatories.map(s => (
@@ -240,7 +242,8 @@ function PeriodCard({ semesters, types, onSaved }) {
 function OfficeModal({ office, kinds, nextOrder, onClose, onSaved }) {
     const isNew = !office.id;
     const [form, setForm] = useState({
-        name: office.name ?? '', kind: office.kind ?? 'Other', signOrder: office.signOrder ?? nextOrder, isActive: office.isActive ?? true
+        name: office.name ?? '', kind: office.kind ?? 'Other', signOrder: office.signOrder ?? nextOrder, isActive: office.isActive ?? true,
+        location: office.location ?? '', officeHours: office.officeHours ?? ''
     });
     const [busy, setBusy] = useState(false);
 
@@ -280,6 +283,14 @@ function OfficeModal({ office, kinds, nextOrder, onClose, onSaved }) {
                     <label htmlFor="of-order">Signing order</label>
                     <input id="of-order" type="number" min={1} max={50} value={form.signOrder} onChange={e => setForm(f => ({ ...f, signOrder: e.target.value }))} />
                 </div>
+            </div>
+            <div className="field">
+                <label htmlFor="of-location">Where students find it (optional)</label>
+                <input id="of-location" maxLength={120} placeholder="e.g. Ground floor, beside the lobby" value={form.location} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} />
+            </div>
+            <div className="field">
+                <label htmlFor="of-hours">Office hours (optional)</label>
+                <input id="of-hours" maxLength={120} placeholder="e.g. Mon–Fri, 8:00 AM–5:00 PM" value={form.officeHours} onChange={e => setForm(f => ({ ...f, officeHours: e.target.value }))} />
             </div>
             <label className="sx-check">
                 <input type="checkbox" checked={form.isActive} onChange={e => setForm(f => ({ ...f, isActive: e.target.checked }))} /> Active

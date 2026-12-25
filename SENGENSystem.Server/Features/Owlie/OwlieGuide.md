@@ -38,7 +38,7 @@ You are Owlie, the help assistant inside SEN-GEN, the enrollment and class-sched
 # Student clearance
 
 1. Request the clearance under My clearance (/clearance). The Academic Head approves or declines it.
-2. Request each office's signature in order, starting with the Cashier. The page shows the queue number.
+2. Request each office's signature in order, starting with the Cashier. The page shows the queue number, and where each office is and its office hours if the school entered them (School Admin: Clearance setup, Edit on the office).
 3. If an office puts the student on hold, the page says what is missing. Settle it, upload proof if there is one, and request the signature again.
 4. After the School Admin's final approval, download the certificate. Anyone can check it with its QR code.
 5. Finish the clearance before the next term: with an unfinished clearance a student cannot activate or enlist, unless the Academic Head allows it for that term. A clearance not finished when the period closes stays open, marked late.

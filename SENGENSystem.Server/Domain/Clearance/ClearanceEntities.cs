@@ -103,6 +103,12 @@ namespace SENGENSystem.Server.Domain
         public int SignOrder { get; set; }
 
         public bool IsActive { get; set; } = true;
+
+        /// <summary>Where students find the office, e.g. "Ground floor, beside the lobby" (NFR-05).</summary>
+        public string? Location { get; set; }
+
+        /// <summary>When it signs, e.g. "Mon–Fri, 8:00 AM–5:00 PM". Free text: offices keep different hours.</summary>
+        public string? OfficeHours { get; set; }
     }
 
     /// <summary>
