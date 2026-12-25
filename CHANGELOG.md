@@ -92,7 +92,7 @@ The student Android app has its own number, because it is released separately (`
 - Printing a page (Ctrl+P) leaves out the sidebar, top bar, page buttons and pop-ups, and prints every row of a table, not only the page on screen.
 - The published schedule "By week" and "By day" now list classes in time order within each day.
 - Help & about now matches the system: the student number at registration and the Student ID later, the papers to bring, who sees OJT Monitoring, the School Admin's clearance approval, shifting to another course, the OJT and Clearance overviews, and more reasons a slot cannot be requested.
-
+- Closing a dialog whose first box is selected on its own (such as Allow a unit overload) now puts the keyboard back on the button that opened it, instead of the top of the page.
 
 ### For maintainers
 

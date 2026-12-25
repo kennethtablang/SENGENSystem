@@ -25,6 +25,26 @@ const FOCUSABLE = [
    form, Escape must close the question and leave the form. */
 const openDialogs = [];
 
+/* The last few elements that held focus, newest last. A field with autoFocus inside a dialog takes
+   focus while the dialog is first drawn, before the effect below runs, so by then
+   document.activeElement is that field and not the button that opened the dialog. The opener is
+   then the newest one outside the dialog. */
+const recentFocus = [];
+document.addEventListener('focusin', e => {
+    recentFocus.push(e.target);
+    if (recentFocus.length > 8) recentFocus.shift();
+}, true);
+
+function opener(dialog) {
+    const now = document.activeElement;
+    if (now && dialog && !dialog.contains(now) && now !== document.body) return now;
+    for (let i = recentFocus.length - 1; i >= 0; i--) {
+        const el = recentFocus[i];
+        if (el.isConnected && !dialog?.contains(el)) return el;
+    }
+    return now;
+}
+
 export function useModalFocus({ onEscape, enabled = true } = {}) {
     const ref = useRef(null);
     /* Captured in a ref rather than state: it must survive every re-render of the dialog, and
@@ -33,8 +53,8 @@ export function useModalFocus({ onEscape, enabled = true } = {}) {
     const returnTo = useRef(null);
 
     useEffect(() => {
-        returnTo.current = document.activeElement;
         const node = ref.current;
+        returnTo.current = opener(node);
 
         /* Focus the first real control, not the dialog container. Landing on the close button is
            the common outcome and it is a reasonable one — it tells the user immediately how to get
