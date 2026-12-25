@@ -129,6 +129,35 @@ namespace SENGENSystem.Server.Tests.Integration
             Assert.Equal(JsonValueKind.Null, hidden.GetProperty("howToSettle").ValueKind);
             Assert.Equal(JsonValueKind.Null, hidden.GetProperty("amount").ValueKind);
 
+            // The same rule on the other pages that show notes. The Registrar posts a fee of its own: the Cashier,
+            // checking the student, sees that the Registrar has an item but not its details or amount; on
+            // Clearance status (and its export) the amount is the Registrar's and the Academic Head's to see.
+            var registrarOffice = (await JsonAsync(await registrar.GetAsync("/api/clearance/staff/offices")))
+                .GetProperty("offices").EnumerateArray().First(o => o.GetProperty("kind").GetString() == "Registrar").GetProperty("id").GetGuid();
+            await JsonAsync(await registrar.PostAsJsonAsync("/api/clearance/staff/deficiencies", new
+            {
+                officeId = registrarOffice, studentRegistrationId = registration.Id, category = "Transcript fee",
+                details = "Transcript request fee not yet paid.", amount = 150m, howToSettle = "Pay at the Registrar's window."
+            }));
+
+            var signing = await JsonAsync(await cashier.GetAsync($"/api/clearance/staff/signing/{requestId}"));
+            var theirs = signing.GetProperty("deficiencies").EnumerateArray().Single(d => d.GetProperty("officeId").GetGuid() == registrarOffice);
+            Assert.Equal("Transcript fee", theirs.GetProperty("category").GetString());
+            Assert.Equal(JsonValueKind.Null, theirs.GetProperty("amount").ValueKind);
+            Assert.DoesNotContain("not yet paid", signing.GetRawText());
+            Assert.DoesNotContain("Registrar's window", signing.GetRawText());
+            var cashierOwn = signing.GetProperty("deficiencies").EnumerateArray().Single(d => d.GetProperty("officeId").GetGuid() != registrarOffice);
+            Assert.Contains("laboratory fee", cashierOwn.GetProperty("details").GetString());
+
+            decimal? AmountOn(JsonElement overview) => overview.GetProperty("rows").EnumerateArray()
+                .Single(r => r.GetProperty("id").GetGuid() == clearanceId).GetProperty("openDeficiencies").EnumerateArray()
+                .Single(d => d.GetProperty("category").GetString() == "Transcript fee").GetProperty("amount") is { ValueKind: JsonValueKind.Number } a
+                ? a.GetDecimal() : null;
+            var byName = $"/api/clearance/staff/overview?q={Uri.EscapeDataString(lastName)}";
+            Assert.Null(AmountOn(await JsonAsync(await cashier.GetAsync(byName))));
+            Assert.Equal(150m, AmountOn(await JsonAsync(await registrar.GetAsync(byName))));
+            Assert.Equal(150m, AmountOn(await JsonAsync(await head.GetAsync(byName))));
+
             // The School Admin and the Super Admin see it too; a student never does.
             var admin = await app.SignedInAsync(SchoolAdmin, "Admin@Sengen2026");
             var super = await app.SignedInAsync(SuperAdmin, SengenAppFactory.SuperAdminPassword);

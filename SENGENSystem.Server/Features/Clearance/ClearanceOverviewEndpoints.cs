@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using SENGENSystem.Server.Common;
@@ -38,12 +39,14 @@ namespace SENGENSystem.Server.Features.Clearance
             List<Deficiency> OpenDeficiencies);
 
         /// <summary>The chosen term (or the active one), its clearances, filtered.</summary>
-        private static async Task<Overview> LoadAsync(Guid? semesterId, string? status, string? q, AppDbContext db, CancellationToken ct)
+        private static async Task<Overview> LoadAsync(Guid? semesterId, string? status, string? q, ClaimsPrincipal principal, AppDbContext db, CancellationToken ct)
         {
             var semester = semesterId is { } id
                 ? await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct)
                 : await db.Semesters.AsNoTracking().FirstOrDefaultAsync(s => s.IsActive, ct);
             if (semester is null) return new Overview(null, [], [], [], []);
+            // An amount is one office's business: other offices see the open item, not what is owed.
+            var visible = await ClearanceCommon.NotesVisibleAsync(db, principal, ct);
 
             var periods = await ClearanceCommon.PeriodsAsync(db, semester.Id, ct);
             var periodIds = periods.Select(p => p.Id).ToList();
@@ -81,7 +84,7 @@ namespace SENGENSystem.Server.Features.Clearance
                     c.Status == ClearanceStatus.Open ? next?.Office?.Name : null,
                     c.Status == ClearanceStatus.Open ? next?.Status.ToString() : null,
                     open.Where(d => d.StudentRegistrationId == reg.Id)
-                        .Select(d => new OverviewDeficiencyDto(d.Office!.Name, d.Category, d.Amount)).ToList(),
+                        .Select(d => new OverviewDeficiencyDto(d.Office!.Name, d.Category, visible(d.OfficeId) ? d.Amount : null)).ToList(),
                     c.Items.OrderBy(i => i.SignOrder)
                         .Select(i => new OverviewItemDto(i.Id, i.Office!.Name, i.Status.ToString(), i.SignedByName, i.WaiveReason)).ToList(),
                     cert is null ? null : new OverviewCertificateDto(cert.Id, cert.ReferenceNo, ClearanceCommon.Utc(cert.IssuedAtUtc),
@@ -98,9 +101,9 @@ namespace SENGENSystem.Server.Features.Clearance
         }
 
         // GET /api/clearance/staff/overview?semesterId=&status=&q=
-        private static async Task<IResult> OverviewAsync(Guid? semesterId, string? status, string? q, AppDbContext db, CancellationToken ct)
+        private static async Task<IResult> OverviewAsync(Guid? semesterId, string? status, string? q, ClaimsPrincipal principal, AppDbContext db, CancellationToken ct)
         {
-            var o = await LoadAsync(semesterId, status, q, db, ct);
+            var o = await LoadAsync(semesterId, status, q, principal, db, ct);
             var semesters = await db.Semesters.AsNoTracking()
                 .Where(s => s.IsActive || db.ClearancePeriods.Any(p => p.SemesterId == s.Id))
                 .OrderByDescending(s => s.StartDate)
@@ -144,9 +147,9 @@ namespace SENGENSystem.Server.Features.Clearance
         }
 
         // GET /api/clearance/staff/overview/export?semesterId=&status=&q= — the same rows as Excel (SH-08).
-        private static async Task<IResult> ExportAsync(Guid? semesterId, string? status, string? q, AppDbContext db, CancellationToken ct)
+        private static async Task<IResult> ExportAsync(Guid? semesterId, string? status, string? q, ClaimsPrincipal principal, AppDbContext db, CancellationToken ct)
         {
-            var o = await LoadAsync(semesterId, status, q, db, ct);
+            var o = await LoadAsync(semesterId, status, q, principal, db, ct);
             if (o.Semester is null) return Results.Conflict(new { message = "There is no term to export." });
 
             using var book = new XLWorkbook();

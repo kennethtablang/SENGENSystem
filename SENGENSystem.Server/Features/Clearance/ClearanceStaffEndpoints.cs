@@ -447,6 +447,9 @@ namespace SENGENSystem.Server.Features.Clearance
             var ojt = (isFinal || r.Item.Office.Kind == ClearanceOfficeKind.AcademicHead) && await ClearanceOjtNote.FindAsync(db, reg, semesterId, ct) is { } note
                 ? new { status = note.Status, hours = note.Hours } : null;
 
+            // The final office judges the whole student and sees every office's notes; any other office sees its
+            // own in full and only that the others have an item (ClearanceCommon.NotesVisibleAsync).
+            Func<Guid, bool> visible = isFinal ? _ => true : await ClearanceCommon.NotesVisibleAsync(db, principal, ct);
             var type = ClearanceCommon.TypeLabel(await ClearanceCommon.PeriodsAsync(db, semesterId, ct), c.PeriodId);
             return Results.Ok(new
             {
@@ -483,7 +486,7 @@ namespace SENGENSystem.Server.Features.Clearance
                     signedAtUtc = ClearanceCommon.Utc(i.SignedAtUtc),
                     waiveReason = i.WaiveReason
                 }).ToList(),
-                deficiencies = deficiencies.Select(d => DeficiencyDto(d)).ToList(),
+                deficiencies = deficiencies.Select(d => DeficiencyDto(d, full: visible(d.OfficeId))).ToList(),
                 history = history.Select(h => new
                 {
                     queueNo = h.QueueNo,
@@ -495,7 +498,8 @@ namespace SENGENSystem.Server.Features.Clearance
             });
         }
 
-        private static object DeficiencyDto(Deficiency d, StudentRegistration? reg = null, string? term = null) => new
+        /// <summary>`full: false` keeps what the item is and where it stands, without its details, amount or proof.</summary>
+        private static object DeficiencyDto(Deficiency d, StudentRegistration? reg = null, string? term = null, bool full = true) => new
         {
             id = d.Id,
             officeId = d.OfficeId,
@@ -504,16 +508,16 @@ namespace SENGENSystem.Server.Features.Clearance
             term, // only when it is not the active one
             student = reg is null ? null : new { id = reg.Id, name = $"{reg.LastName}, {reg.FirstName}", studentNumber = reg.OfficialStudentNumber ?? reg.StudentNumber },
             category = d.Category,
-            details = d.Details,
-            amount = d.Amount,
+            details = full ? d.Details : $"The details are with {d.Office?.Name}.",
+            amount = full ? d.Amount : null,
             dueDate = d.DueDate?.ToString("yyyy-MM-dd"),
-            howToSettle = d.HowToSettle,
+            howToSettle = full ? d.HowToSettle : null,
             status = d.Status.ToString(),
             source = d.Source.ToString(),
-            proofFileId = d.ProofFileId,
-            proofNote = d.ProofNote,
+            proofFileId = full ? d.ProofFileId : null,
+            proofNote = full ? d.ProofNote : null,
             proofSubmittedAtUtc = ClearanceCommon.Utc(d.ProofSubmittedAtUtc),
-            reviewRemarks = d.ReviewRemarks,
+            reviewRemarks = full ? d.ReviewRemarks : null,
             createdAtUtc = ClearanceCommon.Utc(d.CreatedAtUtc),
             resolvedAtUtc = ClearanceCommon.Utc(d.ResolvedAtUtc)
         };

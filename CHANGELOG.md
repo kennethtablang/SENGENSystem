@@ -83,6 +83,7 @@ The student Android app has its own number, because it is released separately (`
 - Help & about now says that registering makes your SEN-GEN sign-in and emails it to you, instead of asking you to create an account and link it later.
 - Help & about no longer says your papers must be complete before you can enlist: once your registration is confirmed you can be cleared for enlistment, and missing papers are handed in later.
 - On Clearance status, a signatory office now sees the full notes and amounts only for the offices it signs for; the Academic Head, School Admin and Super Admin still see every office's notes.
+- The same holds on the Signing queue and in the Clearance status list and its Excel export: an office checking a student sees another office's deficiency as an item, without its details, amount or proof (the School Admin, who gives the final signature, still sees all).
 - Owlie turns a link into a link only when it leads to a page you can open; anything else shows as plain words.
 
 - The dashboard's Enlistment by section list no longer mixes up two sections that share a code in the same term.

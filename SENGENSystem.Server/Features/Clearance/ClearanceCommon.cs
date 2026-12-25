@@ -49,6 +49,24 @@ namespace SENGENSystem.Server.Features.Clearance
         public static async Task<bool> ActsForAsync(AppDbContext db, Guid userId, Guid officeId, CancellationToken ct) =>
             (await OfficesForAsync(db, userId, ct)).Any(o => o.Id == officeId);
 
+        /// <summary>
+        /// Whose clearance notes this person may read: the Academic Head, School Admin and Super Admin every office's;
+        /// a signatory only the offices they sign for. The rest see that an item exists, not its details, amount or proof.
+        /// Used by every page that shows notes (Clearance status, its export, the Signing queue).
+        /// </summary>
+        public static async Task<Func<Guid, bool>> NotesVisibleAsync(AppDbContext db, ClaimsPrincipal principal, CancellationToken ct)
+        {
+            if (principal.IsInRole(nameof(UserRole.AcademicHead)) || principal.IsInRole(nameof(UserRole.SchoolAdmin))
+                || principal.IsInRole(nameof(UserRole.SuperAdmin)))
+            {
+                return _ => true;
+            }
+            var mine = UserId(principal) is { } me
+                ? (await OfficesForAsync(db, me, ct)).Select(o => o.Id).ToHashSet()
+                : [];
+            return mine.Contains;
+        }
+
         /// <summary>The term's periods, one per clearance type: the semester clearance first, then by name.</summary>
         public static async Task<List<ClearancePeriod>> PeriodsAsync(AppDbContext db, Guid semesterId, CancellationToken ct) =>
             (await db.ClearancePeriods.AsNoTracking().Include(p => p.ClearanceType).Include(p => p.Semester).Where(p => p.SemesterId == semesterId).ToListAsync(ct))

@@ -42,12 +42,8 @@ namespace SENGENSystem.Server.Features.Clearance
 
         private static async Task<IResult> ProgressAsync(Guid clearanceId, ClaimsPrincipal principal, AppDbContext db, CancellationToken ct)
         {
-            var seesAll = principal.IsInRole(nameof(UserRole.AcademicHead)) || principal.IsInRole(nameof(UserRole.SchoolAdmin))
-                || principal.IsInRole(nameof(UserRole.SuperAdmin));
-            var mine = seesAll || ClearanceCommon.UserId(principal) is not { } me
-                ? new HashSet<Guid>()
-                : (await ClearanceCommon.OfficesForAsync(db, me, ct)).Select(o => o.Id).ToHashSet();
-            bool Sees(Guid officeId) => seesAll || mine.Contains(officeId);
+            var visible = await ClearanceCommon.NotesVisibleAsync(db, principal, ct);
+            bool Sees(Guid officeId) => visible(officeId);
 
             var clearance = await db.Clearances.AsNoTracking()
                 .Include(c => c.StudentRegistration)
