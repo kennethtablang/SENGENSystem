@@ -104,7 +104,7 @@ namespace SENGENSystem.Server.Common.Auth
             Own("/ojt/home", "OJT overview", "OJT Monitoring", AcademicHead, "GET /api/dashboard/subsystems"),
             Own("/ojt", "My OJT", "OJT Monitoring", Student, "/api/ojt/me/**", "/api/ojt/files/*"),
             Own("/ojt/monitoring", "OJT monitoring", "OJT Monitoring", AcademicHead, "/api/ojt/admin/students/**", "/api/ojt/admin/placements/**", "/api/ojt/admin/days/**",
-                "/api/ojt/admin/attendance", "/api/ojt/admin/report", "/api/ojt/files/*"),
+                "/api/ojt/admin/attendance", "/api/ojt/admin/report", "/api/ojt/admin/notes/**", "/api/ojt/files/*"),
             Own("/ojt/setup", "OJT hours & subjects", "OJT Monitoring", AcademicHead, "/api/ojt/admin/setup", "/api/ojt/admin/coordinators/**", "/api/ojt/admin/papers", "/api/ojt/admin/requirements/**",
                 "/api/ojt/admin/subjects/**", "/api/ojt/admin/templates/**"),
             Own("/file-backups", "File backups", "OJT Monitoring", AcademicHead, "/api/file-backups/**"),

@@ -556,6 +556,7 @@ namespace SENGENSystem.Server
             app.MapOjtStudent();
             app.MapOjtAdmin();
             app.MapOjtCoordinators();
+            app.MapOjtQuickNotes();
             app.MapOjtAgencyMoa();
             app.MapSubsystemCards();
             app.MapFileBackups();

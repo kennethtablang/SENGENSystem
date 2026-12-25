@@ -1404,6 +1404,41 @@ namespace SENGENSystem.Server.Common.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SENGENSystem.Server.Domain.OjtNoteTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Use")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Use", "Title")
+                        .IsUnique();
+
+                    b.ToTable("OjtNoteTemplates");
+                });
+
             modelBuilder.Entity("SENGENSystem.Server.Domain.OjtPaperDetails", b =>
                 {
                     b.Property<int>("Id")

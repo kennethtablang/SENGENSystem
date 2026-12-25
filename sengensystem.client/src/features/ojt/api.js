@@ -141,3 +141,8 @@ export async function ojtFile(fileId) {
     const response = await apiFetch(`/api/ojt/files/${fileId}`, { raw: true });
     return response.blob();
 }
+
+// Quick notes for OJT reviewers (Academic Head and OJT Coordinators)
+export const listOjtNotes = () => apiFetch('/api/ojt/admin/notes');
+export const saveOjtNote = (body) => apiFetch('/api/ojt/admin/notes', { method: 'POST', body });
+export const deleteOjtNote = (id) => apiFetch(`/api/ojt/admin/notes/${id}`, { method: 'DELETE' });

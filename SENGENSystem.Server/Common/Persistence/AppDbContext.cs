@@ -90,6 +90,8 @@ namespace SENGENSystem.Server.Common.Persistence
         // ---- OJT Monitoring subsystem ----
         public DbSet<OjtCoordinator> OjtCoordinators => Set<OjtCoordinator>();
 
+        public DbSet<OjtNoteTemplate> OjtNoteTemplates => Set<OjtNoteTemplate>();
+
         public DbSet<OjtRequirement> OjtRequirements => Set<OjtRequirement>();
         public DbSet<OjtTemplate> OjtTemplates => Set<OjtTemplate>();
         public DbSet<OjtPaperDetails> OjtPaperDetails => Set<OjtPaperDetails>();

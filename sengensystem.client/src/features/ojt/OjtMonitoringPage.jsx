@@ -8,6 +8,9 @@ import {
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 import { StatusChip, Progress, Modal, Drawer, AuthImage, PaceNote } from './shared';
+import { OjtQuickNotes, SaveOjtNote } from './OjtQuickNotes';
+import { useOjtNotes } from './useOjtNotes';
+import { addOjtNote } from './ojtNoteTexts';
 import AttendanceView from './AttendanceView';
 import AgencyMoaModal from './AgencyMoaModal';
 import TimeHistory from './TimeHistory';
@@ -445,6 +448,9 @@ function PlacementCard({ placement: p, isLive, overlaps, busy, run, setModal, ca
     );
 }
 
+/* Which quick notes each review box offers (features/ojt/ojtNoteTexts.js). */
+const NOTE_USE = { return: 'ReturnDay', returnEst: 'ReturnAgency', cancelMoa: 'CancelMoa', declineTerm: 'DeclineEnd', returnTerms: 'ReturnTerms', returnMoa: 'ReturnMoa', terminate: 'Terminate' };
+
 const TERMINATION_REASONS = ['AgencyClosedOrStopped', 'AgencyRequest', 'StudentRequest', 'Misconduct', 'HealthOrSafety', 'Other'];
 
 function ActionModal({ modal, data, onClose, run, busy }) {
@@ -452,6 +458,8 @@ function ActionModal({ modal, data, onClose, run, busy }) {
     const [date, setDate] = useState(modal.date ?? todayPHT());
     const [reason, setReason] = useState('AgencyClosedOrStopped');
     const [file, setFile] = useState(null);
+    const notes = useOjtNotes();
+    const use = NOTE_USE[modal.kind];
 
     const configs = {
         complete: {
@@ -507,9 +515,11 @@ function ActionModal({ modal, data, onClose, run, busy }) {
             {c.textLabel && (
                 <div className="field">
                     <label htmlFor="am-text">{c.textLabel}</label>
+                    {!c.textInput && <OjtQuickNotes notes={notes.notesFor(use)} onPick={n => setText(t => addOjtNote(t, n.message))} onChanged={notes.refresh} />}
                     {c.textInput
                         ? <input id="am-text" value={text} onChange={e => setText(e.target.value)} />
                         : <textarea id="am-text" value={text} onChange={e => setText(e.target.value)} />}
+                    {!c.textInput && <SaveOjtNote use={use} text={text} onSaved={notes.refresh} />}
                 </div>
             )}
             {c.terminate && (
@@ -526,6 +536,7 @@ function DayModal({ dayId, onClose, onChanged }) {
     const [data, setData] = useState(null);
     const [remarks, setRemarks] = useState('');
     const [busy, setBusy] = useState(false);
+    const notes = useOjtNotes();
 
     useEffect(() => {
         let active = true;
@@ -609,7 +620,9 @@ function DayModal({ dayId, onClose, onChanged }) {
             {(s.status === 'Submitted' || s.status === 'Approved') && (
                 <div className="field" style={{ marginTop: '1rem' }}>
                     <label htmlFor="day-remarks">{s.status === 'Approved' ? 'Reason for reopening' : 'Remarks (required to return)'}</label>
+                    <OjtQuickNotes notes={notes.notesFor(s.status === 'Approved' ? 'ReopenDay' : 'ReturnDay')} onPick={n => setRemarks(r => addOjtNote(r, n.message))} onChanged={notes.refresh} />
                     <textarea id="day-remarks" value={remarks} onChange={e => setRemarks(e.target.value)} />
+                    <SaveOjtNote use={s.status === 'Approved' ? 'ReopenDay' : 'ReturnDay'} text={remarks} onSaved={notes.refresh} />
                 </div>
             )}
         </Modal>

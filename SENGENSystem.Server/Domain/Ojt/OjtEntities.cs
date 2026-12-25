@@ -1,5 +1,22 @@
 namespace SENGENSystem.Server.Domain
 {
+    /// <summary>A quick note for one box of OJT monitoring, shared by the Academic Head and the OJT Coordinators.</summary>
+    public class OjtNoteTemplate
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+
+        /// <summary>The box it fills, one of <c>OjtQuickNotes.Uses</c>.</summary>
+        public string Use { get; set; } = string.Empty;
+
+        public string Title { get; set; } = string.Empty;
+
+        public string Message { get; set; } = string.Empty;
+
+        public Guid CreatedByUserId { get; set; }
+
+        public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    }
+
     /// <summary>A faculty member the Academic Head put in charge of one program's OJT students. One row per program.</summary>
     public class OjtCoordinator
     {

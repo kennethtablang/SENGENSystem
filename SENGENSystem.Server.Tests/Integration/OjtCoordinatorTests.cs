@@ -191,8 +191,10 @@ namespace SENGENSystem.Server.Tests.Integration
         {
             var open = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
                 .Where(e => e.Metadata.GetMetadata<CoordinatorsTooAttribute>() is not null).Select(e => e.RoutePattern.RawText!).ToList();
-            Assert.Equal(14, open.Count);
-            Assert.Equal(["/api/ojt/admin/attendance", "/api/ojt/admin/days/review", "/api/ojt/admin/report", "/api/ojt/admin/students"], open.Where(r => !r.Contains('{')).Order());
+            Assert.Equal(17, open.Count);
+            // The quick notes are not about any student, so they need no program filter.
+            Assert.Equal(["/api/ojt/admin/attendance", "/api/ojt/admin/days/review", "/api/ojt/admin/notes", "/api/ojt/admin/notes", "/api/ojt/admin/report", "/api/ojt/admin/students"],
+                open.Where(r => !r.Contains('{')).Select(r => r.TrimEnd('/')).Order());
         }
     }
 }

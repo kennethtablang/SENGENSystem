@@ -52,6 +52,13 @@ namespace SENGENSystem.Server.Common.Persistence
 
             modelBuilder.Entity<Subject>().Property(s => s.IsInternship).HasDefaultValue(false);
 
+            modelBuilder.Entity<OjtNoteTemplate>(n =>
+            {
+                n.Property(x => x.Use).HasMaxLength(20).IsRequired();
+                n.Property(x => x.Title).HasMaxLength(100).IsRequired();
+                n.Property(x => x.Message).HasMaxLength(2000).IsRequired();
+                n.HasIndex(x => new { x.Use, x.Title }).IsUnique();
+            });
             modelBuilder.Entity<OjtCoordinator>(c =>
             {
                 c.Property(x => x.Program).HasConversion<string>().HasMaxLength(10);

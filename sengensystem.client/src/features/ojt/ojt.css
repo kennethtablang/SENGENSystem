@@ -748,3 +748,10 @@
 .sx-quick-group + .sx-quick-group { margin-top: 0.9rem; }
 .sx-quick-group h4 { margin: 0 0 0.3rem; font-size: 0.95em; }
 
+/* A saved OJT quick note keeps a small delete button beside it */
+.sx-quick-item { display: inline-flex; align-items: center; }
+.sx-quick-x {
+    font: inherit; font-size: 0.95em; line-height: 1; margin-left: -0.15rem; padding: 0.25rem 0.4rem; border: 0; border-radius: 999px;
+    background: transparent; color: var(--text-3); cursor: pointer;
+}
+.sx-quick-x:hover, .sx-quick-x:focus-visible { color: var(--down); background: color-mix(in srgb, currentColor 10%, transparent); }
