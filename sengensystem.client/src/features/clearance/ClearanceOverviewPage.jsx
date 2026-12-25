@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { clearanceOverview, clearanceProgress, exportClearanceOverview, waiveItem, reverseItem, revokeCertificate, downloadCertificate } from './api';
+import { QuickNotes } from './QuickNotes';
+import { REASONS, addNote } from './noteTexts';
 import { useAuth } from '../auth/useAuth';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { StatusChip, Modal } from '../ojt/shared';
@@ -324,6 +326,7 @@ function StudentProgress({ row, isAdmin, onClose, onChanged }) {
                     </p>
                     <div className="field">
                         <label htmlFor="ov-reason">Reason</label>
+                        <QuickNotes notes={REASONS[action.kind]} onPick={n => setReason(r => addNote(r, n.message))} label="Quick reasons" />
                         <textarea id="ov-reason" value={reason} onChange={e => setReason(e.target.value)} />
                     </div>
                 </Modal>

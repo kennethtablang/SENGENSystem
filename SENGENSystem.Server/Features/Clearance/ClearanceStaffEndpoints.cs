@@ -27,7 +27,7 @@ namespace SENGENSystem.Server.Features.Clearance
 
     public record PromissoryNoteRequest(decimal Amount, string? DueDate);
 
-    public record NoteTemplateRequest(Guid OfficeId, string? Title, string? Message);
+    public record NoteTemplateRequest(Guid OfficeId, string? Title, string? Message, string? Use = null);
 
     public record ReasonRequest(string? Reason);
 
@@ -927,8 +927,37 @@ namespace SENGENSystem.Server.Features.Clearance
         {
             if (!await ClearanceCommon.ActsForAsync(db, ClearanceCommon.UserId(principal)!.Value, officeId, ct)) return Results.Forbid();
             var rows = await db.ClearanceNoteTemplates.AsNoTracking().Where(t => t.OfficeId == officeId).OrderBy(t => t.Title)
-                .Select(t => new { id = t.Id, title = t.Title, message = t.Message }).ToListAsync(ct);
-            return Results.Ok(new { templates = rows });
+                .Select(t => new { id = t.Id, title = t.Title, message = t.Message, use = t.Use.ToString() }).ToListAsync(ct);
+            return Results.Ok(new { templates = rows, recent = await OftenUsedAsync(db, officeId, rows.Select(r => r.message).ToHashSet(), ct) });
+        }
+
+        /// <summary>Students a text must have been written for before it is offered again: one-off notes about one student stay out.</summary>
+        public const int OftenUsedMinStudents = 2;
+
+        /// <summary>
+        /// What this office has written for several students lately, offered as quick notes without anyone saving them.
+        /// Read newest first and grouped here, not in SQL: the texts are long and LocalDB has little room to sort them.
+        /// </summary>
+        private static async Task<List<object>> OftenUsedAsync(AppDbContext db, Guid officeId, HashSet<string> saved, CancellationToken ct)
+        {
+            var since = DateTime.UtcNow.AddDays(-180);
+            var holds = await db.SigningRequests.AsNoTracking()
+                .Where(r => r.OfficeId == officeId && r.HoldMessage != null && r.ClosedAtUtc > since)
+                .OrderByDescending(r => r.ClosedAtUtc).Take(300)
+                .Select(r => new { r.HoldMessage, r.Item!.Clearance!.StudentRegistrationId }).ToListAsync(ct);
+            var posted = await db.Deficiencies.AsNoTracking()
+                .Where(d => d.OfficeId == officeId && d.Source == DeficiencySource.Manual && d.CreatedAtUtc > since)
+                .OrderByDescending(d => d.CreatedAtUtc).Take(300)
+                .Select(d => new { d.Category, d.Details, d.HowToSettle, d.StudentRegistrationId }).ToListAsync(ct);
+
+            static string Short(string text) => text.Length <= 40 ? text : text[..40].TrimEnd() + "…";
+            var notes = holds.GroupBy(h => h.HoldMessage!.Trim())
+                .Select(g => new { use = nameof(ClearanceNoteUse.Hold), title = Short(g.Key), message = g.Key, howToSettle = (string?)null, students = g.Select(h => h.StudentRegistrationId).Distinct().Count() })
+                .Concat(posted.GroupBy(d => (Category: d.Category.Trim(), Details: d.Details.Trim(), How: d.HowToSettle?.Trim()))
+                    .Select(g => new { use = nameof(ClearanceNoteUse.Deficiency), title = g.Key.Category, message = g.Key.Details, howToSettle = g.Key.How, students = g.Select(d => d.StudentRegistrationId).Distinct().Count() }))
+                .Where(n => n.students >= OftenUsedMinStudents && !saved.Contains(n.message))
+                .GroupBy(n => n.use).SelectMany(g => g.OrderByDescending(n => n.students).Take(5));
+            return notes.Select(n => (object)new { n.use, n.title, n.message, n.howToSettle, times = n.students }).ToList();
         }
 
         private static async Task<IResult> SaveTemplateAsync(NoteTemplateRequest request, ClaimsPrincipal principal, AppDbContext db, CancellationToken ct)
@@ -938,15 +967,22 @@ namespace SENGENSystem.Server.Features.Clearance
             var title = (request.Title ?? string.Empty).Trim();
             var message = (request.Message ?? string.Empty).Trim();
             if (title.Length == 0 || message.Length < 5) return Bad("Give the note a title and a message.");
+            var use = ClearanceNoteUse.Hold;
+            if (request.Use is not null && (!Enum.TryParse(request.Use, true, out use) || !Enum.IsDefined(use))) return Bad("Choose what the note is for.");
+            if (await db.ClearanceNoteTemplates.AnyAsync(t => t.OfficeId == request.OfficeId && t.Use == use && t.Title == title, ct))
+            {
+                return Bad("This office already has a quick note with that title. Give it another title, or delete the old one first.");
+            }
             db.ClearanceNoteTemplates.Add(new ClearanceNoteTemplate
             {
+                Use = use,
                 OfficeId = request.OfficeId,
                 Title = title.Length > 100 ? title[..100] : title,
                 Message = message.Length > 2000 ? message[..2000] : message,
                 CreatedByUserId = userId
             });
             await db.SaveChangesAsync(ct);
-            return Results.Ok(new { message = "Note saved for reuse." });
+            return Results.Ok(new { message = "Quick note saved. Everyone signing for this office can use it." });
         }
 
         private static async Task<IResult> DeleteTemplateAsync(Guid id, ClaimsPrincipal principal, AppDbContext db, CancellationToken ct)

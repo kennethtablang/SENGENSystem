@@ -17,6 +17,22 @@ namespace SENGENSystem.Server.Domain
         SchoolAdmin = 5
     }
 
+    /// <summary>Which box a quick note fills (CLR-30).</summary>
+    public enum ClearanceNoteUse
+    {
+        /// <summary>The message sent with a hold.</summary>
+        Hold = 0,
+
+        /// <summary>A posted deficiency: the title is its category, the message its details.</summary>
+        Deficiency = 1,
+
+        /// <summary>Why a student's proof is returned.</summary>
+        ReturnProof = 2,
+
+        /// <summary>The remark when a deficiency is marked settled.</summary>
+        Settle = 3
+    }
+
     public enum ClearanceStatus
     {
         /// <summary>The student asked; the Academic Head has not decided (BR-C10).</summary>
@@ -424,6 +440,9 @@ namespace SENGENSystem.Server.Domain
         public string Title { get; set; } = string.Empty;
 
         public string Message { get; set; } = string.Empty;
+
+        /// <summary>Notes saved before there was a choice were hold messages.</summary>
+        public ClearanceNoteUse Use { get; set; } = ClearanceNoteUse.Hold;
 
         public Guid CreatedByUserId { get; set; }
 

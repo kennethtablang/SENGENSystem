@@ -79,6 +79,59 @@ namespace SENGENSystem.Server.Tests.Integration
             return (clearanceId, first.GetProperty("officeId").GetGuid());
         }
 
+        /// <summary>
+        /// CLR-30 quick notes: an office saves notes for each box, and what it wrote for several students is offered
+        /// back without anyone saving it. A note written for one student only is never offered.
+        /// </summary>
+        [SqlFact]
+        public async Task Quick_notes_are_kept_per_box_and_what_an_office_often_writes_is_offered()
+        {
+            var s = new EnlistmentScenario(app);
+            var term = await s.ActiveTermAsync();
+            var cashier = await app.SignedInAsync(Cashier, StaffPassword);
+            var office = (await JsonAsync(await cashier.GetAsync("/api/clearance/staff/offices"))).GetProperty("offices").EnumerateArray()
+                .First(o => o.GetProperty("kind").GetString() == "Cashier").GetProperty("id").GetGuid();
+            var tag = Guid.NewGuid().ToString("N")[..8];
+            Task<HttpResponseMessage> Save(string title, string message, string? use) =>
+                cashier.PostAsJsonAsync("/api/clearance/staff/templates", new { officeId = office, title, message, use });
+
+            await JsonAsync(await Save($"Receipt {tag}", "Bring the official receipt to the Cashier.", "ReturnProof"));
+            await JsonAsync(await Save($"Old style {tag}", "A note saved the old way is a hold message.", null));
+            Assert.Equal(HttpStatusCode.BadRequest, (await Save($"Receipt {tag}", "Same title for the same box.", "ReturnProof")).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await Save($"Odd {tag}", "Not a box the system has.", "Lunch")).StatusCode);
+            var registrar = await app.SignedInAsync(Registrar, StaffPassword); // not this office's signatory
+            Assert.Equal(HttpStatusCode.Forbidden, (await registrar.GetAsync($"/api/clearance/staff/templates?officeId={office}")).StatusCode);
+
+            // The same deficiency for two students is offered; one for a single student is not.
+            var details = $"Unpaid laboratory fee {tag}.";
+            var lone = $"Lost the library card {tag}.";
+            foreach (var (text, students) in new[] { (details, 2), (lone, 1) })
+            {
+                for (var i = 0; i < students; i++)
+                {
+                    var (registration, _) = await s.StudentAsync(term);
+                    await JsonAsync(await cashier.PostAsJsonAsync("/api/clearance/staff/deficiencies", new
+                    {
+                        officeId = office, studentRegistrationId = registration.Id, category = "Laboratory fee", details = text, howToSettle = "Pay at the Cashier."
+                    }));
+                }
+            }
+
+            var list = await JsonAsync(await cashier.GetAsync($"/api/clearance/staff/templates?officeId={office}"));
+            var saved = list.GetProperty("templates").EnumerateArray().Where(n => n.GetProperty("title").GetString()!.EndsWith(tag)).ToList();
+            Assert.Equal(["Hold", "ReturnProof"], saved.Select(n => n.GetProperty("use").GetString()).Order());
+            var often = list.GetProperty("recent").EnumerateArray().ToList();
+            var offered = Assert.Single(often, n => n.GetProperty("message").GetString() == details);
+            Assert.Equal(("Deficiency", "Laboratory fee", "Pay at the Cashier.", 2),
+                (offered.GetProperty("use").GetString(), offered.GetProperty("title").GetString(), offered.GetProperty("howToSettle").GetString(), offered.GetProperty("times").GetInt32()));
+            Assert.DoesNotContain(often, n => n.GetProperty("message").GetString() == lone);
+
+            // Once saved, it is no longer offered twice.
+            await JsonAsync(await Save($"Lab fee {tag}", details, "Deficiency"));
+            Assert.DoesNotContain((await JsonAsync(await cashier.GetAsync($"/api/clearance/staff/templates?officeId={office}"))).GetProperty("recent").EnumerateArray(),
+                n => n.GetProperty("message").GetString() == details);
+        }
+
         /// <summary>NFR-05: the student sees where each office is and when it signs, as the School Admin entered them.</summary>
         [SqlFact]
         public async Task An_offices_location_and_hours_show_on_the_students_clearance()

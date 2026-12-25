@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ClearanceHolds from './ClearanceHolds';
 import { listClearanceRequests, decideClearances } from './api';
+import { QuickNotes } from './QuickNotes';
+import { REASONS, addNote } from './noteTexts';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { StatusChip, Modal } from '../ojt/shared';
 import { fmtWhen } from '../ojt/format';
@@ -136,6 +138,7 @@ export default function ClearanceRequestsPage() {
                     <p className="modal-hint">The student sees this remark and can request again.</p>
                     <div className="field">
                         <label htmlFor="dec-remark">Remark</label>
+                        <QuickNotes notes={REASONS.decline} onPick={n => setRemark(r => addNote(r, n.message))} label="Quick reasons" />
                         <textarea id="dec-remark" value={remark} onChange={e => setRemark(e.target.value)} />
                     </div>
                 </Modal>

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { allowEnrollment, listClearanceHolds, withdrawEnrollment } from './api';
+import { QuickNotes } from './QuickNotes';
+import { REASONS, addNote } from './noteTexts';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 import { TableSearch, Pagination } from '../shell/tableControls';
@@ -144,6 +146,7 @@ export default function ClearanceHolds() {
                     <p className="modal-hint">This covers {data?.semester} only. The student is told, and the reason is kept in the audit trail.</p>
                     <div className="field">
                         <label htmlFor="hold-reason">Reason</label>
+                        <QuickNotes notes={REASONS.allow} onPick={n => setReason(r => addNote(r, n.message))} label="Quick reasons" />
                         <textarea id="hold-reason" value={reason} maxLength={500} onChange={e => setReason(e.target.value)} />
                     </div>
                 </Modal>

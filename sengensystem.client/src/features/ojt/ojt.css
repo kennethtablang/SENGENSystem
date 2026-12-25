@@ -731,3 +731,20 @@
 .sx-where { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; margin: 0.3rem 0 0; font-size: 0.9em; }
 .sx-where strong { color: var(--sti-blue); font-weight: 600; margin-right: 0.25rem; }
 
+/* Quick notes (clearance): click one instead of typing */
+.sx-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0.15rem 0 0.45rem; }
+.sx-quick-label { font-size: 0.82em; color: var(--text-3); margin-right: 0.15rem; }
+.sx-quick-note {
+    font: inherit; font-size: 0.85em; line-height: 1.2; padding: 0.3rem 0.65rem; border-radius: 999px; cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--sti-blue) 28%, transparent); background: var(--surface, #fff); color: var(--sti-blue);
+    transition: background-color var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease-out);
+}
+.sx-quick-note:hover, .sx-quick-note:focus-visible { background: color-mix(in srgb, var(--sti-blue) 8%, transparent); border-color: var(--sti-blue); }
+.sx-quick-note.is-saved { border-style: solid; font-weight: 600; }
+.sx-quick-note.is-often { border-style: dashed; }
+.sx-quick-save { margin-top: 0.3rem; font-size: 0.85em; }
+.sx-quick-save-row { display: flex; gap: 0.4rem; margin-top: 0.35rem; }
+.sx-quick-save-row input { flex: 1; min-width: 0; }
+.sx-quick-group + .sx-quick-group { margin-top: 0.9rem; }
+.sx-quick-group h4 { margin: 0 0 0.3rem; font-size: 0.95em; }
+

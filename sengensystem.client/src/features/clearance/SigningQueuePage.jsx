@@ -4,6 +4,9 @@ import {
     searchStudents, listDeficiencies, postDeficiency, downloadImportTemplate, importDeficiencies, acceptProof, returnProof, settleDeficiency, recordPromissoryNote,
     listTemplates, saveTemplate, deleteTemplate, proofFile
 } from './api';
+import { QuickNotes, SaveAsQuickNote } from './QuickNotes';
+import { useOfficeNotes } from './useOfficeNotes';
+import { readyMade, addNote, fillNote } from './noteTexts';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
 import { pollWhileShown } from '../shell/pollWhileShown';
@@ -80,7 +83,7 @@ export default function SigningQueuePage() {
                 <button type="button" role="tab" className="sx-tab" aria-selected={tab === 'deficiencies'} onClick={() => setTab('deficiencies')}>
                     Deficiencies{office.proofsToCheck > 0 && <span className="sx-count">{office.proofsToCheck}</span>}
                 </button>
-                <button type="button" role="tab" className="sx-tab" aria-selected={tab === 'notes'} onClick={() => setTab('notes')}>Saved notes</button>
+                <button type="button" role="tab" className="sx-tab" aria-selected={tab === 'notes'} onClick={() => setTab('notes')}>Quick notes</button>
             </div>
 
             {tab === 'queue' && <Queue key={office.id} office={office} onChanged={refresh} />}
@@ -367,13 +370,7 @@ function SigningDrawer({ requestId, office, onClose, onDone }) {
 function HoldModal({ office, studentName, onClose, onHold, busy }) {
     const [message, setMessage] = useState('');
     const [due, setDue] = useState('');
-    const [templates, setTemplates] = useState([]);
-
-    useEffect(() => {
-        let active = true;
-        listTemplates(office.id).then(r => { if (active) setTemplates(r.templates); }).catch(() => {});
-        return () => { active = false; };
-    }, [office.id]);
+    const notes = useOfficeNotes(office);
 
     return (
         <Modal title={`Hold ${studentName}`} onClose={onClose} footer={<>
@@ -381,19 +378,12 @@ function HoldModal({ office, studentName, onClose, onHold, busy }) {
             <button type="button" className="btn btn-danger" disabled={busy || message.trim().length < 5} onClick={() => onHold(message, due)}>Hold and email the student</button>
         </>}>
             <p className="modal-hint">The note goes to the student’s account and email. If they have no open deficiency here, one is created from it.</p>
-            {templates.length > 0 && (
-                <div className="field">
-                    <label htmlFor="hold-template">Use a saved note</label>
-                    <select id="hold-template" defaultValue="" onChange={e => { const t = templates.find(x => x.id === e.target.value); if (t) setMessage(t.message); }}>
-                        <option value="">—</option>
-                        {templates.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
-                    </select>
-                </div>
-            )}
             <div className="field">
                 <label htmlFor="hold-msg">Message to the student</label>
+                <QuickNotes notes={notes.notesFor('Hold')} values={{ office: office.name }} onPick={n => setMessage(m => addNote(m, n.message))} />
                 <textarea id="hold-msg" value={message} onChange={e => setMessage(e.target.value)}
-                    placeholder="What is missing and how to settle it." />
+                    placeholder="Click a quick note above, or write what is missing and how to settle it." />
+                <SaveAsQuickNote office={office} use="Hold" text={message} onSaved={notes.refresh} />
             </div>
             <div className="field">
                 <label htmlFor="hold-due">Settle by (optional)</label>
@@ -410,6 +400,9 @@ function PostDeficiencyModal({ office, student: fixedStudent, onClose, onPosted 
     const [form, setForm] = useState({ category: '', details: '', amount: '', dueDate: '', howToSettle: '' });
     const [busy, setBusy] = useState(false);
     const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
+    const notes = useOfficeNotes(office);
+    // A deficiency note fills the category, the details and how to settle together.
+    const pick = (n) => setForm(f => ({ ...f, category: n.title, details: n.message, howToSettle: n.howToSettle ?? f.howToSettle }));
 
     useEffect(() => {
         if (fixedStudent || query.trim().length < 2) return undefined;
@@ -460,6 +453,7 @@ function PostDeficiencyModal({ office, student: fixedStudent, onClose, onPosted 
                     )}
                 </div>
             )}
+            <QuickNotes notes={notes.notesFor('Deficiency')} values={{ office: office.name }} onPick={pick} label="Quick deficiencies" />
             <div className="field">
                 <label htmlFor="pd-cat">Category</label>
                 <input id="pd-cat" value={form.category} onChange={set('category')} placeholder="e.g. Unpaid balance, Missing Form 138" />
@@ -467,6 +461,7 @@ function PostDeficiencyModal({ office, student: fixedStudent, onClose, onPosted 
             <div className="field">
                 <label htmlFor="pd-det">Details</label>
                 <textarea id="pd-det" value={form.details} onChange={set('details')} />
+                <SaveAsQuickNote office={office} use="Deficiency" text={form.details} suggestedTitle={form.category.trim()} onSaved={notes.refresh} />
             </div>
             <div className="field-row">
                 <div className="field">
@@ -572,7 +567,7 @@ function Deficiencies({ office, onChanged }) {
 
             {posting && <PostDeficiencyModal office={office} onClose={() => setPosting(false)} onPosted={() => { setPosting(false); changed(); }} />}
             {importing && <ImportModal office={office} onClose={() => setImporting(false)} onImported={() => { setImporting(false); changed(); }} />}
-            {action && <DeficiencyActionModal action={action} onClose={() => setAction(null)} onDone={() => { setAction(null); changed(); }} />}
+            {action && <DeficiencyActionModal office={office} action={action} onClose={() => setAction(null)} onDone={() => { setAction(null); changed(); }} />}
         </>
     );
 }
@@ -643,8 +638,10 @@ function ImportModal({ office, onClose, onImported }) {
     );
 }
 
-function DeficiencyActionModal({ action, onClose, onDone }) {
+function DeficiencyActionModal({ office, action, onClose, onDone }) {
     const { kind, d } = action;
+    const notes = useOfficeNotes(office);
+    const use = kind === 'return' ? 'ReturnProof' : 'Settle';
     const [text, setText] = useState('');
     const [amount, setAmount] = useState(d.amount ?? '');
     const [due, setDue] = useState('');
@@ -692,32 +689,41 @@ function DeficiencyActionModal({ action, onClose, onDone }) {
             ) : (
                 <div className="field">
                     <label htmlFor="da-text">{kind === 'return' ? 'What is wrong with the proof' : 'Remarks (optional)'}</label>
+                    <QuickNotes notes={notes.notesFor(use)} values={{ office: office.name, item: d.category }} onPick={n => setText(t => addNote(t, n.message))} />
                     <textarea id="da-text" value={text} onChange={e => setText(e.target.value)} />
+                    <SaveAsQuickNote office={office} use={use} text={text} onSaved={notes.refresh} />
                 </div>
             )}
         </Modal>
     );
 }
 
-// ------------------------------------------------------------------ saved notes
+// ------------------------------------------------------------------ quick notes
 
+const USES = [
+    { use: 'Hold', label: 'Hold messages' },
+    { use: 'Deficiency', label: 'Deficiencies' },
+    { use: 'ReturnProof', label: 'Returned proof' },
+    { use: 'Settle', label: 'Settled remarks' }
+];
+
+/* The office's quick notes: its own (add, delete), what it often writes (save with one click) and the
+   ready-made ones every office has. All of them appear as buttons above the matching box. */
 function Templates({ office }) {
     const [rows, setRows] = useState(null);
-    const [title, setTitle] = useState('');
-    const [message, setMessage] = useState('');
+    const [form, setForm] = useState({ use: 'Hold', title: '', message: '' });
     const [reload, setReload] = useState(0);
 
     useEffect(() => {
         let active = true;
-        listTemplates(office.id).then(r => { if (active) setRows(r.templates); }).catch(err => notifyError(err.message));
+        listTemplates(office.id).then(r => { if (active) setRows(r); }).catch(err => notifyError(err.message));
         return () => { active = false; };
     }, [office.id, reload]);
 
-    async function save() {
+    async function save(note) {
         try {
-            const result = await saveTemplate({ officeId: office.id, title, message });
-            notifySuccess(result.message);
-            setTitle(''); setMessage('');
+            notifySuccess((await saveTemplate({ officeId: office.id, ...note })).message);
+            if (note === form) setForm(f => ({ ...f, title: '', message: '' }));
             setReload(v => v + 1);
         } catch (err) {
             notifyError(err.message);
@@ -736,30 +742,59 @@ function Templates({ office }) {
     return (
         <div className="sx-grid2">
             <section className="card sx-card">
-                <h3>New saved note</h3>
-                <p className="sx-muted">Reuse common hold messages for {office.name}.</p>
+                <h3>New quick note</h3>
+                <p className="sx-muted">
+                    Quick notes appear as buttons above the box they are for, so nobody signing for {office.name} has to type them.
+                    Write {'{office}'} for the office&rsquo;s name and {'{item}'} for the deficiency; they are filled in when used.
+                </p>
                 <div className="field">
-                    <label htmlFor="tp-title">Title</label>
-                    <input id="tp-title" value={title} onChange={e => setTitle(e.target.value)} />
+                    <label htmlFor="tp-use">For</label>
+                    <select id="tp-use" value={form.use} onChange={e => setForm(f => ({ ...f, use: e.target.value }))}>
+                        {USES.map(u => <option key={u.use} value={u.use}>{u.label}</option>)}
+                    </select>
                 </div>
                 <div className="field">
-                    <label htmlFor="tp-msg">Message</label>
-                    <textarea id="tp-msg" value={message} onChange={e => setMessage(e.target.value)} />
+                    <label htmlFor="tp-title">{form.use === 'Deficiency' ? 'Category' : 'Title'}</label>
+                    <input id="tp-title" maxLength={100} value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} />
                 </div>
-                <button type="button" className="btn btn-primary btn-sm" disabled={!title.trim() || message.trim().length < 5} onClick={save}>Save note</button>
+                <div className="field">
+                    <label htmlFor="tp-msg">{form.use === 'Deficiency' ? 'Details' : 'Message'}</label>
+                    <textarea id="tp-msg" value={form.message} onChange={e => setForm(f => ({ ...f, message: e.target.value }))} />
+                </div>
+                <button type="button" className="btn btn-primary btn-sm" disabled={!form.title.trim() || form.message.trim().length < 5} onClick={() => save(form)}>Save quick note</button>
             </section>
             <section className="card sx-card">
-                <h3>Saved notes</h3>
-                {!rows ? <p className="sx-muted">Loading…</p> : rows.length === 0 ? <p className="sx-muted">None yet.</p> : (
-                    <ul className="sx-punches">
-                        {rows.map(t => (
-                            <li key={t.id}>
-                                <span><strong>{t.title}</strong><span className="reg-when">{t.message}</span></span>
-                                <button type="button" className="link-btn" onClick={() => remove(t.id)}>Delete</button>
-                            </li>
-                        ))}
-                    </ul>
-                )}
+                <h3>Quick notes for {office.name}</h3>
+                {!rows ? <p className="sx-muted"><span className="loading-later">Loading…</span></p> : USES.map(u => {
+                    const mine = rows.templates.filter(n => n.use === u.use);
+                    const often = (rows.recent ?? []).filter(n => n.use === u.use);
+                    const ownTitles = new Set(mine.map(n => n.title.toLowerCase()));
+                    const ready = readyMade(office.kind, u.use).filter(n => !ownTitles.has(n.title.toLowerCase())); // the office's own wording replaces it
+                    return (
+                        <div key={u.use} className="sx-quick-group">
+                            <h4>{u.label}</h4>
+                            <ul className="sx-punches">
+                                {mine.map(n => (
+                                    <li key={n.id}>
+                                        <span><strong>{n.title}</strong><span className="reg-when sx-wrap">{n.message}</span></span>
+                                        <button type="button" className="link-btn" onClick={() => remove(n.id)}>Delete</button>
+                                    </li>
+                                ))}
+                                {often.map(n => (
+                                    <li key={`often-${n.message}`}>
+                                        <span><strong>{n.title}</strong> <span className="chip chip-muted">Written for {n.times} students</span><span className="reg-when sx-wrap">{n.message}</span></span>
+                                        <button type="button" className="link-btn" onClick={() => save({ use: u.use, title: n.title.replace(/…$/, ''), message: n.message })}>Save</button>
+                                    </li>
+                                ))}
+                                {ready.map(n => (
+                                    <li key={`ready-${n.title}`}>
+                                        <span><strong>{n.title}</strong> <span className="chip chip-muted">Ready-made</span><span className="reg-when sx-wrap">{fillNote(n.message, { office: office.name })}</span></span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    );
+                })}
             </section>
         </div>
     );

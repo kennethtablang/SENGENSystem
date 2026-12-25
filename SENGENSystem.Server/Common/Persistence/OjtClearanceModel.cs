@@ -375,6 +375,7 @@ namespace SENGENSystem.Server.Common.Persistence
             {
                 t.Property(x => x.Title).HasMaxLength(100).IsRequired();
                 t.Property(x => x.Message).HasMaxLength(2000).IsRequired();
+                t.Property(x => x.Use).HasConversion<string>().HasMaxLength(20);
                 t.HasIndex(x => x.OfficeId);
             });
         }
