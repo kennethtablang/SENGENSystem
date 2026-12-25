@@ -172,7 +172,7 @@ function StudentRecordCard() {
         return (
             <section className="card profile-card">
                 <h3>Student record</h3>
-                <p className="profile-card-sub">Loading…</p>
+                <p className="profile-card-sub"><span className="loading-later">Loading…</span></p>
             </section>
         );
     }

@@ -9,6 +9,7 @@ import { humanize, formatPHT } from '../registration/options';
 import { useServerTable } from '../shell/useServerTable';
 import { SortHeader, Pagination } from '../shell/tableControls';
 import '../registration/registration.css';
+import { TableSkeleton } from '../shell/TableSkeleton';
 
 /* FR-PRE-02/04: the Admission Officer clears incoming and returning students for online
    subject slot selection. The server enforces the gate — a Registrar-confirmed SIS AND the
@@ -286,12 +287,13 @@ function PreAuthorizationPage() {
                 </div>
             )}
 
-            {loading ? (
-                <p className="reg-empty">Loading…</p>
+            {/* Refreshing keeps the rows on screen; only a list with nothing to show yet waits. */}
+            {loading && rows.length === 0 ? (
+                <TableSkeleton columns={8} />
             ) : rows.length === 0 ? (
                 <p className="reg-empty">No students match this view.</p>
             ) : (
-                <div className="card reg-table-wrap">
+                <div className="card reg-table-wrap" aria-busy={loading || undefined}>
                     <table className="reg-table">
                         <thead>
                             <tr>

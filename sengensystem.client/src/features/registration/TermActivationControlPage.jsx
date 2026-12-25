@@ -78,7 +78,7 @@ export default function TermActivationControlPage() {
             {error && <div className="alert" role="alert">{error}</div>}
 
             {!state ? (
-                <p className="reg-empty">Loading…</p>
+                <p className="reg-empty"><span className="loading-later">Loading…</span></p>
             ) : (
                 <section className="card reg-control-card">
                     <header className="reg-control-head">

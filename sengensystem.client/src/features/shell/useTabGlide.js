@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { reducedMotion } from './motion';
 
 /* A highlight that slides to the chosen tab or option, so a change of choice shows where it went
    (the same motion as the sidebar's highlight, useNavGlide). Put the returned ref on the group:
@@ -11,10 +12,6 @@ import { useCallback, useEffect, useRef } from 'react';
 
 const CHOSEN = '[aria-selected="true"], [aria-checked="true"], .active';
 
-function reducedMotion() {
-    return document.documentElement.dataset.motion === 'reduced'
-        || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-}
 
 /* Adds the highlight to one group; returns the function that takes it away again. */
 export function attachGlide(group) {

@@ -139,7 +139,7 @@ export default function OjtMonitoringPage() {
                         </tr>
                     </thead>
                     <tbody>
-                        {!data && <tr><td colSpan={6} className="reg-empty">Loading…</td></tr>}
+                        {!data && <tr><td colSpan={6} className="reg-empty"><span className="loading-later">Loading…</span></td></tr>}
                         {data && table.total === 0 && <tr><td colSpan={6} className="reg-empty">No students in this view.</td></tr>}
                         {table.pageRows.map(r => (
                             <tr key={r.id} {...rowProps(() => setOpenId(r.id))}>
@@ -221,7 +221,7 @@ function StudentDrawer({ ojtId, onClose, onChanged }) {
         }
     }
 
-    if (!data) return <Drawer title="OJT student" onClose={onClose}><p className="reg-empty">Loading…</p></Drawer>;
+    if (!data) return <Drawer title="OJT student" onClose={onClose}><p className="reg-empty"><span className="loading-later">Loading…</span></p></Drawer>;
 
     const live = data.placements.find(p => p.status === 'Preparing' || p.status === 'Ready');
     const submittedDays = data.days.filter(d => d.day.status === 'Submitted');
@@ -552,7 +552,7 @@ function DayModal({ dayId, onClose, onChanged }) {
         }
     }
 
-    if (!data) return <Modal title="Duty day" onClose={onClose}><p className="reg-empty">Loading…</p></Modal>;
+    if (!data) return <Modal title="Duty day" onClose={onClose}><p className="reg-empty"><span className="loading-later">Loading…</span></p></Modal>;
     const { day } = data;
     const s = day.summary;
 

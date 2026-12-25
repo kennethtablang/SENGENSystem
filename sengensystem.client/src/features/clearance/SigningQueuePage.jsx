@@ -6,6 +6,7 @@ import {
 } from './api';
 import { notifySuccess, notifyError } from '../shell/notify';
 import { confirmAction } from '../shell/confirm';
+import { useRowGlide } from '../shell/useRowGlide';
 import { StatusChip, Modal, Drawer } from '../ojt/shared';
 import { fmtDate, fmtWhen, fmtHours, openFile } from '../ojt/format';
 import '../registration/registration.css';
@@ -91,6 +92,7 @@ export default function SigningQueuePage() {
 // ------------------------------------------------------------------ queue
 
 function Queue({ office, onChanged }) {
+    const rowGlide = useRowGlide(); // the queue moves as offices work: rows glide up, newcomers fade in
     const [data, setData] = useState(null);
     const [openId, setOpenId] = useState(null);
     const [selected, setSelected] = useState([]);
@@ -169,8 +171,8 @@ function Queue({ office, onChanged }) {
                             <th>No.</th><th>Student</th><th>Asked</th><th>Deficiencies</th><th>Status</th><th />
                         </tr>
                     </thead>
-                    <tbody>
-                        {!data && <tr><td colSpan={7} className="reg-empty">Loading…</td></tr>}
+                    <tbody ref={rowGlide}>
+                        {!data && <tr><td colSpan={7} className="reg-empty"><span className="loading-later">Loading…</span></td></tr>}
                         {data && waiting.length === 0 && <tr><td colSpan={7} className="reg-empty">No one is waiting.</td></tr>}
                         {waiting.map(r => (
                             <tr key={r.id}>
@@ -275,7 +277,7 @@ function SigningDrawer({ requestId, office, onClose, onDone }) {
         onClose();
     }
 
-    if (!data) return <Drawer title="Checking" onClose={onClose}><p className="reg-empty">Loading…</p></Drawer>;
+    if (!data) return <Drawer title="Checking" onClose={onClose}><p className="reg-empty"><span className="loading-later">Loading…</span></p></Drawer>;
     const s = data.student;
     const openHere = data.deficiencies.filter(d => (d.status === 'Open' || d.status === 'ProofSubmitted') && d.officeId === data.office.id);
 
@@ -535,7 +537,7 @@ function Deficiencies({ office, onChanged }) {
                 <table className="reg-table sx-stack">
                     <thead><tr><th>Student</th><th>Deficiency</th><th>Amount</th><th>Due</th><th>Status</th><th /></tr></thead>
                     <tbody>
-                        {!rows && <tr><td colSpan={6} className="reg-empty">Loading…</td></tr>}
+                        {!rows && <tr><td colSpan={6} className="reg-empty"><span className="loading-later">Loading…</span></td></tr>}
                         {rows && rows.length === 0 && <tr><td colSpan={6} className="reg-empty">No deficiencies with this status.</td></tr>}
                         {(rows ?? []).map(({ deficiency: d, promissoryNote: pn }) => (
                             <tr key={d.id}>

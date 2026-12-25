@@ -251,7 +251,7 @@ export default function ClassSectionsPage() {
             {error && <div className="alert" role="alert">{error}</div>}
 
             {loading ? (
-                <p className="setup-empty">Loading…</p>
+                <p className="setup-empty"><span className="loading-later">Loading…</span></p>
             ) : semesters.length === 0 ? (
                 <p className="setup-empty">No semesters yet. Create a semester under Academic setup first.</p>
             ) : programs.length === 0 ? (

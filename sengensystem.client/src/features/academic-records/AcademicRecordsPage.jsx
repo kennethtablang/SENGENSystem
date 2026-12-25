@@ -173,7 +173,7 @@ export default function AcademicRecordsPage() {
             )}
 
             {loading ? (
-                <p className="reg-empty">Loading…</p>
+                <p className="reg-empty"><span className="loading-later">Loading…</span></p>
             ) : rows.length === 0 ? (
                 <p className="reg-empty">
                     {appliedSearch ? 'No students match your search.' : 'No students in this view.'}

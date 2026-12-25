@@ -121,7 +121,7 @@
   color: var(--text-1);
   font: 500 0.78rem/1 var(--mono);
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition: border-color var(--dur-hover) var(--ease-out), background var(--dur-hover) var(--ease-out);
 }
 
 .param-slot:hover {

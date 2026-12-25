@@ -86,7 +86,7 @@ export default function FacultyPreferencesModal({ faculty, onClose }) {
         >
             {error && <div className="alert" role="alert">{error}</div>}
             {loading ? (
-                <p style={{ color: 'var(--text-3)', fontSize: '0.88rem' }}>Loading…</p>
+                <p style={{ color: 'var(--text-3)', fontSize: '0.88rem' }}><span className="loading-later">Loading…</span></p>
             ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                     {windows.length === 0 && (

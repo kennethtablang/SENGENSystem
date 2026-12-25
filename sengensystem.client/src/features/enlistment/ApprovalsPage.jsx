@@ -11,6 +11,8 @@ import './enlistment.css';
 import SeatCountCheck from './SeatCountCheck';
 import UnitOverloads from './UnitOverloads';
 import EmptyState from '../shell/EmptyState';
+import { TableSkeleton } from '../shell/TableSkeleton';
+import { useRowGlide } from '../shell/useRowGlide';
 
 /* FR-ENL-04: the Registrar's slot-approval queue. Approving consumes a seat (capacity is
    enforced transactionally server-side — 40 per section, FR-ENL-03) and emails the student;
@@ -31,6 +33,7 @@ const statusChip = {
 };
 
 function ApprovalsPage() {
+    const rowGlide = useRowGlide(); // rows glide when the queue changes, not when it is sorted or paged
     const [rows, setRows] = useState([]);
     const [total, setTotal] = useState(0);
     const [pendingCount, setPendingCount] = useState(0);
@@ -346,8 +349,9 @@ function ApprovalsPage() {
                 </div>
             )}
 
-            {loading ? (
-                <p className="reg-empty">Loading…</p>
+            {/* Refreshing keeps the rows on screen; only a list with nothing to show yet waits. */}
+            {loading && rows.length === 0 ? (
+                <TableSkeleton columns={7} />
             ) : rows.length === 0 ? (
                 appliedSearch.trim() ? (
                     <EmptyState icon="listcheck" title="No requests match your search">
@@ -363,7 +367,7 @@ function ApprovalsPage() {
                     </EmptyState>
                 )
             ) : (
-                <div className="card reg-table-wrap">
+                <div className="card reg-table-wrap" aria-busy={loading || undefined}>
                     <table className="reg-table">
                         <thead>
                             <tr>
@@ -385,7 +389,7 @@ function ApprovalsPage() {
                                 <th></th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody ref={rowGlide}>
                             {table.pageRows.map(row => (
                                 <tr key={row.requestId} className={selected.has(row.requestId) ? 'is-selected' : undefined}>
                                     <td className="enl-check-col">

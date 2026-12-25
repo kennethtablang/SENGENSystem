@@ -80,7 +80,6 @@
 .dash-progress .step.is-current .step-num {
   background: var(--sti-yellow);
   color: var(--on-yellow);
-  animation: pulse-ring 2.2s ease-out 0.8s 2;
 }
 
 .dash-progress .step:not(.is-current) .step-num {
@@ -209,13 +208,15 @@
   border-radius: 0;
   background: transparent;
   box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line);
-  transition: background-color 0.15s ease;
+  transition: background-color var(--dur-hover) var(--ease-out);
 }
 
 /* The figure explains itself in a tooltip; pointing at it tints the cell, nothing moves. */
-.dash-kpis > .dash-kpi.card:hover {
-  background: var(--surface-hover);
-  transform: none;
+@media (hover: hover) {
+  .dash-kpis > .dash-kpi.card:hover {
+    background: var(--surface-hover);
+    transform: none;
+  }
 }
 
 .dash-kpi-label {
@@ -311,7 +312,7 @@
   color: var(--text-2);
   padding: 0.15rem 0.25rem;
   border-radius: var(--radius-sm);
-  transition: background 0.15s ease;
+  transition: background var(--dur-hover) var(--ease-out);
 }
 
 .health-row:hover {
@@ -347,7 +348,7 @@
   height: 100%;
   border-radius: 999px;
   background: var(--sti-blue);
-  transition: width 0.4s ease;
+  transition: width var(--dur-move) var(--ease-move);
 }
 
 .meter-fill.meter-ok   { background: var(--up); }
@@ -419,7 +420,7 @@
 .donut-seg {
   fill: none;
   stroke-width: 13;
-  transition: stroke-dasharray 0.4s ease;
+  transition: stroke-dasharray var(--dur-move) var(--ease-out);
 }
 
 .donut-center {
@@ -577,7 +578,7 @@
   color: var(--text-2);
   padding: 0.15rem 0.25rem;
   border-radius: var(--radius-sm);
-  transition: background 0.15s ease;
+  transition: background var(--dur-hover) var(--ease-out);
 }
 
 .dash-list li:hover {
@@ -611,7 +612,7 @@
   height: 100%;
   border-radius: 999px;
   background: var(--brand-grad, var(--sti-blue));
-  transition: width 0.4s ease;
+  transition: width var(--dur-move) var(--ease-move);
 }
 
 /* Chart hover bands: invisible hit areas that carry the tooltips. */
@@ -624,7 +625,7 @@
   stroke-width: 2;
   stroke-dasharray: 6 6;
   opacity: 0;
-  transition: opacity 0.12s ease;
+  transition: opacity var(--dur-hover) var(--ease-out);
 }
 
 .tip-anchor:hover .chart-band-rule,
@@ -672,7 +673,7 @@
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: var(--radius-sm);
-  transition: width 0.45s ease;
+  transition: width var(--dur-move) var(--ease-move);
 }
 
 /* Each step a shade further along the brand ramp, so depth reads as progress. */
@@ -782,7 +783,7 @@
   color: var(--text-2);
   padding: 0.1rem 0.2rem;
   border-radius: var(--radius-sm);
-  transition: background 0.15s ease;
+  transition: background var(--dur-hover) var(--ease-out);
 }
 
 .ranked li:hover,
@@ -811,7 +812,7 @@
   height: 100%;
   border-radius: 4px;
   background: var(--brand-grad, var(--sti-blue));
-  transition: width 0.45s ease;
+  transition: width var(--dur-move) var(--ease-move);
 }
 
 .ranked-value,
@@ -838,7 +839,7 @@
 .stacked-seg {
   display: block;
   height: 100%;
-  transition: width 0.45s ease;
+  transition: width var(--dur-move) var(--ease-move);
 }
 
 .stacked-seg.seg-up     { background: var(--up); }
@@ -1003,12 +1004,14 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--bg-wash);
-  transition: border-color 0.15s ease, transform 0.15s ease;
+  transition: border-color var(--dur-hover) var(--ease-out), transform var(--dur-hover) var(--ease-out);
 }
 
-.census-cell:hover {
-  border-color: var(--sti-blue);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .census-cell:hover {
+    border-color: var(--sti-blue);
+    transform: translateY(-1px);
+  }
 }
 
 .census-num {
@@ -1036,7 +1039,7 @@
   gap: 0.6rem;
   padding: 0.4rem 0.25rem;
   border-radius: var(--radius-sm);
-  transition: background 0.15s ease;
+  transition: background var(--dur-hover) var(--ease-out);
 }
 
 .dash-feed li:hover {
@@ -1102,14 +1105,16 @@ a.dash-tile {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+  transition: border-color var(--dur-pop) var(--ease-out), box-shadow var(--dur-pop) var(--ease-out), transform var(--dur-pop) var(--ease-out);
 }
 
 
-.dash-tile:hover {
-  border-color: var(--sti-blue);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-3px);
+@media (hover: hover) {
+  .dash-tile:hover {
+    border-color: var(--sti-blue);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-3px);
+  }
 }
 
 /* Module glyph: two-letter mark on the logo gradient, circular like
@@ -1123,7 +1128,7 @@ a.dash-tile {
   justify-content: center;
   color: var(--sti-blue);
   background: var(--sti-blue-dim);
-  transition: background-color 0.18s ease, color 0.18s ease;
+  transition: background-color var(--dur-pop) var(--ease-out), color var(--dur-pop) var(--ease-out);
 }
 
 /* The page's own sidebar icon, filling in blue when the tile is pointed at. */
@@ -1186,7 +1191,7 @@ a.dash-tile {
   color: var(--text-2);
   font-size: 0.85rem;
   text-decoration: none;
-  transition: border-color 0.18s ease;
+  transition: border-color var(--dur-pop) var(--ease-out);
 }
 
 .dash-work a:hover {

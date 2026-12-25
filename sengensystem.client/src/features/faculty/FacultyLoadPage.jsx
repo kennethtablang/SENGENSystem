@@ -90,7 +90,7 @@ export default function FacultyLoadPage() {
             {error && <div className="alert" role="alert">{error}</div>}
 
             {loading ? (
-                <p className="fl-empty">Loading…</p>
+                <p className="fl-empty"><span className="loading-later">Loading…</span></p>
             ) : table.total === 0 ? (
                 <p className="fl-empty">
                     {search

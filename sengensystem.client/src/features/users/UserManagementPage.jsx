@@ -364,7 +364,7 @@ function UserManagementPage() {
             {error && <div className="alert" role="alert">{error}</div>}
 
             {loading ? (
-                <p className="users-empty">Loading…</p>
+                <p className="users-empty"><span className="loading-later">Loading…</span></p>
             ) : rows.length === 0 ? (
                 <p className="users-empty">No users found.</p>
             ) : (

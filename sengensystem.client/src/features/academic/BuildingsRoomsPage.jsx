@@ -94,7 +94,7 @@ export default function BuildingsRoomsPage() {
             )}
 
             {loading ? (
-                <p className="setup-empty">Loading…</p>
+                <p className="setup-empty"><span className="loading-later">Loading…</span></p>
             ) : buildings.length === 0 && rooms.length === 0 ? (
                 <p className="setup-empty">No buildings yet. Create a building first, then add its rooms.</p>
             ) : groups.length === 0 ? (

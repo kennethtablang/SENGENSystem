@@ -121,7 +121,7 @@ export default function SubjectsCurriculumPage() {
                 </header>
 
                 {loadingC ? (
-                    <p className="curr-rail-empty">Loading…</p>
+                    <p className="curr-rail-empty"><span className="loading-later">Loading…</span></p>
                 ) : curricula.length === 0 ? (
                     <p className="curr-rail-empty">No curricula yet. Create one to begin.</p>
                 ) : (

@@ -90,7 +90,7 @@
 
 .users-row {
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background var(--dur-hover) var(--ease-out);
 }
 
 .users-table tbody tr:hover {

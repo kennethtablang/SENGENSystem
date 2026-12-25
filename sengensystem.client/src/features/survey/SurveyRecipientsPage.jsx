@@ -262,7 +262,7 @@ function SurveyRecipientsPage() {
                     </div>
                 </div>
 
-                {!users ? <p className="setup-empty">Loading…</p> : filtered.length === 0 ? (
+                {!users ? <p className="setup-empty"><span className="loading-later">Loading…</span></p> : filtered.length === 0 ? (
                     <p className="setup-empty">No accounts match these filters.</p>
                 ) : (
                     <>

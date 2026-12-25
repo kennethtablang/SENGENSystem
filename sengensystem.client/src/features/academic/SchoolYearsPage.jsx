@@ -161,7 +161,7 @@ export default function SchoolYearsPage() {
             {error && <div className="alert" role="alert">{error}</div>}
 
             {loading ? (
-                <p className="setup-empty">Loading…</p>
+                <p className="setup-empty"><span className="loading-later">Loading…</span></p>
             ) : table.total === 0 ? (
                 <p className="setup-empty">
                     {search ? 'No school years match your filter.' : 'No school years yet.'}

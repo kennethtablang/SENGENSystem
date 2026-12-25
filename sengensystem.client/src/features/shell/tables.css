@@ -30,7 +30,7 @@
   border-radius: var(--radius-sm);
   color: var(--text-1);
   font: inherit;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  transition: border-color var(--dur-pop) var(--ease-out), box-shadow var(--dur-pop) var(--ease-out), background var(--dur-pop) var(--ease-out);
 }
 
 .table-search input:hover {
@@ -78,7 +78,7 @@ th.th-sort.th-sort {
   text-transform: inherit;
   color: inherit;
   text-align: left;
-  transition: color 0.15s ease;
+  transition: color var(--dur-hover) var(--ease-out);
 }
 
 .th-sort-btn:hover {
@@ -89,7 +89,7 @@ th.th-sort.th-sort {
   font-size: 0.62rem;
   line-height: 1;
   color: var(--text-3);
-  transition: color 0.15s ease;
+  transition: color var(--dur-hover) var(--ease-out);
 }
 
 .th-sort.is-active .th-sort-arrow {
@@ -100,7 +100,7 @@ th.th-sort.th-sort {
    when the header row is pointed at, or a header button has keyboard focus. */
 .th-sort:not(.is-active) .th-sort-arrow {
   opacity: 0;
-  transition: opacity 0.15s ease, color 0.15s ease;
+  transition: opacity var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out);
 }
 
 thead:hover .th-sort:not(.is-active) .th-sort-arrow,
@@ -170,4 +170,32 @@ th.th-sort.th-sort .th-sort-btn {
 .table-pager-page {
   white-space: nowrap;
   color: var(--text-2);
+}
+
+/* Loading (shell/TableSkeleton.jsx): bars where the text will be, shown only after --delay-loading. */
+.table-skeleton .skeleton-bar {
+  display: block;
+  height: 0.7rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-wash);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.table-skeleton .skeleton-bar.is-head {
+  width: 60%;
+  height: 0.55rem;
+}
+
+.table-skeleton tbody tr:hover {
+  background: none;
+}
+
+/* A table refreshing keeps its rows, and dims a little only if the refresh is slow. */
+.reg-table-wrap[aria-busy='true'] {
+  opacity: 0.6;
+  transition: opacity var(--dur-fade) linear var(--delay-loading);
+}
+
+.reg-table-wrap {
+  transition: opacity var(--dur-fade) linear;
 }

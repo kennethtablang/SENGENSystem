@@ -106,7 +106,7 @@ export default function ClearanceHolds() {
                         </tr>
                     </thead>
                     <tbody>
-                        {!data && <tr><td colSpan={5} className="reg-empty">Loading…</td></tr>}
+                        {!data && <tr><td colSpan={5} className="reg-empty"><span className="loading-later">Loading…</span></td></tr>}
                         {data && rows.length === 0 && (
                             <tr><td colSpan={5} className="reg-empty">{search ? 'No student matches.' : blocked ? 'No one is blocked. Every earlier clearance is finished or allowed.' : 'You have allowed no one this term.'}</td></tr>
                         )}

@@ -1,0 +1,139 @@
+/* ============================================================
+   SEN-GEN motion: the one place for animation timings and curves.
+   Stylesheets use these variables; scripts read them through
+   features/shell/motion.js. Do not type a duration or a curve
+   anywhere else.
+
+   What moves, and why: something gives feedback (a press), shows
+   where it came from (a menu grows from its button, a drawer from
+   its edge), explains a change (a highlight slides to the new
+   tab), or keeps a change from jumping (rows glide to their new
+   places). The more often a thing is done, the less it moves:
+   typing, ticking, sorting and paging are instant.
+
+   Exceptions, kept with their own rhythm because they are loops
+   that show long work rather than a change: Owlie's typing dots
+   and caret, the schedule generator's thinking overlay, the live
+   dot's single pulse, and the public landing page's grid drift
+   and contact highlight.
+
+   Exits run about 25% faster than entrances. Under reduced motion
+   (the device's setting, or Settings > Reduce motion) movement is
+   replaced by a short fade, and the rest is instant.
+   ============================================================ */
+
+:root {
+  /* Durations */
+  --dur-press: 140ms;        /* a button settling back after a press; the press itself is instant */
+  --dur-hover: 150ms;        /* colour, border and shadow changes on hover and focus */
+  --dur-pop: 180ms;          /* tooltips, dropdowns, menus, small messages appearing */
+  --dur-pop-out: 135ms;
+  --dur-overlay: 260ms;      /* dialogs, drawers, the page fade */
+  --dur-overlay-out: 195ms;
+  --dur-move: 300ms;         /* something moving on screen: highlights, progress, rows */
+  --dur-fade: 120ms;         /* what replaces movement under reduced motion */
+  --delay-loading: 200ms;    /* a loading message waits this long, so a quick load never flashes */
+  --stagger-step: 40ms;      /* first load only, at most 300ms in all */
+  --dur-spin: 700ms;         /* one turn of a busy spinner */
+
+  /* Curves */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);        /* entering and leaving */
+  --ease-move: cubic-bezier(0.77, 0, 0.175, 1);      /* moving from one place on screen to another */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);     /* drawers and sheets */
+
+  /* Distances, kept small: things settle into place, they do not fly in */
+  --rise-distance: 6px;
+  --pop-scale: 0.96;         /* dialogs and menus start here, never from nothing */
+  --press-scale: 0.97;
+
+  /* Dialogs, with Settings > Behavior > Dialog speed */
+  --dialog-in: var(--dur-overlay);
+  --dialog-out: var(--dur-overlay-out);
+}
+
+:root[data-dialog-speed='fast'] {
+  --dialog-in: 160ms;
+  --dialog-out: 120ms;
+}
+
+:root[data-dialog-speed='slow'] {
+  --dialog-in: 400ms;
+  --dialog-out: 300ms;
+}
+
+/* Shared keyframes. Each ends at "transform: none", so nothing inside is placed against a moved box. */
+@keyframes motion-fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes motion-fade-out {
+  to { opacity: 0; }
+}
+
+/* A menu or popover growing from its trigger: set transform-origin on the element to the trigger's side. */
+@keyframes motion-pop-in {
+  from { opacity: 0; transform: scale(var(--pop-scale)); }
+}
+
+@keyframes motion-pop-out {
+  to { opacity: 0; transform: scale(var(--pop-scale)); }
+}
+
+/* A small message settling into place (an error under a field, an alert). */
+@keyframes motion-settle-in {
+  from { opacity: 0; transform: translateY(calc(var(--rise-distance) * -1)); }
+}
+
+/* A badge or icon arriving: a little smaller, no overshoot. */
+@keyframes motion-badge-in {
+  from { opacity: 0; transform: scale(0.85); }
+}
+
+@keyframes motion-drawer-in {
+  from { transform: translateX(100%); }
+}
+
+@keyframes motion-drawer-out {
+  to { transform: translateX(100%); }
+}
+
+/* Loading messages and skeletons wait --delay-loading before they show. */
+@keyframes motion-show-later {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.loading-later {
+  animation: motion-show-later var(--dur-fade) linear var(--delay-loading) both;
+}
+
+/* Reduced motion: overlays and menus still fade, briefly, so they do not blink in and out; everything
+   else is instant (index.css). These rules are more specific than the general ones and come with
+   !important for that reason. */
+:root[data-motion='reduced'] :is(.modal-overlay, .modal, .sx-drawer-backdrop, .sx-drawer, .user-menu-drop, .notif-drop, .shell-search-results, .shell-scrim) {
+  animation: motion-fade-in var(--dur-fade) linear both !important;
+}
+
+:root[data-motion='reduced'] :is(.modal-overlay, .sx-drawer-backdrop).is-closing,
+:root[data-motion='reduced'] :is(.modal-overlay, .sx-drawer-backdrop).is-closing :is(.modal, .sx-drawer) {
+  animation: motion-fade-out var(--dur-fade) linear both !important;
+}
+
+:root[data-motion='reduced'] .loading-later {
+  animation: motion-show-later var(--dur-fade) linear var(--delay-loading) both !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.modal-overlay, .modal, .sx-drawer-backdrop, .sx-drawer, .user-menu-drop, .notif-drop, .shell-search-results, .shell-scrim) {
+    animation: motion-fade-in var(--dur-fade) linear both !important;
+  }
+
+  :is(.modal-overlay, .sx-drawer-backdrop).is-closing,
+  :is(.modal-overlay, .sx-drawer-backdrop).is-closing :is(.modal, .sx-drawer) {
+    animation: motion-fade-out var(--dur-fade) linear both !important;
+  }
+
+  .loading-later {
+    animation: motion-show-later var(--dur-fade) linear var(--delay-loading) both !important;
+  }
+}

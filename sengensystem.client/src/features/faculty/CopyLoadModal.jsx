@@ -44,7 +44,7 @@ export default function CopyLoadModal({ semesterId, onClose, onCopied }) {
     return (
         <SetupModal title="Copy last year's load" onClose={onClose} footer={footer} className="fl-modal-wide">
             {error && <div className="alert" role="alert">{error}</div>}
-            {!plan ? (!error && <p className="fl-empty">Loading…</p>) : !plan.sourceName ? (
+            {!plan ? (!error && <p className="fl-empty"><span className="loading-later">Loading…</span></p>) : !plan.sourceName ? (
                 <p>No earlier school year has a faculty load for the same term as {plan.semesterName}.</p>
             ) : (
                 <div className="fl-copy">

@@ -29,7 +29,7 @@ export default function StudentAppReleases() {
     }, []);
 
     if (error) return <div className="alert" role="alert">{error}</div>;
-    if (!data) return <p className="reg-empty">Loading…</p>;
+    if (!data) return <p className="reg-empty"><span className="loading-later">Loading…</span></p>;
 
     const { latest, releases } = data;
     const updateReady = installed && latest && latest.build > installed.build;

@@ -20,6 +20,7 @@ import { downloadRegistrationForm } from '../evaluation/api';
 import { rowProps } from '../shell/rowProps';
 import { useModalFocus } from '../shell/useModalFocus';
 import { useGuardedClose } from '../shell/useUnsaved';
+import { TableSkeleton } from '../shell/TableSkeleton';
 
 const STATUSES = [['All', 'All (except rejected)'], ['Submitted', 'Submitted'], ['Confirmed', 'Confirmed'], ['Rejected', 'Rejected']];
 
@@ -330,8 +331,9 @@ function RegistrationsPage() {
 
             {error && <div className="alert" role="alert">{error}</div>}
 
-            {loading ? (
-                <p className="reg-empty">Loading…</p>
+            {/* Refreshing keeps the rows on screen; only a list with nothing to show yet waits. */}
+            {loading && rows.length === 0 ? (
+                <TableSkeleton columns={7} />
             ) : rows.length === 0 ? (
                 <EmptyState icon="idcard" title={appliedSearch.trim() ? 'No registrations match your search' : 'No registrations in this view'}>
                     {appliedSearch.trim()
@@ -339,7 +341,7 @@ function RegistrationsPage() {
                         : 'Choose another status, or wait for students to submit their Student Information Sheet.'}
                 </EmptyState>
             ) : (
-                <div className="card reg-table-wrap">
+                <div className="card reg-table-wrap" aria-busy={loading || undefined}>
                     <table className="reg-table">
                         <thead>
                             <tr>

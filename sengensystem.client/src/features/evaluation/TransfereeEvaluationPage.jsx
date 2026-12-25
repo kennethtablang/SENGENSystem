@@ -133,7 +133,7 @@ export default function TransfereeEvaluationPage() {
             )}
 
             {loading ? (
-                <p className="reg-empty">Loading…</p>
+                <p className="reg-empty"><span className="loading-later">Loading…</span></p>
             ) : rows.length === 0 ? (
                 <p className="reg-empty">
                     {appliedSearch

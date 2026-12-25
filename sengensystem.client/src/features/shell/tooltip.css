@@ -25,7 +25,7 @@
   font-size: 0.78rem;
   line-height: 1.45;
   pointer-events: none;
-  animation: tip-in 0.12s ease both;
+  animation: tip-in var(--dur-pop) var(--ease-out) both;
 }
 
 @keyframes tip-in {

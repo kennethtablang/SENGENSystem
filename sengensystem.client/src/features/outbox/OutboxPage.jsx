@@ -159,7 +159,7 @@ export default function OutboxPage() {
             )}
 
             {loading ? (
-                <p className="reg-empty">Loading…</p>
+                <p className="reg-empty"><span className="loading-later">Loading…</span></p>
             ) : rows.length === 0 ? (
                 <p className="reg-empty">
                     {appliedSearch ? 'No emails match your search.' : 'Nothing in the outbox for this view.'}

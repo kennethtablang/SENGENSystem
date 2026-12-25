@@ -562,7 +562,7 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: border-color var(--dur-hover) var(--ease-out), background-color var(--dur-hover) var(--ease-out);
 }
 .enl-overload-matches button:hover,
 .enl-overload-matches button:focus-visible { border-color: var(--sti-blue); background: var(--bg-wash); }

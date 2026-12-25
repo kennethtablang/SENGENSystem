@@ -356,7 +356,7 @@ function AppLayout() {
 
                 <main className="shell-content" ref={contentRef}>
                     {/* Pages are lazy-loaded (App.jsx); keep the shell up while one arrives. */}
-                    <Suspense fallback={<p className="route-loading" role="status">Loading…</p>}>
+                    <Suspense fallback={<p className="route-loading" role="status"><span className="loading-later">Loading…</span></p>}>
                         <Outlet context={badges} />
                     </Suspense>
                 </main>

@@ -48,7 +48,7 @@ export default function CoordinatorsCard() {
                 A coordinator sees OJT monitoring for the programs you tick: attendance, duty days, journals, agency details and duty hours.
                 The MOA, marking ready, terminating, completing and medical certificates stay with you.
             </p>
-            {!data ? <p className="sx-muted">Loading…</p> : shown.length === 0 ? <p className="sx-muted">No coordinator yet.</p> : (
+            {!data ? <p className="sx-muted"><span className="loading-later">Loading…</span></p> : shown.length === 0 ? <p className="sx-muted">No coordinator yet.</p> : (
                 <div className="reg-table-wrap">
                     <table className="reg-table">
                         <thead><tr><th>Faculty member</th>{data.programs.map(p => <th key={p.program} title={p.label}>{p.program}</th>)}</tr></thead>

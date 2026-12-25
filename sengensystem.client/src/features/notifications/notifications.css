@@ -27,7 +27,7 @@
   text-align: center;
   border: 2px solid var(--surface);
   box-sizing: content-box;
-  animation: pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: motion-badge-in var(--dur-pop) var(--ease-out) both;
 }
 
 /* ---------- Dropdown ---------- */
@@ -43,7 +43,8 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow-lg);
-  animation: rise 0.18s ease both;
+  transform-origin: top right; /* grows from the bell */
+  animation: motion-pop-in var(--dur-pop) var(--ease-out) both;
   overflow: hidden;
 }
 
@@ -91,7 +92,7 @@
   font: 600 0.82rem/1 var(--sans);
   color: var(--sti-blue);
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background var(--dur-hover) var(--ease-out);
 }
 
 .notif-drop-all:hover {
@@ -111,7 +112,7 @@
   padding: 0.65rem 0.7rem;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background var(--dur-hover) var(--ease-out);
 }
 
 .notif-item:hover {
@@ -220,7 +221,7 @@
   padding: 0.5rem 0.9rem;
   border: none;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out);
 }
 
 .notif-filters .chip-muted {

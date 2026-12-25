@@ -141,7 +141,7 @@ function AssignStudentNumberPage() {
             {error && <div className="alert" role="alert">{error}</div>}
 
             {loading ? (
-                <p className="reg-empty">Loading…</p>
+                <p className="reg-empty"><span className="loading-later">Loading…</span></p>
             ) : table.total === 0 ? (
                 <p className="reg-empty">
                     {query ? 'No registrations match your search.'

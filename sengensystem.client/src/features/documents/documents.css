@@ -120,21 +120,21 @@
   grid-template-rows: 0fr;
   opacity: 0;
   visibility: hidden;
-  transition: grid-template-rows 0.28s ease, opacity 0.28s ease, visibility 0s linear 0.28s;
+  transition: grid-template-rows var(--dur-move) var(--ease-move), opacity var(--dur-overlay) var(--ease-out), visibility 0s linear var(--dur-move);
 }
 
 .doc-expand-row.is-open .doc-expand-inner {
   grid-template-rows: 1fr;
   opacity: 1;
   visibility: visible;
-  transition: grid-template-rows 0.28s ease, opacity 0.28s ease, visibility 0s;
+  transition: grid-template-rows var(--dur-move) var(--ease-move), opacity var(--dur-overlay) var(--ease-out), visibility 0s;
 }
 
 .doc-expand-pad {
   overflow: hidden;
   min-height: 0;
   padding: 0 1rem;
-  transition: padding 0.28s ease;
+  transition: padding var(--dur-overlay) var(--ease-out);
 }
 
 .doc-expand-row.is-open .doc-expand-pad {

@@ -1,3 +1,5 @@
+@import './motion.css';
+
 /* ============================================================
    SEN-GEN design system — STI light identity
    Colors: STI Blue #003399, STI Yellow #FFD700, White #FFFFFF.
@@ -143,7 +145,7 @@ textarea {
    of snapping, and a box shows it can be clicked when pointed at. Transform is left out, so
    dragged and moving things are unaffected; reduced motion turns it off with everything else. */
 :where(button, input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='hidden']), select, textarea) {
-  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  transition: color var(--dur-hover) var(--ease-out), background-color var(--dur-hover) var(--ease-out), border-color var(--dur-pop) var(--ease-out), box-shadow var(--dur-pop) var(--ease-out);
 }
 
 :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='hidden']), select, textarea):hover:not(:disabled, :focus) {
@@ -176,7 +178,7 @@ a {
   color: var(--sti-blue);
   font-weight: 500;
   text-decoration: none;
-  transition: color 0.15s ease;
+  transition: color var(--dur-hover) var(--ease-out);
 }
 
 a:hover {
@@ -226,14 +228,9 @@ a:hover {
   }
 }
 
-.rise {
-  animation: rise 0.55s cubic-bezier(0.22, 0.9, 0.3, 1) both;
-}
-
-.rise-1 { animation-delay: 0.05s; }
-.rise-2 { animation-delay: 0.15s; }
-.rise-3 { animation-delay: 0.25s; }
-.rise-4 { animation-delay: 0.35s; }
+/* .rise and .rise-1 to .rise-4 used to stagger a page's parts in over most of a second, on top of
+   the page's own fade (usePageEntrance), on every visit. The page fade is enough; the classes are
+   kept so the markup needs no change. */
 
 /* ---------- Buttons ---------- */
 
@@ -251,16 +248,20 @@ a:hover {
   color: var(--text-1);
   border: 1px solid var(--line);
   cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease,
-    box-shadow 0.18s ease, transform 0.12s ease;
+  transition: background var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out), box-shadow var(--dur-hover) var(--ease-out), transform var(--dur-press) var(--ease-out);
 }
 
-.btn:hover:not(:disabled) {
-  transform: translateY(-1px);
+/* Hover only where there is a pointer that hovers: on a phone a tapped button would keep it. */
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
 }
 
+/* The press is instant (no transition on the way in); letting go settles back over --dur-press. */
 .btn:active:not(:disabled) {
-  transform: translateY(0) scale(0.98);
+  transform: scale(var(--press-scale));
+  transition-duration: 0ms;
 }
 
 .btn:disabled {
@@ -275,9 +276,11 @@ a:hover {
   box-shadow: var(--shadow-sm);
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: var(--sti-yellow-hover);
-  box-shadow: 0 6px 18px rgba(255, 196, 0, 0.45);
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled) {
+    background: var(--sti-yellow-hover);
+    box-shadow: 0 6px 18px rgba(255, 196, 0, 0.45);
+  }
 }
 
 .btn-ghost {
@@ -286,9 +289,11 @@ a:hover {
   border-color: var(--line-strong);
 }
 
-.btn-ghost:hover:not(:disabled) {
-  border-color: var(--sti-blue);
-  background: var(--sti-blue-dim);
+@media (hover: hover) {
+  .btn-ghost:hover:not(:disabled) {
+    border-color: var(--sti-blue);
+    background: var(--sti-blue-dim);
+  }
 }
 
 .btn-danger {
@@ -297,8 +302,10 @@ a:hover {
   border-color: transparent;
 }
 
-.btn-danger:hover:not(:disabled) {
-  background: #bf2a4c;
+@media (hover: hover) {
+  .btn-danger:hover:not(:disabled) {
+    background: #bf2a4c;
+  }
 }
 
 .btn-sm {
@@ -317,7 +324,7 @@ a:hover {
   border-radius: 50%;
   border: 2px solid currentColor;
   border-top-color: transparent;
-  animation: spin 0.7s linear infinite;
+  animation: spin var(--dur-spin) linear infinite;
 }
 
 /* ---------- Form fields ---------- */
@@ -333,7 +340,7 @@ a:hover {
   font-weight: 600;
   color: var(--text-2);
   margin-bottom: 0.35rem;
-  transition: color 0.15s ease;
+  transition: color var(--dur-hover) var(--ease-out);
 }
 
 .field:focus-within label {
@@ -358,7 +365,7 @@ a:hover {
   border-radius: var(--radius-sm);
   padding: 0.68rem 0.85rem;
   outline: none;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  transition: border-color var(--dur-pop) var(--ease-out), box-shadow var(--dur-pop) var(--ease-out), background var(--dur-pop) var(--ease-out);
 }
 
 .field-input input {
@@ -406,7 +413,7 @@ a:hover {
   padding: 0.68rem 0.85rem;
   outline: none;
   cursor: pointer;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  transition: border-color var(--dur-pop) var(--ease-out), box-shadow var(--dur-pop) var(--ease-out), background var(--dur-pop) var(--ease-out);
 }
 
 .field input[type='date']:hover,
@@ -445,7 +452,7 @@ select {
   padding: 0.5rem 2.15rem 0.5rem 0.75rem;
   cursor: pointer;
   outline: none;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  transition: border-color var(--dur-pop) var(--ease-out), box-shadow var(--dur-pop) var(--ease-out), background-color var(--dur-pop) var(--ease-out);
 }
 
 select:hover:not(:disabled) {
@@ -484,7 +491,7 @@ select option {
   background: transparent;
   color: var(--text-3);
   cursor: pointer;
-  transition: color 0.15s ease, background 0.15s ease;
+  transition: color var(--dur-hover) var(--ease-out), background var(--dur-hover) var(--ease-out);
 }
 
 .pw-toggle:hover {
@@ -496,7 +503,7 @@ select option {
   color: var(--down);
   font-size: 0.78rem;
   margin-top: 0.3rem;
-  animation: rise 0.25s ease both;
+  animation: motion-settle-in var(--dur-pop) var(--ease-out) both;
 }
 
 /* Explains what a choice means, under the control it belongs to. */
@@ -536,7 +543,7 @@ select option {
   padding: 0.6rem 0.8rem;
   font-size: 0.85rem;
   margin-bottom: 1rem;
-  animation: rise 0.3s ease both;
+  animation: motion-settle-in var(--dur-pop) var(--ease-out) both;
 }
 
 .alert-success {
@@ -560,7 +567,7 @@ select option {
 
 /* A chip that is a button (a filter) changes colour smoothly when chosen or pointed at. */
 button.chip {
-  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out), box-shadow var(--dur-hover) var(--ease-out);
 }
 
 button.chip:hover {
@@ -657,11 +664,13 @@ input[type='file']::file-selector-button {
   width: 26px;
   height: 26px;
   display: block;
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform var(--dur-move) var(--ease-move);
 }
 
-.wordmark:hover img {
-  transform: rotate(-8deg) scale(1.08);
+@media (hover: hover) {
+  .wordmark:hover img {
+    transform: rotate(-8deg) scale(1.08);
+  }
 }
 
 .wordmark .wordmark-dot {
@@ -720,29 +729,16 @@ input[type='file']::file-selector-button {
    Dialog speed). Pop grows in from just below, Slide rises from further down, Fade only fades.
    Closing plays on a still copy of the dialog (shell/dialogExit.js). Each ends at "transform:
    none", so nothing inside an open dialog is placed against a moved box. */
-:root {
-  --dialog-in: 0.26s;
-  --dialog-out: 0.18s;
-}
-
-:root[data-dialog-speed='fast'] {
-  --dialog-in: 0.15s;
-  --dialog-out: 0.11s;
-}
-
-:root[data-dialog-speed='slow'] {
-  --dialog-in: 0.42s;
-  --dialog-out: 0.3s;
-}
+/* Timings: --dialog-in and --dialog-out, with the Dialog speed setting, are in motion.css. */
 
 @keyframes dialog-pop-in {
-  from { opacity: 0; transform: translateY(10px) scale(0.95); }
+  from { opacity: 0; transform: scale(var(--pop-scale)); }
   to { opacity: 1; transform: none; }
 }
 
 @keyframes dialog-pop-out {
   from { opacity: 1; transform: none; }
-  to { opacity: 0; transform: translateY(6px) scale(0.96); }
+  to { opacity: 0; transform: scale(var(--pop-scale)); }
 }
 
 @keyframes dialog-slide-in {
@@ -764,8 +760,8 @@ input[type='file']::file-selector-button {
   justify-content: center;
   padding: 1.25rem;
   background: rgba(0, 34, 112, 0.45);
-  backdrop-filter: blur(3px);
-  animation: overlay-in var(--dialog-in) ease both;
+  /* No backdrop blur: a full-screen blur that fades in costs frames on a low-end laptop. */
+  animation: overlay-in var(--dialog-in) var(--ease-out) both;
 }
 
 .modal {
@@ -777,7 +773,7 @@ input[type='file']::file-selector-button {
   background: var(--surface);
   border-radius: 18px;
   box-shadow: var(--shadow-lg);
-  animation: dialog-pop-in var(--dialog-in) cubic-bezier(0.22, 0.9, 0.3, 1) both;
+  animation: dialog-pop-in var(--dialog-in) var(--ease-out) both;
 }
 
 :root[data-dialog-anim='slide'] .modal {
@@ -791,11 +787,11 @@ input[type='file']::file-selector-button {
 /* The closing copy: it takes no clicks, so the page under it is usable at once. */
 .modal-overlay.is-closing {
   pointer-events: none;
-  animation: overlay-out var(--dialog-out) ease both;
+  animation: overlay-out var(--dialog-out) var(--ease-out) both;
 }
 
 .modal-overlay.is-closing .modal {
-  animation: dialog-pop-out var(--dialog-out) cubic-bezier(0.4, 0, 1, 1) both;
+  animation: dialog-pop-out var(--dialog-out) var(--ease-out) both;
 }
 
 :root[data-dialog-anim='slide'] .modal-overlay.is-closing .modal {
@@ -806,9 +802,15 @@ input[type='file']::file-selector-button {
   animation-name: overlay-out;
 }
 
-:root[data-dialog-anim='none'] .modal-overlay,
-:root[data-dialog-anim='none'] .modal {
-  animation: none;
+:root[data-dialog-anim='none'] :is(.modal-overlay, .modal, .sx-drawer-backdrop, .sx-drawer) {
+  animation: none !important;
+}
+
+/* Header menus close by shrinking back toward their button (shell/dialogExit.js keeps a still copy
+   for it). The copy takes no clicks. */
+:is(.user-menu-drop, .notif-drop).is-closing {
+  pointer-events: none;
+  animation: motion-pop-out var(--dur-pop-out) var(--ease-out) both;
 }
 
 .modal-head {
@@ -836,7 +838,7 @@ input[type='file']::file-selector-button {
   height: 2rem;
   border-radius: 50%;
   cursor: pointer;
-  transition: color 0.15s ease, background 0.15s ease;
+  transition: color var(--dur-hover) var(--ease-out), background var(--dur-hover) var(--ease-out);
 }
 
 .modal-close:hover {
@@ -960,7 +962,7 @@ input[type='file']::file-selector-button {
   border-radius: 50%;
   background: var(--sti-blue-dim);
   color: var(--sti-blue);
-  animation: pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: motion-badge-in var(--dur-overlay) var(--ease-out) both;
 }
 
 .confirm-icon.is-danger {
@@ -1017,7 +1019,7 @@ input[type='file']::file-selector-button {
   font-weight: 600;
   color: var(--sti-blue);
   cursor: pointer;
-  transition: color 0.15s ease;
+  transition: color var(--dur-hover) var(--ease-out);
 }
 
 .link-btn:hover {
@@ -1196,8 +1198,7 @@ input[type='file']::file-selector-button {
   block-size: 0;
   overflow: hidden;
   opacity: 0;
-  transition: block-size 0.26s cubic-bezier(0.22, 0.9, 0.3, 1), opacity 0.2s ease,
-    content-visibility 0.26s allow-discrete;
+  transition: block-size var(--dur-move) var(--ease-move), opacity var(--dur-pop) var(--ease-out), content-visibility var(--dur-overlay) var(--ease-out) allow-discrete;
 }
 
 :is(.landing-faq-list, .help-faq) details[open]::details-content {

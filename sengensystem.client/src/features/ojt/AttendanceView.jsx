@@ -66,7 +66,7 @@ export default function AttendanceView({ onOpenDay, onOpenStudent, version }) {
                 <table className="reg-table sx-stack">
                     <thead><tr><th>Student</th><th>Agency</th><th>Times</th><th>Hours</th><th>Status</th><th /></tr></thead>
                     <tbody>
-                        {!data && <tr><td colSpan={6} className="reg-empty">Loading…</td></tr>}
+                        {!data && <tr><td colSpan={6} className="reg-empty"><span className="loading-later">Loading…</span></td></tr>}
                         {data && shown.length === 0 && <tr><td colSpan={6} className="reg-empty">{rows.length === 0 ? 'No one is expected on duty on this date.' : 'No students in this view.'}</td></tr>}
                         {shown.map(r => (
                             <tr key={`${r.ojtId}-${r.agency}`}>

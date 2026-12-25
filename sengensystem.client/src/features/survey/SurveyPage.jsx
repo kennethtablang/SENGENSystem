@@ -81,7 +81,7 @@ function SurveyPage() {
     }
 
     if (state.loading) {
-        return <div className={shellClass}><p className="survey-note">Loading…</p></div>;
+        return <div className={shellClass}><p className="survey-note"><span className="loading-later">Loading…</span></p></div>;
     }
     if (state.error) {
         return (

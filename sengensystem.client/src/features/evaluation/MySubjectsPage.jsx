@@ -81,7 +81,7 @@ export default function MySubjectsPage() {
             {error && <div className="alert" role="alert">{error}</div>}
 
             {!state ? (
-                <p className="reg-empty">Loading…</p>
+                <p className="reg-empty"><span className="loading-later">Loading…</span></p>
             ) : !state.linked ? (
                 <p className="reg-empty">
                     Your account is not linked to a student record yet. Claim it under Document requirements

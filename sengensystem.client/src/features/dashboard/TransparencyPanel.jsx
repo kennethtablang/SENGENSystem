@@ -52,7 +52,7 @@ export default function TransparencyPanel({ semesterId, refreshTick }) {
         return (
             <section className="card dash-panel dash-transparency">
                 <h3>Scheduling transparency</h3>
-                <p className="dash-panel-empty">Loading…</p>
+                <p className="dash-panel-empty"><span className="loading-later">Loading…</span></p>
             </section>
         );
     }

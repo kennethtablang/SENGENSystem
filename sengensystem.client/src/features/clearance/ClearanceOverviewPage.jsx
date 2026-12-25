@@ -123,7 +123,7 @@ export default function ClearanceOverviewPage() {
                         <SortHeader label="Status" sortKey="status" sort={table.sort} onSort={table.toggleSort} />
                     </tr></thead>
                     <tbody>
-                        {!data && <tr><td colSpan={5} className="reg-empty">Loading…</td></tr>}
+                        {!data && <tr><td colSpan={5} className="reg-empty"><span className="loading-later">Loading…</span></td></tr>}
                         {data && data.rows.length === 0 && <tr><td colSpan={5} className="reg-empty">No clearances in this view.</td></tr>}
                         {table.pageRows.map(r => (
                             <tr key={r.id} {...rowProps(() => setOpenRow(r.id))}>

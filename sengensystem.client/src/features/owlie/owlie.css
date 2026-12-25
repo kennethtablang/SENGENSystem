@@ -24,12 +24,14 @@
   background: var(--sti-blue-solid);
   box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--sti-yellow), var(--shadow-md);
   cursor: pointer;
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  transition: transform var(--dur-pop) var(--ease-out), box-shadow var(--dur-pop) var(--ease-out);
 }
 
-.owlie-launch:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--sti-yellow), var(--shadow-lg);
+@media (hover: hover) {
+  .owlie-launch:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--sti-yellow), var(--shadow-lg);
+  }
 }
 
 .owlie-launch:active {
@@ -95,14 +97,14 @@
   opacity: 0;
   visibility: hidden;
   transform: translateY(10px) scale(0.96);
-  transition: opacity 0.16s ease, transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.22s;
+  transition: opacity var(--dur-hover) var(--ease-out), transform var(--dur-move) var(--ease-move), visibility 0s linear 0.22s;
 }
 
 .owlie-panel.is-open {
   opacity: 1;
   visibility: visible;
   transform: none;
-  transition: opacity 0.16s ease, transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
+  transition: opacity var(--dur-hover) var(--ease-out), transform var(--dur-move) var(--ease-move), visibility 0s;
 }
 
 .owlie-head {
@@ -221,7 +223,7 @@
   font-size: 0.86rem;
   text-align: left;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease-out);
 }
 
 .owlie-starter:hover {

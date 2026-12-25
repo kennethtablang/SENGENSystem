@@ -146,7 +146,7 @@ export default function AvatarCropModal({ file, onClose, onSaved }) {
                             onWheel={onWheel}
                         />
                         <span className="avatar-crop-ring" aria-hidden="true" />
-                        {!image && <span className="avatar-crop-loading">Loading…</span>}
+                        {!image && <span className="avatar-crop-loading"><span className="loading-later">Loading…</span></span>}
                     </div>
                     <label className="avatar-crop-zoom">
                         <span>Zoom</span>

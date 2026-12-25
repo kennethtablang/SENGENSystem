@@ -223,7 +223,7 @@ function SurveyAdminPage() {
                 ))}
             </nav>
 
-            {!results ? <p className="setup-empty">Loading…</p> : tab === 'dashboard' ? (
+            {!results ? <p className="setup-empty"><span className="loading-later">Loading…</span></p> : tab === 'dashboard' ? (
                 <>
                     <section className="card param-card">
                         <div className="survey-stats">
@@ -354,7 +354,7 @@ function SurveyAdminPage() {
             ) : (
                 <section className="card param-card">
                     <h3>Invitations</h3>
-                    {!invitations ? <p className="setup-empty">Loading…</p> : invitations.invitations.length === 0 ? (
+                    {!invitations ? <p className="setup-empty"><span className="loading-later">Loading…</span></p> : invitations.invitations.length === 0 ? (
                         <p className="setup-empty">
                             No invitations sent yet. <Link to="/survey-recipients">Choose recipients</Link> to get started.
                         </p>

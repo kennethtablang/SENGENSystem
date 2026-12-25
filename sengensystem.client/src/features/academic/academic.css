@@ -120,7 +120,7 @@
 
 .setup-row {
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background var(--dur-hover) var(--ease-out);
 }
 
 .setup-table tbody tr:hover {

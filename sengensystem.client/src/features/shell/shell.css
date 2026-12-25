@@ -23,7 +23,6 @@
   padding: 1.1rem 0.8rem;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
-  transition: width 0.25s cubic-bezier(0.22, 0.9, 0.3, 1);
 }
 
 /* The timetable-grid motif, in white over the blue — the same signature as the auth pages. It keeps
@@ -65,7 +64,7 @@
   background: rgba(255, 255, 255, 0.1);
   color: rgba(255, 255, 255, 0.85);
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out);
 }
 
 .sidebar-toggle:hover {
@@ -74,7 +73,7 @@
 }
 
 .sidebar-toggle svg {
-  transition: transform 0.25s ease;
+  transition: transform var(--dur-move) var(--ease-move);
 }
 
 /* <Wordmark light /> supplies the on-blue colours; the sidebar only tightens the campus line. */
@@ -114,7 +113,7 @@
   border-radius: var(--radius-sm);
   cursor: pointer;
   text-decoration: none;
-  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+  transition: background var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out), transform var(--dur-hover) var(--ease-out);
 }
 
 .nav-item svg {
@@ -122,11 +121,13 @@
   opacity: 0.9;
 }
 
-.nav-item:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-  text-decoration: none;
-  transform: translateX(2px);
+@media (hover: hover) {
+  .nav-item:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    text-decoration: none;
+    transform: translateX(2px);
+  }
 }
 
 .nav-item.active {
@@ -162,7 +163,7 @@
 }
 
 .sidebar > .nav-glide.is-moving {
-  transition: transform 0.32s cubic-bezier(0.22, 0.9, 0.3, 1), width 0.25s ease, height 0.25s ease, opacity 0.2s ease;
+  transition: transform var(--dur-move) var(--ease-move), width var(--dur-move) var(--ease-move), height var(--dur-move) var(--ease-move), opacity var(--dur-pop) var(--ease-out);
 }
 
 .sidebar > .nav-glide.is-hidden {
@@ -174,8 +175,10 @@
   box-shadow: none;
 }
 
-.nav-item.active:hover {
-  transform: none;
+@media (hover: hover) {
+  .nav-item.active:hover {
+    transform: none;
+  }
 }
 
 .nav-item + .nav-item {
@@ -354,7 +357,7 @@
   border-radius: 3px;
   background: var(--line-strong);
   /* A stage change runs along the track, one segment after the other. */
-  transition: background-color 0.3s ease calc(var(--i, 0) * 60ms), box-shadow 0.3s ease calc(var(--i, 0) * 60ms);
+  transition: background-color var(--dur-overlay) var(--ease-out) calc(var(--i, 0) * var(--stagger-step)), box-shadow var(--dur-overlay) var(--ease-out) calc(var(--i, 0) * var(--stagger-step));
 }
 
 .term-rail-track i.is-done {
@@ -376,7 +379,7 @@
 .term-rail-action {
   cursor: pointer;
   font: 500 0.8rem/1.2 var(--sans);
-  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: background-color var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease-out), box-shadow var(--dur-hover) var(--ease-out);
 }
 
 .term-rail-action:hover {
@@ -393,11 +396,13 @@
 .term-rail-chevron {
   flex: none;
   color: var(--text-3);
-  transition: transform 0.16s ease;
+  transition: transform var(--dur-hover) var(--ease-out);
 }
 
-.term-rail-action:hover .term-rail-chevron {
-  transform: translateX(2px);
+@media (hover: hover) {
+  .term-rail-action:hover .term-rail-chevron {
+    transform: translateX(2px);
+  }
 }
 
 .shell-user {
@@ -438,7 +443,7 @@
   border-radius: var(--radius-pill);
   padding: 0.45rem 0.9rem 0.45rem 2.1rem;
   outline: none;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  transition: border-color var(--dur-pop) var(--ease-out), box-shadow var(--dur-pop) var(--ease-out), background var(--dur-pop) var(--ease-out);
 }
 
 .shell-search input:focus {
@@ -458,7 +463,7 @@
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 0.2rem 0.4rem;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--dur-hover) var(--ease-out);
 }
 
 .shell-search input:focus ~ .shell-search-kbd {
@@ -483,7 +488,8 @@
   border-radius: var(--radius);
   box-shadow: var(--shadow-lg);
   padding: 0.35rem;
-  animation: rise 0.18s ease both;
+  transform-origin: top center; /* grows from the search box */
+  animation: motion-pop-in var(--dur-pop) var(--ease-out) both;
 }
 
 .shell-search-results button {
@@ -522,7 +528,7 @@
   border-radius: 50%;
   color: var(--text-2);
   border: 1px solid transparent;
-  transition: color 0.15s ease, background 0.15s ease;
+  transition: color var(--dur-hover) var(--ease-out), background var(--dur-hover) var(--ease-out);
 }
 
 .shell-iconbtn:hover {
@@ -566,7 +572,7 @@
   border-radius: var(--radius-pill);
   cursor: pointer;
   color: var(--text-3);
-  transition: background 0.15s ease;
+  transition: background var(--dur-hover) var(--ease-out);
 }
 
 .user-menu-btn:hover {
@@ -593,7 +599,8 @@
   border-radius: var(--radius);
   box-shadow: var(--shadow-lg);
   padding: 0.4rem;
-  animation: rise 0.18s ease both;
+  transform-origin: top right; /* grows from the account button */
+  animation: motion-pop-in var(--dur-pop) var(--ease-out) both;
 }
 
 .user-menu-head {
@@ -636,7 +643,7 @@
   border-radius: var(--radius-sm);
   cursor: pointer;
   text-decoration: none;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out);
 }
 
 .user-menu-drop a:hover {
@@ -685,8 +692,7 @@
 }
 
 .tab-glide.is-moving {
-  transition: transform 0.32s cubic-bezier(0.22, 0.9, 0.3, 1), width 0.32s cubic-bezier(0.22, 0.9, 0.3, 1),
-    height 0.32s cubic-bezier(0.22, 0.9, 0.3, 1);
+  transition: transform var(--dur-move) var(--ease-move), width var(--dur-move) var(--ease-move), height var(--dur-move) var(--ease-move);
 }
 
 .tab-glide.is-hidden {
@@ -784,7 +790,7 @@
   align-items: center;
   gap: 0.6rem;
   text-align: center;
-  animation: rise 0.45s ease both;
+  animation: motion-settle-in var(--dur-overlay) var(--ease-out) both;
 }
 
 .coming-soon-mark {
@@ -796,7 +802,7 @@
   justify-content: center;
   color: #fff;
   background: var(--brand-grad);
-  animation: pop 0.5s 0.1s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: motion-badge-in var(--dur-overlay) var(--ease-out) both;
 }
 
 .coming-soon h2 {
@@ -824,7 +830,7 @@
     bottom: 0;
     z-index: 40;
     transform: translateX(-100%);
-    transition: transform 0.25s cubic-bezier(0.22, 0.9, 0.3, 1);
+    transition: transform var(--dur-move) var(--ease-move);
     box-shadow: none;
   }
 
@@ -839,8 +845,7 @@
     inset: 0;
     z-index: 30;
     background: rgba(0, 34, 112, 0.45);
-    backdrop-filter: blur(2px);
-    animation: overlay-in 0.2s ease both;
+    animation: motion-fade-in var(--dur-overlay) var(--ease-out) both;
   }
 
   .shell-menu-btn {

@@ -323,7 +323,7 @@ export default function FeedbackPage() {
             <section className="fb-mine">
                 <h3>Your reports</h3>
                 {loadingReports ? (
-                    <p className="reg-empty">Loading…</p>
+                    <p className="reg-empty"><span className="loading-later">Loading…</span></p>
                 ) : reports.length === 0 ? (
                     <p className="reg-empty">You haven't sent any reports yet.</p>
                 ) : (

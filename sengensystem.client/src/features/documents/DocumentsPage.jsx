@@ -389,7 +389,7 @@ function StaffBoard() {
                     role={alert.kind === 'success' ? 'status' : 'alert'}>{alert.text}</div>}
 
             {loading ? (
-                <p className="reg-empty">Loading…</p>
+                <p className="reg-empty"><span className="loading-later">Loading…</span></p>
             ) : rows.length === 0 ? (
                 <EmptyState icon="file" title={appliedSearch.trim() ? 'No enrollees match your search' : 'No enrollees in this view'}>
                     {appliedSearch.trim()

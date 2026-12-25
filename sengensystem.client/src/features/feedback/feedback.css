@@ -79,7 +79,7 @@
   border-radius: var(--radius-sm);
   background: var(--surface);
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--dur-hover) var(--ease-out), background var(--dur-hover) var(--ease-out), box-shadow var(--dur-hover) var(--ease-out);
 }
 
 .fb-kind input,
@@ -222,7 +222,7 @@
   align-items: flex-start;
   padding: 1.6rem 1.6rem;
   border-top: 4px solid var(--sti-yellow);
-  animation: fb-rise 0.35s ease;
+  animation: motion-settle-in var(--dur-overlay) var(--ease-out);
 }
 
 .fb-thanks-mark {

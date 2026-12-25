@@ -262,7 +262,7 @@ export default function RequirementsModal({ onClose }) {
                     </div>
                 </form>
             ) : requirements === null ? (
-                <p className="reg-empty">Loading…</p>
+                <p className="reg-empty"><span className="loading-later">Loading…</span></p>
             ) : requirements.length === 0 ? (
                 <p className="reg-empty">No requirements yet. Add the first one.</p>
             ) : (

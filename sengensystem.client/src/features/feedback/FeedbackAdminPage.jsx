@@ -116,7 +116,7 @@ export default function FeedbackAdminPage() {
             </div>
 
             {loading ? (
-                <p className="reg-empty">Loading…</p>
+                <p className="reg-empty"><span className="loading-later">Loading…</span></p>
             ) : rows.length === 0 ? (
                 <p className="reg-empty">
                     {appliedSearch ? 'No reports match your search.' : 'Nothing here. No reports in this view.'}
@@ -235,7 +235,7 @@ function FeedbackDetail({ id, onClose, onSaved }) {
     return (
         <SetupModal title={report ? `${report.reference} · ${kindLabel(report.kind, true)}` : 'Report'} onClose={busy ? () => {} : onClose} footer={footer} className="fb-modal">
             {!report ? (
-                error ? <div className="alert" role="alert">{error}</div> : <p className="reg-empty">Loading…</p>
+                error ? <div className="alert" role="alert">{error}</div> : <p className="reg-empty"><span className="loading-later">Loading…</span></p>
             ) : (
                 <div className="fb-detail">
                     <h3 className="fb-detail-title">{report.title}</h3>

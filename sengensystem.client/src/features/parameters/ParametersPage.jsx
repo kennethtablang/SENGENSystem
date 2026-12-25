@@ -770,7 +770,7 @@ export default function ParametersPage() {
 
     const refresh = () => setReload(r => r + 1);
 
-    if (loading) return <div className="setup-page"><p className="setup-empty">Loading…</p></div>;
+    if (loading) return <div className="setup-page"><p className="setup-empty"><span className="loading-later">Loading…</span></p></div>;
     if (error) return <div className="setup-page"><div className="alert" role="alert">{error}</div></div>;
     if (!data) return null;
 

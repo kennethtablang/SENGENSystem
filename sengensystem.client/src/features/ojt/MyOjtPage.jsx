@@ -540,7 +540,7 @@ function DayDrawer({ dayId, onClose, onChanged }) {
         }
     }
 
-    if (!detail) return <Drawer title="Duty day" onClose={onClose}><p className="reg-empty">Loading…</p></Drawer>;
+    if (!detail) return <Drawer title="Duty day" onClose={onClose}><p className="reg-empty"><span className="loading-later">Loading…</span></p></Drawer>;
     const { day, canEdit, maxImages } = detail;
     const s = day.summary;
 
@@ -933,7 +933,7 @@ function Resume() {
         return () => { active = false; };
     }, []);
 
-    if (!data) return <p className="reg-empty">Loading…</p>;
+    if (!data) return <p className="reg-empty"><span className="loading-later">Loading…</span></p>;
 
     const update = (key, change) => setItems(list => list.map(i => i.key === key ? { ...i, ...change } : i));
     const add = (section) => setItems(list => [...list, { key: Date.now(), section, title: '', details: '', dateFrom: '', dateTo: '' }]);

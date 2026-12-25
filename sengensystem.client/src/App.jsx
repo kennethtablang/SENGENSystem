@@ -156,7 +156,7 @@ function App() {
         <ToastContainer theme="light" newestOnTop pauseOnFocusLoss={false} transition={toastTransition} icon={false} />
         {/* Terms and privacy agreement, asked once per browser on any page (features/legal). */}
         <ConsentNotice />
-        <Suspense fallback={<p className="route-loading" role="status">Loading…</p>}>
+        <Suspense fallback={<p className="route-loading" role="status"><span className="loading-later">Loading…</span></p>}>
         <Routes>
             <Route path="/login" element={<RedirectIfAuthed><LoginPage /></RedirectIfAuthed>} />
             <Route path="/register" element={<RedirectIfAuthed><RegisterPage /></RedirectIfAuthed>} />

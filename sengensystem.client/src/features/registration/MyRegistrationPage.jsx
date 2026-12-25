@@ -41,7 +41,7 @@ export default function MyRegistrationPage() {
     useUnsavedWarning(changed.length > 0);
 
     if (error) return <div className="setup-page"><header className="setup-head"><div><h2>My Student Information Sheet</h2></div></header><div className="alert" role="alert"><p>{error}</p></div></div>;
-    if (!record || !form) return <div className="setup-page"><p className="setup-empty">Loading…</p></div>;
+    if (!record || !form) return <div className="setup-page"><p className="setup-empty"><span className="loading-later">Loading…</span></p></div>;
 
     const err = (name) => fieldErrors[name]?.[0];
 

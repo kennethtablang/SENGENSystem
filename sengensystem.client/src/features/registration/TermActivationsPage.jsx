@@ -9,6 +9,8 @@ import { useBulkSelection, namesOf, bulkAlert } from '../shell/useBulkSelection'
 import { BulkBar, BulkHeadCell, BulkCell, BulkResult } from '../shell/BulkBar';
 import './registration.css';
 import EmptyState from '../shell/EmptyState';
+import { TableSkeleton } from '../shell/TableSkeleton';
+import { useRowGlide } from '../shell/useRowGlide';
 
 /* The sortable columns now live on the server (ListTermActivationsEndpoint) — including the rule
    this list used to encode, that the student is sorted on the number they actually identify
@@ -22,6 +24,7 @@ const statusChip = {
 };
 
 function TermActivationsPage() {
+    const rowGlide = useRowGlide(); // rows glide when the queue changes, not when it is sorted or paged
     const [activations, setActivations] = useState([]);
     const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(true);
@@ -159,8 +162,9 @@ function TermActivationsPage() {
 
             {error && <div className="alert" role="alert">{error}</div>}
 
-            {loading ? (
-                <p className="reg-empty">Loading…</p>
+            {/* Refreshing keeps the rows on screen; only a list with nothing to show yet waits. */}
+            {loading && activations.length === 0 ? (
+                <TableSkeleton columns={7} />
             ) : activations.length === 0 ? (
                 filter === 'Pending' ? (
                     <EmptyState title="No requests waiting">
@@ -172,7 +176,7 @@ function TermActivationsPage() {
                     </EmptyState>
                 )
             ) : (
-                <div className="card reg-table-wrap">
+                <div className="card reg-table-wrap" aria-busy={loading || undefined}>
                     <table className="reg-table">
                         <thead>
                             <tr>
@@ -187,7 +191,7 @@ function TermActivationsPage() {
                                 <th></th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody ref={rowGlide}>
                             {table.pageRows.map(a => (
                                 <tr key={a.id} className={bulk.selected.has(a.id) ? 'is-selected' : undefined}>
                                     <BulkCell bulk={bulk} busy={bulkBusy} row={a} name={a.studentName} blocked={blockedReason(a)} />

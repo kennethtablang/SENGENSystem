@@ -252,13 +252,15 @@
   background: var(--surface);
   padding: 0.5rem 0.6rem;
   cursor: grab;
-  transition: box-shadow 0.14s ease, transform 0.14s ease, border-color 0.14s ease;
+  transition: box-shadow var(--dur-hover) var(--ease-out), transform var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease-out);
 }
 
-.board-pool-item:hover {
-  box-shadow: var(--shadow-md);
-  transform: translateY(-1px);
-  border-left-color: var(--sti-blue-bright);
+@media (hover: hover) {
+  .board-pool-item:hover {
+    box-shadow: var(--shadow-md);
+    transform: translateY(-1px);
+    border-left-color: var(--sti-blue-bright);
+  }
 }
 
 .board-pool-item:active {
@@ -350,7 +352,7 @@
   border-radius: var(--radius-sm);
   padding: 0.5rem 0.55rem;
   cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+  transition: background var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease-out), opacity var(--dur-hover) var(--ease-out);
 }
 
 .board-track-row:hover {
@@ -430,7 +432,7 @@
   height: 100%;
   background: var(--sti-blue-bright);
   border-radius: var(--radius-pill);
-  transition: width 0.25s ease;
+  transition: width var(--dur-move) var(--ease-move);
 }
 
 .board-track-fill.is-done {
@@ -580,7 +582,7 @@
   border-radius: var(--radius);
   box-shadow: var(--shadow-md);
   pointer-events: none; /* never sit between the cursor and the block underneath */
-  animation: board-tooltip-in 0.12s ease both;
+  animation: board-tooltip-in var(--dur-pop) var(--ease-out) both;
 }
 
 /* Only opacity animates — the element's transform is set inline for edge-flipping. */
@@ -709,7 +711,7 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.12s ease, background 0.12s ease;
+  transition: border-color var(--dur-hover) var(--ease-out), background var(--dur-hover) var(--ease-out);
 }
 
 .room-picker-item:hover:not(:disabled),
