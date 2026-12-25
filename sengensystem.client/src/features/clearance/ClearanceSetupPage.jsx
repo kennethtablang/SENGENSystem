@@ -32,7 +32,14 @@ export default function ClearanceSetupPage() {
         return () => { active = false; };
     }, [reload]);
 
-    if (!data) return <div className="reg-page"><p className="reg-empty">Loading…</p></div>;
+    if (!data) {
+        return (
+            <div className="reg-page">
+                <header className="reg-head"><div><h2>Clearance setup</h2></div></header>
+                <p className="reg-empty"><span className="loading-later">Loading…</span></p>
+            </div>
+        );
+    }
 
     async function unassign(s) {
         const ok = await confirmAction({ title: `Remove ${s.name}?`, message: 'They stop seeing this office’s queue.', confirmLabel: 'Remove', danger: true });

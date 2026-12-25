@@ -41,7 +41,14 @@ export default function RoleAccessPage() {
     }, [functions, search]);
 
     if (error) return <div className="reg-page"><div className="alert" role="alert">{error}</div></div>;
-    if (!functions) return <div className="reg-page"><p className="reg-empty">Loading…</p></div>;
+    if (!functions) {
+        return (
+            <div className="reg-page">
+                <header className="reg-head"><div><h2>Role access</h2></div></header>
+                <p className="reg-empty"><span className="loading-later">Loading…</span></p>
+            </div>
+        );
+    }
 
     const isOn = (f, role) => draft[`${f.key}|${role}`] ?? f.roles[role].allowed;
     const set = (next, f, role, on) => {

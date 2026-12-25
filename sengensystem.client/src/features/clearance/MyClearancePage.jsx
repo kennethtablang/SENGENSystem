@@ -56,7 +56,14 @@ export default function MyClearancePage() {
     }
 
     if (error) return <div className="reg-page"><header className="reg-head"><div><h2>My clearance</h2></div></header><div className="alert" role="alert">{error}</div></div>;
-    if (!data) return <div className="reg-page"><p className="reg-empty">Loading…</p></div>;
+    if (!data) {
+        return (
+            <div className="reg-page">
+                <header className="reg-head"><div><h2>My clearance</h2></div></header>
+                <p className="reg-empty"><span className="loading-later">Loading…</span></p>
+            </div>
+        );
+    }
 
     const c = data.clearance;
     const items = c?.items ?? [];

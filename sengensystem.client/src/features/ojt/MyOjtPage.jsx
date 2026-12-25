@@ -48,7 +48,14 @@ export default function MyOjtPage() {
     }, [reload]);
 
     if (error) return <div className="reg-page"><header className="reg-head"><div><h2>My OJT</h2></div></header><div className="alert" role="alert">{error}</div></div>;
-    if (!data) return <div className="reg-page"><p className="reg-empty">Loading…</p></div>;
+    if (!data) {
+        return (
+            <div className="reg-page">
+                <header className="reg-head"><div><h2>My OJT</h2></div></header>
+                <p className="reg-empty"><span className="loading-later">Loading…</span></p>
+            </div>
+        );
+    }
 
     if (!data.enrolled) {
         return (

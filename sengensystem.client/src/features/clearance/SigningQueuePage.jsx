@@ -44,7 +44,14 @@ export default function SigningQueuePage() {
         return () => { active = false; };
     }, [reload]);
 
-    if (!offices) return <div className="reg-page"><p className="reg-empty">Loading…</p></div>;
+    if (!offices) {
+        return (
+            <div className="reg-page">
+                <header className="reg-head"><div><h2>Signing queue</h2></div></header>
+                <p className="reg-empty"><span className="loading-later">Loading…</span></p>
+            </div>
+        );
+    }
     if (offices.offices.length === 0) {
         return (
             <div className="reg-page">
